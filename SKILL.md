@@ -245,7 +245,7 @@ python3 scripts/build_hwpx.py --template minutes --output 회의록.hwpx  # 템�
 - `gonmun`, `gonmun2025`, `minutes`, `report`: 본문이 `{{제목}}` 같은 자리 표시다. 조립한 뒤 `fill_hwpx.py`로 `{{…}}`를 모두 바꾸고, `check_hwpx.py`로 남은 자리가 없는지 본다. `minutes`·`report`의 `{{YYYY년 MM월 DD일}}` 꼴 자리에도 날짜는 `2026. 12. 10.` 꼴로 넣는다.
 - `yoyak`, `geomto`: 서식(header.xml)만 있어 `build_hwpx.py`로 조립하면 본문이 빈 문서가 된다. `yoyak.py`, `geomto.py`로 만든다.
 - `proposal`: 자리 표시가 아니라 실제 사업 제안서(2021년 서울특별시교육청 협력종합예술활동 위탁 용역) 본문이 들어 있다. 모양 참고용으로만 쓰고, 쓸 때는 사업명·기간·예산·근거 문서를 포함한 모든 글을 바꾼다.
-- `press-release.hwpx`: 실제 행정안전부 보도자료라 담당 공무원 실명·전화번호와 사진 4장이 들어 있다. 채워 쓸 때 이름·연락처·사진까지 모두 바꾸고, 전달 전에 `python3 scripts/hwpx_check.py 결과.hwpx --only privacy,numbers`로 원래 글이 남지 않았는지 본다.
+- `press-release.hwpx`: 실제 행정안전부 보도자료(공공누리 제1유형)다. 담당자 이름·연락처는 `○○○`로 비워 두었다. 머리의 행정안전부 상징과 정부 슬로건 로고는 공공누리 대상이 아니므로, 행정안전부 문서가 아니면 반드시 지우거나 사용자 기관 것으로 바꾼다. 본문·표도 모두 바꾸고, 전달 전에 `python3 scripts/hwpx_check.py 결과.hwpx --only privacy,numbers`로 원래 글이 남지 않았는지 본다.
 
 ### 최종화·네임스페이스·구조 검사
 

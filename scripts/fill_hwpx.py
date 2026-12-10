@@ -77,11 +77,19 @@ def fold(s):
     return "".join(FOLD.get(c, c) for c in s if not c.isspace())
 
 
+def own_texts(p):
+    """hp:t elements that belong to paragraph p itself. A table or text box is
+    anchored inside a paragraph run, so p.iter() would also reach the hp:t of
+    every nested cell; those belong to the inner paragraphs and are skipped."""
+    tag = f"{{{HP}}}p"
+    return [t for t in p.iter(f"{{{HP}}}t") if next(t.iterancestors(tag), None) is p]
+
+
 def paragraph_texts(data):
     """Joined hp:t text of every paragraph in one section XML, matching the
     matcher's unit exactly (concatenated run text per paragraph)."""
     root = etree.fromstring(data)
-    return ["".join(t.text or "" for t in p.iter(f"{{{HP}}}t"))
+    return ["".join(t.text or "" for t in own_texts(p))
             for p in root.iter(f"{{{HP}}}p")]
 
 
@@ -127,7 +135,7 @@ def fill_section(data, replacements, counts):
     root = etree.fromstring(data)
     changed = False
     for p in root.iter(f"{{{HP}}}p"):
-        ts = list(p.iter(f"{{{HP}}}t"))
+        ts = own_texts(p)
         if not ts:
             continue
         joined = "".join(t.text or "" for t in ts)
