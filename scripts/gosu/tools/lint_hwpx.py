@@ -104,6 +104,8 @@ print('겹친 글 도형', clash); bad += clash
 # 표지의 날짜·기관 이름처럼 일부러 아래에 붙인 것(BOTTOM)은 그대로 둔다.
 top = 0
 for shp in x.iter():      # 원·다각형 안 글, 사각형 안 한 문단 글(이름표)만 본다. 여러 줄 목록을 담은 카드는 위에서 시작해도 된다
+    if not isinstance(shp.tag, str):      # 주석·처리 명령 노드는 건너뜀
+        continue
     tag = shp.tag.split('}')[-1]
     if tag not in ('rect', 'ellipse', 'polygon'):
         continue
