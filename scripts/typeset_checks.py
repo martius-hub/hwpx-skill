@@ -274,6 +274,281 @@ def _check_table(table, number, section, styles, sizes, out) -> None:
             if SEAM_MIN_MM * MM <= abs(a - b) <= SEAM_MAX_MM * MM
         ),
         None,
+
+Three levels, by how sure the check can be:
+
+  block   Hancom cannot open or lay out the file.            -> gate error
+  fix     A reader sees a defect on the page.                -> gate warning
+  review  It may be intended; a person decides.              -> recorded only
+
+Called from package_inspection.inspect_package so the package is read once.
+
+The rules are adapted from yoorrard/hangeul-gosu (MIT): tools/lint_hwpx.py,
+lint_lines.py, check_print.py, check_design.py, check_numbers.py and
+check_official.py. See THIRD_PARTY_NOTICES.md.
+"""
+
+from __future__ import annotations
+
+import colorsys
+import io
+import re
+import struct
+
+NS = {
+    "hp": "http://www.hancom.co.kr/hwpml/2011/paragraph",
+    "hh": "http://www.hancom.co.kr/hwpml/2011/head",
+    "hc": "http://www.hancom.co.kr/hwpml/2011/core",
+}
+HP = "{%s}" % NS["hp"]
+HH = "{%s}" % NS["hh"]
+HC = "{%s}" % NS["hc"]
+MM = 7200 / 25.4
+
+NARROW_CELL_MM = 6.0
+SEAM_MIN_MM, SEAM_MAX_MM = 0.3, 4.0
+CONTRAST_FIX, CONTRAST_REVIEW = 3.0, 4.5
+SMALL_TEXT_PT = 7.5
+DPI_FIX, DPI_REVIEW = 100, 150
+STRETCH_LIMIT = 0.03
+MAX_FONT_FAMILIES = 4
+MAX_HUES = 5
+
+_TOTAL_LABEL = re.compile(r"^(합\s?계|총\s?계|총합|계|합)$")
+# ▲ marks an increase. Decrease or a negative amount: - − △ ▽ ▼
+_NEGATIVE = "-−△▽▼"
+_NUMBER = re.compile(
+    r"^[-−△▽▼▲+]?\s?(\d[\d,]*(?:\.\d+)?)\s?(?:%|원|천\s?원|명|건|개|회|시간|점)?$"
+)
+# Columns whose rows are not added up: rates, averages, scores, unit prices.
+_NOT_ADDITIVE = re.compile(r"%|률|율|비율|비중|평균|점수|지수|단가|증감")
+_HEADCOUNT = re.compile(r"(\d[\d,]*)\s?명\s?\(\s?(\d+(?:\.\d+)?)\s?%\s?\)")
+_KOREAN_ORDER = "가나다라마바사아자차카타파하"
+_MARKERS = (
+    ("1.", re.compile(r"^(\d{1,2})\.\s(?!\d{1,2}\.)")),
+    ("가.", re.compile(r"^([" + _KOREAN_ORDER + r"])\.\s")),
+    ("1)", re.compile(r"^(\d{1,2})\)\s")),
+    ("가)", re.compile(r"^([" + _KOREAN_ORDER + r"])\)\s")),
+    ("(1)", re.compile(r"^\((\d{1,2})\)\s")),
+    ("(가)", re.compile(r"^\(([" + _KOREAN_ORDER + r"])\)\s")),
+    ("①", re.compile(r"^([①-⑳])\s?")),
+)
+
+
+def _rgb(value: str | None):
+    if not value or not re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
+        return None
+    return tuple(int(value[i : i + 2], 16) for i in (1, 3, 5))
+
+
+def _luminance(rgb) -> float:
+    def channel(c):
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b) -> float:
+    high, low = sorted((_luminance(a), _luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def _gray(rgb) -> float:
+    return 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]
+
+
+def _own_text(paragraph) -> str:
+    out = []
+    for run in paragraph.findall(HP + "run"):
+        for t in run.findall(HP + "t"):
+            out.append(t.text or "")
+            out.extend(" " + (child.tail or "") for child in t)
+    return "".join(out)
+
+
+def _number(text: str):
+    match = _NUMBER.match(text.strip())
+    if not match:
+        return None
+    value = float(match.group(1).replace(",", ""))
+    return -value if text.strip()[0] in _NEGATIVE else value
+
+
+def image_size(data: bytes):
+    """(width, height) in pixels for PNG, JPEG, GIF and BMP; None if unknown."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) >= 24:
+        return struct.unpack(">II", data[16:24])
+    if data[:6] in (b"GIF87a", b"GIF89a") and len(data) >= 10:
+        return struct.unpack("<HH", data[6:10])
+    if data[:2] == b"BM" and len(data) >= 26:
+        width, height = struct.unpack("<ii", data[18:26])
+        return width, abs(height)
+    if data[:2] == b"\xff\xd8":
+        position = 2
+        while position + 9 < len(data):
+            if data[position] != 0xFF:
+                position += 1
+                continue
+            marker = data[position + 1]
+            if marker in (0xC0, 0xC1, 0xC2):
+                height, width = struct.unpack(">HH", data[position + 5 : position + 9])
+                return width, height
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                position += 2
+                continue
+            position += 2 + struct.unpack(">H", data[position + 2 : position + 4])[0]
+    return None
+
+
+def has_gps(data: bytes) -> bool:
+    """True when a JPEG carries an EXIF GPS block with at least one entry."""
+    position = 2 if data[:2] == b"\xff\xd8" else len(data)
+    while position + 4 <= len(data) and data[position] == 0xFF:
+        marker = data[position + 1]
+        length = int.from_bytes(data[position + 2 : position + 4], "big")
+        if marker == 0xE1 and data[position + 4 : position + 10] == b"Exif\0\0":
+            tiff = data[position + 10 : position + 2 + length]
+            order = {b"II": "little", b"MM": "big"}.get(tiff[:2])
+            if order is None:
+                return False
+
+            def number(at: int, size: int) -> int:
+                return int.from_bytes(tiff[at : at + size], order)
+
+            first = number(4, 4)
+            for index in range(number(first, 2)):
+                entry = first + 2 + 12 * index
+                if number(entry, 2) == 0x8825:  # pointer to the GPS block
+                    block = number(entry + 8, 4)
+                    return 0 < block < len(tiff) and number(block, 2) > 0
+            return False
+        if marker == 0xDA:  # image data starts; no metadata after this
+            break
+        position += 2 + length
+    return False
+
+
+def translucent(data: bytes):
+    """True when a PNG has partly transparent pixels, False when it has none,
+    None when the pixels cannot be read here (Pillow is not installed)."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or len(data) < 26:
+        return False
+    if data[25] not in (4, 6) and b"tRNS" not in data[: max(data.find(b"IDAT"), 0)]:
+        return False  # no alpha channel and no transparency table
+    try:
+        from PIL import Image
+    except ImportError:
+        return None
+    histogram = Image.open(io.BytesIO(data)).convert("RGBA").getchannel("A").histogram()
+    return any(histogram[1:255])
+
+
+class _Styles:
+    def __init__(self, header):
+        self.char = {c.get("id"): c for c in header.iter(HH + "charPr")}
+        self.fill = {}
+        for border in header.iter(HH + "borderFill"):
+            brush = border.find(".//" + HC + "winBrush")
+            self.fill[border.get("id")] = _rgb(
+                brush.get("faceColor") if brush is not None else None
+            )
+        self.fonts = {}
+        for face in header.iter(HH + "fontface"):
+            if face.get("lang", "").upper() == "HANGUL":
+                self.fonts = {f.get("id"): f.get("face") for f in face.findall(HH + "font")}
+
+    def text_color(self, char_id):
+        item = self.char.get(char_id)
+        return _rgb(item.get("textColor")) if item is not None else None
+
+    def shade(self, char_id):
+        """Background drawn behind the glyphs themselves (a badge or highlight)."""
+        item = self.char.get(char_id)
+        return _rgb(item.get("shadeColor")) if item is not None else None
+
+    def height(self, char_id) -> int:
+        item = self.char.get(char_id)
+        return int(item.get("height", "1000")) if item is not None else 1000
+
+    def family(self, char_id):
+        item = self.char.get(char_id)
+        ref = item.find(HH + "fontRef") if item is not None else None
+        return self.fonts.get(ref.get("hangul")) if ref is not None else None
+
+
+def _column_edges(table):
+    """Per row: {column index: x} for rows whose cells start at column 0 and
+    leave no hole. Rows covered from above by a row span are skipped."""
+    edges = []
+    for row in table.findall(HP + "tr"):
+        cells = []
+        for tc in row.findall(HP + "tc"):
+            address, span, size = (
+                tc.find(HP + "cellAddr"),
+                tc.find(HP + "cellSpan"),
+                tc.find(HP + "cellSz"),
+            )
+            if address is None or size is None:
+                cells = []
+                break
+            cells.append(
+                (
+                    int(address.get("colAddr", "0")),
+                    int(span.get("colSpan", "1")) if span is not None else 1,
+                    int(size.get("width", "0")),
+                )
+            )
+        cells.sort()
+        position, x, found = 0, 0, {0: 0}
+        for column, span, width in cells:
+            if column != position:
+                found = None
+                break
+            position, x = column + span, x + width
+            found[position] = x
+        if found and len(found) > 1:
+            edges.append(found)
+    return edges
+
+
+def _check_table(table, number, section, styles, sizes, out) -> None:
+    where = {"section": section, "table": number}
+    rows = table.findall(HP + "tr")
+    declared = table.get("rowCnt")
+    if declared is not None and declared.isdigit() and int(declared) != len(rows):
+        out["block"].append(
+            dict(
+                where,
+                type="table_row_count",
+                message=f"table declares rowCnt={declared} but holds {len(rows)} rows",
+            )
+        )
+    for index, row in enumerate(rows):
+        if not row.findall(HP + "tc"):
+            out["block"].append(
+                dict(
+                    where,
+                    type="table_row_without_cell",
+                    row=index,
+                    message="a table row starts no cell; merge the row away or add a cell",
+                )
+            )
+    # A vertical rule is broken when two rows each have a line the other row
+    # does not have, and the two lines sit almost on top of each other. A
+    # narrow column that every row shares is not a broken rule.
+    row_lines = [set(found.values()) for found in _column_edges(table)]
+    gap = next(
+        (
+            abs(a - b)
+            for i, first in enumerate(row_lines)
+            for second in row_lines[i + 1 :]
+            for a in first - second
+            for b in second - first
+            if SEAM_MIN_MM * MM <= abs(a - b) <= SEAM_MAX_MM * MM
+        ),
+        None,
     )
     if gap is not None:
         out["fix"].append(
@@ -628,4 +903,4 @@ def inspect_typesetting(header, sections, items: dict, read) -> dict:
         "block": out["block"],
         "fix": out["fix"],
         "review": out["review"],
-}
+  }
