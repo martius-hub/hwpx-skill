@@ -26,7 +26,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 5. 파일은 한컴 한글에서 열리는 진짜 `.hwpx`로 만들어 내려받게 하고, 만든 뒤 깨지지 않았는지 반드시 검증한다.
 6. 도식·그래프·프리셋 디자인은 사용자가 명시적으로 요청할 때만 쓴다. 요청이 없으면 기존 고정 서식(본문 12pt, 제목 16pt 굵게 가운데, 대항목 굵게+빈 줄)으로 만든다.
 
-## 스크립트 (workspace box에서 실행)
+## 스크립트
 
 ### 새 문서 만들기: scripts/make_hwpx.py
 
@@ -34,7 +34,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 ```json
 {
-  "output": "/downloads/기안문.hwpx",
+  "output": "기안문.hwpx",
   "title": "기안문",
   "paragraphs": ["기안문", "", "1. 목적: ...", "  가. ...", "    1) ...", "", "2026. 12. 10.", "", "끝."]
 }
@@ -50,7 +50,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 ```json
 {
-  "output": "/downloads/공문.hwpx",
+  "output": "공문.hwpx",
   "doc_type": "formal",
   "org": "oo초등학교",
   "doc_number": "oo-2026-123호",
@@ -72,7 +72,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 ```json
 {
-  "output": "/downloads/보고서.hwpx",
+  "output": "보고서.hwpx",
   "doc_type": "report",
   "title": "겨울방학 안전교육 추진 보고서",
   "date": "2026. 12. 10.",
@@ -97,7 +97,7 @@ spec 형식·블록 종류·옵션은 스크립트 맨 위 docstring에 전부 �
 
 ```json
 {
-  "output": "/downloads/계획.hwpx",
+  "output": "계획.hwpx",
   "preset": "formal",
   "theme": "navy-amber",
   "running_head": "2027 ○○ 사업 계획",
@@ -204,7 +204,7 @@ python-hwpx로 만든 파일은 한글 뷰어에서 빈 페이지로 보일 수 
 python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/
 ```
 
-Windows(한컴 설치)에서는 실제 한글 엔진으로 PDF를, 그 외 환경에서는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다. render.json의 page_review에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다.
+기본(engine=auto)은 Windows에서 pywin32가 있으면 실제 한글 엔진(Hancom COM)으로 PDF를 만들고, pywin32가 없거나 그 외 환경에서는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다. `--engine hancom|rhwp`로 엔진을 직접 고를 수도 있다. render.json의 page_review에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다.
 
 ### HWP → HWPX 변환: scripts/convert_hwp.py
 
@@ -240,11 +240,11 @@ python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·
 
 구조: 헤더(`보도자료` + 보도시점: 온라인/지면 시각) → 제목(헤드라인) → `- ` 글머리 요약 2~3줄 → 본문(`>>` 소제목 단위, `*` 각주) → 담당 부서 연락처 표.
 
-사용자 제공 실제 행안부 보도자료 샘플이 workspace의 `~/.cache/hwpx-skill/templates/press-release.hwpx`에 있다. 표가 많은 문서라 새로 만들기보다 그 파일을 열어 구조를 참고하고, 가능하면 fill 방식으로 텍스트만 바꾼다.
+실제 행안부 보도자료 샘플이 `templates/press-release.hwpx`에 있다. 표가 많은 문서라 새로 만들기보다 그 파일을 열어 구조를 참고하고, 가능하면 fill 방식으로 텍스트만 바꾼다.
 
 ## 전달
 
-완성 파일은 /downloads/에 두고 채널로 보낸다. `○○`로 비워 둔 곳이 있으면 메시지에 채울 곳 목록을 함께 적는다.
+완성 파일은 사용자에게 파일로 전달한다. `○○`로 비워 둔 곳이 있으면 채울 곳 목록을 함께 알려 준다.
 
 ## 주의
 
