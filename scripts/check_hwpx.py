@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""만든 .hwpx가 깨지지 않았는지 확인하고, 비워 둔 ○○ 자리를 알려 준다.
+
+사용: python3 check_hwpx.py 파일.hwpx [원본.hwpx]
+  원본을 함께 주면 글자 말고 바뀐 것(서식·표 구조)이 없는지도 비교한다.
+끝에 '확인 통과' 가 나오면 정상. 문제가 있으면 '오류:' 줄과 함께 종료 코드 1.
+"""
+import re
+import sys
+import xml.etree.ElementTree as ET
+import zipfile
+
+from hwpx_common import MIMETYPE, section_names
+
+HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
+HH = "{http://www.hancom.co.kr/hwpml/2011/head}"
+errors = []
+
+
+def err(msg):
+    errors.append(msg)
+    print("오류:", msg)
+
+
+def text_of(root):
+    lines = []
+    for p in root.iter(HP + "p"):
+        s = "".join(t.text or "" for t in p.findall(f"{HP}run/{HP}t"))
+        lines.append(s)
+    return lines
+
+
+def structure(root):
+    """글자를 뺀 구조 지문: 태그와 속성(텍스트 제외, lineseg 제외)."""
+    skip = set()
+    for t in root.iter(HP + "t"):
+        skip.update(t.iter())
+    out = []
+    for e in root.iter():
+        if e in skip or e.tag.endswith("linesegarray") or e.tag.endswith("lineseg"):
+            continue
+        out.append(e.tag + str(sorted(e.attrib.items())))
+    return out
+
+
+def main():
+    if len(sys.argv) not in (2, 3):
+        sys.exit(__doc__)
+    path = sys.argv[1]
+    try:
+        z = zipfile.ZipFile(path)
+    except zipfile.BadZipFile:
+        err("zip 파일이 아닙니다")
+        sys.exit(1)
+    bad = z.testzip()
+    if bad:
+        err(f"손상된 항목: {bad}")
+    infos = z.infolist()
+    if infos[0].filename != "mimetype":
+        err("mimetype 이 맨 앞에 없습니다")
+    elif infos[0].compress_type != zipfile.ZIP_STORED:
+        err("mimetype 이 압축되어 있습니다(무압축이어야 함)")
+    elif z.read("mimetype").decode() != MIMETYPE:
+        err("mimetype 내용이 다릅니다")
+    names = [i.filename for i in infos]
+    for need in ("version.xml", "META-INF/container.xml", "Contents/content.hpf", "Contents/header.xml"):
+        if need not in names:
+            err(f"필수 파일 없음: {need}")
+    roots = {}
+    for n in names:
+        if n.endswith((".xml", ".hpf")):
+            try:
+                roots[n] = ET.fromstring(z.read(n))
+            except ET.ParseError as e:
+                err(f"{n} XML 오류: {e}")
+    hpf = roots.get("Contents/content.hpf")
+    if hpf is not None:
+        for it in hpf.iter("{http://www.idpf.org/2007/opf/}item"):
+            if it.get("href") not in names:
+                err(f"content.hpf 가 가리키는 파일 없음: {it.get('href')}")
+    head = roots.get("Contents/header.xml")
+    ids = {}
+    if head is not None:
+        for grp, item in (("charProperties", "charPr"), ("paraProperties", "paraPr"),
+                          ("borderFills", "borderFill"), ("styles", "style"), ("fontfaces", "fontface")):
+            g = head.find(f".//{HH}{grp}")
+            if g is None:
+                err(f"header.xml 에 {grp} 없음")
+                continue
+            items = g.findall(HH + item)
+            if g.get("itemCnt") and int(g.get("itemCnt")) != len(items):
+                err(f"{grp} itemCnt={g.get('itemCnt')} 인데 실제 {len(items)}개")
+            ids[item] = {i.get("id") for i in items}
+    secs = section_names(names)
+    if not secs:
+        err("본문(section) 없음")
+    all_text = []
+    for si, s in enumerate(secs):
+        root = roots.get(s)
+        if root is None:
+            continue
+        first = root.find(HP + "p")
+        if si == 0 and (first is None or first.find(f".//{HP}secPr") is None):
+            err("첫 문단에 구역 정보(secPr)가 없습니다")
+        for e in root.iter():
+            for attr, kind in (("charPrIDRef", "charPr"), ("paraPrIDRef", "paraPr"),
+                               ("borderFillIDRef", "borderFill"), ("styleIDRef", "style")):
+                v = e.get(attr)
+                if v is not None and kind in ids and v not in ids[kind] and v != "4294967295":
+                    err(f"{s}: {attr}={v} 가 header.xml 에 없음")
+        for tbl in root.iter(HP + "tbl"):
+            trs = tbl.findall(HP + "tr")
+            if tbl.get("rowCnt") is None or tbl.get("colCnt") is None:
+                # 일부 템플릿(templates/minutes 등)은 rowCnt/colCnt 없이 표를 둔다. 행·칸에서 계산한다.
+                rc = len(trs)
+                cc = max((sum(int((tc.find(HP + "cellSpan").get("colSpan") if tc.find(HP + "cellSpan") is not None else 1) or 1)
+                              for tc in tr.findall(HP + "tc")) for tr in trs), default=0)
+            else:
+                rc, cc = int(tbl.get("rowCnt")), int(tbl.get("colCnt"))
+            if len(trs) != rc:
+                err(f"표 rowCnt={rc} 인데 행 {len(trs)}개")
+            cover = set()
+            for tc in (c for tr in trs for c in tr.findall(HP + "tc")):  # 이 표의 칸만(표 안의 표 제외)
+                a, sp = tc.find(HP + "cellAddr"), tc.find(HP + "cellSpan")
+                r0, c0 = int(a.get("rowAddr")), int(a.get("colAddr"))
+                for dr in range(int(sp.get("rowSpan"))):
+                    for dc in range(int(sp.get("colSpan"))):
+                        if (r0 + dr, c0 + dc) in cover:
+                            err(f"표 칸 겹침: 행{r0 + dr} 열{c0 + dc}")
+                        cover.add((r0 + dr, c0 + dc))
+            if len(cover) != rc * cc:
+                err(f"표 칸 수가 맞지 않음: {len(cover)} / {rc}x{cc}")
+        all_text += text_of(root)
+
+    if len(sys.argv) == 3:
+        zo = zipfile.ZipFile(sys.argv[2])
+        if "Contents/header.xml" in zo.namelist() and zo.read("Contents/header.xml") != z.read("Contents/header.xml"):
+            err("header.xml(서식 정의)이 원본과 다릅니다")
+        for s in secs:
+            if s in zo.namelist():
+                a = structure(ET.fromstring(zo.read(s)))
+                b = structure(ET.fromstring(z.read(s)))
+                if a != b:
+                    err(f"{s}: 글자 말고 구조·서식이 원본과 달라졌습니다")
+
+    holes = [(i, l) for i, l in enumerate(all_text) if "○○" in l]
+    print(f"문단 {len(all_text)}개, 글자 {sum(len(l) for l in all_text)}자")
+    if holes:
+        print(f"채울 곳(○○) {len(holes)}군데:")
+        for i, l in holes:
+            print(f"  - {l.strip()[:60]}")
+    if errors:
+        sys.exit(1)
+    print("확인 통과")
+
+
+if __name__ == "__main__":
+    main()

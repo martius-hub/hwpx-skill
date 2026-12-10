@@ -9,6 +9,9 @@ SKILL.md                  스킬 정의(언제 쓰는가, 규칙, 스크립트 �
 scripts/
   make_hwpx.py            새 문서 생성(고정 서식: 본문 12pt, 제목 16pt 굵게, doc_type simple/formal/report)
   fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할 무관, 치환 사전검증 게이트 내장)
+  make_hwpx_blocks.py     표·항목 깊이·쪽 나누기가 있는 글 문서 생성(표준 라이브러리만)
+  fill_cells_hwpx.py      표 칸·문단을 주소(S0.T1.R2.C1)로 채우기(표준 라이브러리만)
+  check_hwpx.py           서식 번호 참조·표 칸 수·남은 ○○ 검사(표준 라이브러리만)
   verify_hwpx.py          패키지·XML 검증
   hwpx_diagrams.py        도식·그래프 문서 생성(명시 요청 시에만)
   hwpx_check.py           점검 스위트(구조/수치/개인정보/공문서 표기)
@@ -47,7 +50,9 @@ assets/
 | 새 문서 | `python3 scripts/make_hwpx.py spec.json` |
 | 양식 채우기 | `python3 scripts/fill_hwpx.py 양식.hwpx replacements.json 결과.hwpx` |
 | 치환 사전검증만 | `python3 scripts/map_preflight.py check --map replacements.json 양식.hwpx` |
-| 검증 | `python3 scripts/verify_hwpx.py 결과.hwpx` |
+| 표·단계 문서 | `python3 scripts/make_hwpx_blocks.py spec.json 결과.hwpx` (예시는 `references/gongmun.md`) |
+| 주소로 칸 채우기 | `python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx map.json` |
+| 검증 | `python3 scripts/verify_hwpx.py 결과.hwpx` 후 `python3 scripts/check_hwpx.py 결과.hwpx [원본.hwpx]` |
 | 템플릿으로 조립 | `python3 scripts/build_hwpx.py --template gonmun2025 --output 결과.hwpx` |
 | 구조 검증·마무리 | `python3 scripts/validate.py 결과.hwpx` / `python3 scripts/finalize_hwpx.py 결과.hwpx` |
 | 페이지 렌더 검증 | `python3 scripts/render_hwpx.py 결과.hwpx --output-dir out/` 후 `python3 scripts/page_review.py out/` |

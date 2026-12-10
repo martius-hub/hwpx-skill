@@ -26,6 +26,13 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 5. 파일은 한컴 한글에서 열리는 진짜 `.hwpx`로 만들어 내려받게 하고, 만든 뒤 깨지지 않았는지 반드시 검증한다.
 6. 도식·그래프·프리셋 디자인은 사용자가 명시적으로 요청할 때만 쓴다. 요청이 없으면 기존 고정 서식(본문 12pt, 제목 16pt 굵게 가운데, 대항목 굵게+빈 줄)으로 만든다.
 
+## 준비
+
+- 스크립트 경로 `scripts/...` 는 이 저장소 루트 기준이다. 작업 폴더가 다르면 절대 경로로 쓴다.
+- 대부분의 도구는 처음 한 번 `pip install lxml Pillow resvg-py python-hwpx` 가 필요하다(시스템 Python이면 `--break-system-packages`). `make_hwpx_blocks.py`, `fill_cells_hwpx.py`, `check_hwpx.py` 는 표준 라이브러리만 쓴다.
+- 렌더링(`render_hwpx.py`)과 HWP 변환(`convert_hwp.py`)은 Node.js 18+ 가 필요하다.
+- `convert_hwp_hancom.ps1`, `hancom_worker.py` 는 Windows + 한컴 설치 환경 전용이다.
+
 ## 스크립트
 
 ### 새 문서 만들기: scripts/make_hwpx.py
@@ -82,6 +89,20 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 ```
 
 본문 항목은 보통 1. 개요 → 2. 추진 내용 → 3. 향후 계획 → 4. 특이사항 순서로 잡는다.
+
+### 표·단계가 있는 글 문서: scripts/make_hwpx_blocks.py
+
+표, 칸 합치기, 항목 깊이(내어쓰기), 쪽 나누기, 글자 크기·글꼴을 문단마다 정해야 하는 글 문서에 쓴다. 표준 라이브러리만 쓰고 인터넷이 필요 없다. 기안문·가정통신문·계획서·보고서·회의록·정식 공문·보도자료의 뼈대와 명세 예시는 `references/gongmun.md` 에 있다.
+
+```bash
+python3 scripts/make_hwpx_blocks.py spec.json 문서이름.hwpx
+```
+
+- 맨 바깥은 `{"blocks": [...]}`. 문자열 하나가 본문 한 문단. 제목은 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`.
+- 하위 항목은 `"level": 1, 2, 3…`. 줄 앞 기호(1. 가. 1) 가) …) 뒤에서 줄이 넘어가면 자동으로 내어쓰기된다.
+- 표는 `{"table": {"widths": [...], "header_row": true, "rows": [[...], ...]}}`. 칸 합치기는 `{"text":..., "colspan":2}` / `"rowspan"`.
+- 빈 줄 `{"blank": 1}`, 쪽 나누기 `{"page_break": true}`. 전체 형식은 스크립트 맨 위 설명.
+- 기본값: A4, 본문 함초롬바탕 12pt, 제목용 글꼴(font 1) 함초롬돋움, 줄 간격 160%.
 
 ### 도식·그래프 문서: scripts/hwpx_diagrams.py (명시 요청 시에만)
 
@@ -168,9 +189,24 @@ replacements.json: `[["○○기관", "oo초등학교"], ...]`
 - 키를 뽑을 때는 `python3 scripts/map_preflight.py dump 양식.hwpx`로 문단 텍스트를 그대로 본다. 키가 맞는지 미리 검증하려면 `map_preflight.py check 양식.hwpx --map map.json`.
 - 양식의 표·서식·기호는 그대로 유지된다.
 
+### 표 칸·문단을 주소로 채우기: scripts/fill_cells_hwpx.py
+
+자리 표시 글자가 없는 빈 표 칸(예: "성명" 옆 빈칸)을 채울 때 쓴다.
+
+```bash
+python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx                       # 문단 S0.P3, 표 칸 S0.T1.R2.C1 같은 주소와 글자
+python3 scripts/fill_cells_hwpx.py fill 양식.hwpx 양식_작성.hwpx map.json
+```
+
+map.json: `{"cells": {"S0.T0.R1.C1": "3학년 2반", "S0.P5": "문단 전체를 이 글로"}, "replace": {"○○○": "홍길동"}}`. 라벨 칸이 아니라 그 옆 빈칸 주소에 넣는다. 칸 안 줄바꿈은 `\n`. 못 바꾼 항목이 있으면 `주의:` 와 함께 exit 2(혼동 문자 때문이면 실제 글자를 알려 준다). 자리 표시 글자 치환만 할 때는 위의 `fill_hwpx.py`(치환 게이트·잔재 검사)를 먼저 쓴다.
+
 ### 검증: scripts/verify_hwpx.py
 
 만들거나 채운 뒤 반드시 `python3 scripts/verify_hwpx.py FILE.hwpx`를 실행한다. `VALID HWPX`가 나와야 전달한다. zip 구조, mimetype, 필수 파트, XML 파싱, 본문 텍스트를 확인한다. 도식 문서는 `hwpx_diagrams.py`의 lint 결과도 함께 본다.
+
+이어서 `python3 scripts/check_hwpx.py FILE.hwpx [원본.hwpx]` 로 서식 번호(charPr·paraPr·borderFill·style) 참조가 header.xml 에 모두 있는지, 표 칸 수가 맞는지 본다. `확인 통과` 가 나와야 한다. 남은 `○○` 자리도 목록으로 나온다. 양식을 채웠으면 원본을 함께 주어 서식·표 구조가 바뀌지 않았는지 비교한다. (verify·validate 로는 잡히지 않는 서식 번호 오류를 잡는다.)
+
+표·도식이 있거나 쪽 수가 중요한 문서는 아래 "페이지 렌더링 검증" 으로 쪽별 PNG 를 만들어 직접 눈으로 본다.
 
 ## jkf87/hwpx-skill 이식 도구 (MIT, THIRD_PARTY_NOTICES.md 참조)
 
@@ -186,7 +222,7 @@ python3 scripts/build_problem_answer_sheet.py --input-json 문제.json --output 
 python3 scripts/build_hwpx.py --template minutes --output 회의록.hwpx  # 템플릿 직접 조립
 ```
 
-`--sample` 없이 쓰려면 각 스크립트의 `--help`와 입력 형식을 본다. build_hwpx.py의 `--template`에는 templates/ 아래 폴더명(gonmun, gonmun2025, minutes, proposal, report, yoyak, geomto)을 쓴다. make_hwpx.py/gosu는 일반 문서·도식용이고, 이 생성기들은 공문서 유형에 특화되어 있다.
+`--sample` 없이 쓰려면 각 스크립트의 `--help`와 입력 형식을 본다. 샘플의 가상 기관·사업 내용은 사용자 문서에 남기지 않는다. 문제지 생성기는 scenes 가 3개 이상이어야 하고, 빠진 항목을 기본 문장으로 채우므로 입력 항목을 모두 채운다. build_hwpx.py의 `--template`에는 templates/ 아래 폴더명(gonmun, gonmun2025, minutes, proposal, report, yoyak, geomto)을 쓴다. make_hwpx.py/gosu는 일반 문서·도식용이고, 이 생성기들은 공문서 유형에 특화되어 있다.
 
 ### 최종화·네임스페이스·구조 검사
 
@@ -204,7 +240,7 @@ python-hwpx로 만든 파일은 한글 뷰어에서 빈 페이지로 보일 수 
 python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/
 ```
 
-기본(engine=auto)은 Windows에서 pywin32가 있으면 실제 한글 엔진(Hancom COM)으로 PDF를 만들고, pywin32가 없거나 그 외 환경에서는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다. `--engine hancom|rhwp`로 엔진을 직접 고를 수도 있다. render.json의 page_review에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다.
+기본(engine=auto)은 Windows에서 pywin32가 있으면 실제 한글 엔진(Hancom COM)으로 PDF를 만들고, pywin32가 없거나 그 외 환경에서는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다. `--engine hancom|rhwp`로 엔진을 직접 고를 수도 있다. 쪽별 PNG(`page-1.png` …)를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. render.json의 page_review에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다.
 
 ### HWP → HWPX 변환: scripts/convert_hwp.py
 
