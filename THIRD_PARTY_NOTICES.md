@@ -11,7 +11,6 @@ The following files are copies or adaptations of that project's files:
 
 **Copied unmodified** (kept byte-identical with upstream):
 
-- `scripts/map_preflight.py` — 치환 맵 사전검증 (unmatched-key diagnostics)
 - `scripts/atomic_io.py`
 - `scripts/finalize_hwpx.py` — 최종화/레이아웃 위험 점검
 - `scripts/gonmun_lint.py` — 공문서 작성법 검수 (2025 행정업무운영 편람)
@@ -30,6 +29,7 @@ The following files are copies or adaptations of that project's files:
 - `templates/base/Preview/PrvImage.png` — restored from upstream (commit cb0caea)
 - `templates/` 전체 (base, geomto, gonmun, gonmun2025, minutes, proposal, report, yoyak)
 - `assets/problem-answer-reference.hwpx` — 문제지/답안지 생성기의 복제 원본
+- `tests/fixtures/labor_template.hwp` — HWP 변환 회귀 테스트용 표준근로계약서 샘플 (upstream `tests/fixtures/labor_template.hwp`, commit cb0caea)
 
 **Adapted** (changed from upstream):
 
@@ -49,6 +49,9 @@ The following files are copies or adaptations of that project's files:
   adapted from `scripts/map_preflight.py` and `scripts/fill_hwpx.py` of
   jkf87/hwpx-skill; the confusable-character fold table is from `map_preflight.py`.
   Full MIT notice embedded in the file.
+- `scripts/map_preflight.py` — 치환 맵 사전검증. `check` also accepts the
+  `[[key, value]]` map format that this repo's `fill_hwpx.py` uses and writes
+  `--fix` output in the same format it was given.
 - `scripts/convert_hwp.py` — upstream ran its own `fill_hwpx.py check --strict`
   as the post-conversion check; this repo's fill_hwpx.py has a different CLI,
   so the check calls our `verify_hwpx.py` instead. Everything else unchanged.
