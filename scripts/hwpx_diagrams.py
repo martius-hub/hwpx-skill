@@ -14,13 +14,15 @@ Usage:
 SPEC JSON:
 {
   "output": "/downloads/도식.hwpx",       # required
-  "preset": "formal",                     # formal|refined|plain|casual|report-box|report-band (default formal)
+  "preset": "formal",                     # formal|refined|plain|casual|report-box|report-band|school (default formal)
   "theme": "navy-amber",                  # optional: theme name or ["#주색", "#강조색"]
   "running_head": "2027 ○○ 사업 계획",   # optional header on every page
   "blocks": [ ... ]                       # content, in order
 }
 
 Block types (one JSON object each; extra keys are passed as options):
+
+  For school worksheets and formative assessments, see references/school-worksheets.md.
 
   Headings and text
   {"type": "cover", "title": "...", "subtitle": "...", "org": "...", "date": "..."}
@@ -168,6 +170,24 @@ def build(spec):
             b.pillars(_pairs(blk["items"]), **_kw(blk, "top", "bottom"))
         elif t == "bars":
             b.bars(_pairs(blk["items"]), **_kw(blk, "unit", "series", "max_value", "fmt", "label_w", "source"))
+        elif t == "sheet_head":
+            b.sheet_head(blk["kind"], blk["title"], **_kw(blk, "subtitle", "fields", "kind_w"))
+        elif t == "goal":
+            b.goal(blk["text"], **_kw(blk, "label"))
+        elif t == "step_head":
+            b.step_head(blk["num"], blk["title"], **_kw(blk, "subtitle", "page_break", "style"))
+        elif t == "work_table":
+            b.work_table(blk["header"], **_kw(blk, "rows", "n", "cols", "number", "example",
+                                              "row_h", "label_col", "size"))
+        elif t == "thinking_frame":
+            b.thinking_frame(**_kw(blk, "kind", "heads", "prompts", "h", "example", "title", "rows"))
+        elif t == "passage":
+            b.passage(blk.get("text", ""), **_kw(blk, "title", "source", "sections", "verse"))
+        elif t == "question":
+            b.question(blk["num"], blk["text"], **_kw(blk, "kind", "choices", "lines", "h", "ruled",
+                                                       "size", "layout", "points", "bogi", "conditions"))
+        elif t == "write_area":
+            b.write_area(**_kw(blk, "lines", "h", "ruled", "nxt", "label"))
         elif t == "colchart":
             b.colchart(blk["labels"], blk["series"],
                        **_kw(blk, "names", "unit", "suffix", "kind", "ymin", "ymax", "h", "w", "fmt",

@@ -146,3 +146,19 @@ class Regression(unittest.TestCase):
         rows[0].pop('round_digits')
         budget.write_text(json.dumps(rows), encoding='utf-8')
         self.assertEqual(run('budget_basis.py', budget).returncode, 1)
+
+    def test_school_specs(self):
+        examples = SCRIPTS.parent / 'examples'
+        for name, expected in [('school-worksheet.json', '학습 목표'),
+                               ('school-formative.json', '관찰한 사실')]:
+            with self.subTest(name=name):
+                spec = json.loads((examples / name).read_text(encoding='utf-8'))
+                doc = self.dir / spec['output']
+                spec['output'] = str(doc)
+                tmp_spec = self.dir / name
+                tmp_spec.write_text(json.dumps(spec), encoding='utf-8')
+                result = json.loads(self.run_ok('hwpx_diagrams.py', tmp_spec))
+                self.assertEqual(result['lint'], 'OK')
+                self.run_ok('verify_hwpx.py', doc)
+                from review_text import read_text
+                self.assertIn(expected, read_text(doc))

@@ -31,6 +31,8 @@ cd hwpx-skill
 
 양식 작성 전에 [라벨로 주소 찾기·예산 산출근거 검산](references/form-preflight.md).
 
+수업 자료: [활동지·형성평가지 JSON 예제와 실행법](references/school-worksheets.md).
+
 ## 구조
 
 ```

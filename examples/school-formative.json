@@ -1,0 +1,10 @@
+{
+  "output": "school-formative.hwpx",
+  "preset": "school",
+  "blocks": [
+    {"type": "sheet_head", "kind": "국어 형성평가", "title": "관찰과 해석"},
+    {"type": "passage", "title": "글을 읽고 답하세요", "text": "화분의 잎이 아래로 처져 있다."},
+    {"type": "question", "num": 1, "text": "관찰한 사실은 무엇인가요?", "choices": ["잎이 처져 있다.", "물이 부족하다.", "햇빛이 부족하다."]},
+    {"type": "question", "num": 2, "text": "관찰을 더 하기 위해 무엇을 확인하면 좋을까요?", "lines": 2, "ruled": true}
+  ]
+}

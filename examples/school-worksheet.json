@@ -1,0 +1,12 @@
+{
+  "output": "school-worksheet.hwpx",
+  "preset": "school",
+  "blocks": [
+    {"type": "sheet_head", "kind": "국어 활동지", "title": "관찰과 해석 구분하기", "subtitle": "짧은 글을 읽고 생각 정리하기"},
+    {"type": "goal", "text": "관찰한 사실과 해석을 구분할 수 있다."},
+    {"type": "step_head", "num": 1, "title": "생각을 칸에 나누어 쓰기"},
+    {"type": "passage", "text": "화분의 잎이 아래로 처져 있다. 어제보다 흙의 색이 옅다."},
+    {"type": "thinking_frame", "heads": ["관찰", "해석", "질문"], "prompts": ["무엇이 보이나요?", "왜 그럴까요?", "더 알아볼 것은?"], "h": 24},
+    {"type": "work_table", "header": ["관찰한 사실", "내가 붙인 해석"], "n": 2, "row_h": 12}
+  ]
+}
