@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""verify_hwpx.py - confirm a .hwpx is a valid package and dump its text.
+
+Runs in the workspace box (python3 + lxml). Exit 0 when valid, 1 otherwise.
+
+Usage:
+  python3 verify_hwpx.py FILE.hwpx
+"""
+import sys, zipfile
+from lxml import etree
+
+REQUIRED = ["mimetype", "Contents/content.hpf", "Contents/header.xml", "Contents/section0.xml"]
+HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
+
+
+def main():
+    path = sys.argv[1]
+    errors = []
+    try:
+        z = zipfile.ZipFile(path)
+    except Exception as e:
+        sys.exit(f"NOT A VALID HWPX: cannot open as zip: {e}")
+    bad = z.testzip()
+    if bad:
+        errors.append(f"corrupt zip entry: {bad}")
+    names = z.namelist()
+    for req in REQUIRED:
+        if req not in names:
+            errors.append(f"missing required part: {req}")
+    if names and names[0] == "mimetype":
+        if z.read("mimetype") != b"application/hwp+zip":
+            errors.append("mimetype content is wrong")
+    else:
+        errors.append("mimetype must be the first zip entry")
+    text_count = 0
+    first_lines, last_lines = [], []
+    for name in names:
+        if name.endswith(".xml") or name.endswith(".hpf"):
+            try:
+                root = etree.fromstring(z.read(name))
+            except Exception as e:
+                errors.append(f"unparseable XML in {name}: {e}")
+                continue
+            if name.startswith("Contents/section"):
+                for t in root.iter(f"{{{HP}}}t"):
+                    if t.text:
+                        text_count += 1
+                        if len(first_lines) < 3:
+                            first_lines.append(t.text)
+                        last_lines = (last_lines + [t.text])[-3:]
+    if errors:
+        print("NOT A VALID HWPX:")
+        for e in errors:
+            print(" -", e)
+        sys.exit(1)
+    print(f"VALID HWPX: {path}")
+    print(f"text runs: {text_count}")
+    print("first:", " | ".join(first_lines))
+    print("last:", " | ".join(last_lines))
+
+
+if __name__ == "__main__":
+    main()

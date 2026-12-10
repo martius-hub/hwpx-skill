@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""hwpx_diagrams.py - make a .hwpx document with editable diagrams and charts.
+
+The diagrams are real Hangul tables and shapes (not pasted images), so the
+recipient can edit text, values and colors directly in Hancom Hangul.
+
+Runs in the workspace box. First run needs: pip install Pillow resvg-py
+(lxml is already needed by the other scripts).
+
+Usage:
+  python3 hwpx_diagrams.py SPEC.json
+  cat spec.json | python3 hwpx_diagrams.py -
+
+SPEC JSON:
+{
+  "output": "/downloads/도식.hwpx",       # required
+  "preset": "formal",                     # formal|refined|plain|casual|report-box|report-band (default formal)
+  "theme": "navy-amber",                  # optional: theme name or ["#주색", "#강조색"]
+  "running_head": "2027 ○○ 사업 계획",   # optional header on every page
+  "blocks": [ ... ]                       # content, in order
+}
+
+Block types (one JSON object each; extra keys are passed as options):
+
+  Headings and text
+  {"type": "cover", "title": "...", "subtitle": "...", "org": "...", "date": "..."}
+  {"type": "chapter", "num": "Ⅰ", "title": "사업 개요", "lede": "한 줄 요약(선택)"}
+  {"type": "section", "num": 1, "title": "추진 배경"}
+  {"type": "sub", "text": "가. 세부 항목"}
+  {"type": "para", "text": "본문 문단."}
+  {"type": "bullets", "items": ["항목 하나", "항목 둘"]}
+  {"type": "note", "text": "참고 사항."}
+  {"type": "caption", "text": "[그림 1] 설명"}
+  {"type": "page_break"}
+
+  Tables
+  {"type": "table", "cols": [34, 116, 30], "header": ["항목", "산출 근거", "금액"],
+   "rows": [["실습 수당", "120명 × 3개월", "360"]], "unit": "백만 원", "total": true,
+   "caption": "<표 1> 설명"}
+  {"type": "keyvalue", "pairs": [["사업 기간", "2027. 1. 1.~12. 31."]]}
+  {"type": "callout", "label": "운영 중점", "text": "강조할 한 문장."}
+
+  Diagrams and charts (all editable Hangul objects)
+  {"type": "org", "top": ["운영 위원회", "교장, 교감"],
+   "children": [["실행 팀", "▸⇥할 일 하나\n▸⇥할 일 둘"], ["지원 팀", "▸⇥할 일"]]}
+  {"type": "swot", "s": ["강점 1", "강점 2"], "w": ["약점"], "o": ["기회"], "t": ["위협"],
+   "strategy": {"SO": "...", "ST": "...", "WO": "...", "WT": "..."},   # optional
+   "style": "circle"}                                                 # optional: "circle"|"petal"
+  {"type": "roadmap", "phases": [["1~2월", "준비", ["할 일", "할 일"], "이정표"], ...]}  # 3~5단계
+  {"type": "gantt", "months": ["1", "2", ..., "12"],
+   "rows": [["준비", "협의체 구성", ["1", "2"]], ...], "caption": "<표 2> 월별 일정"}
+  {"type": "flow", "steps": [["준비(3월)", "▸⇥현황 조사"], ["실행(4~10월)", "▸⇥운영"]]}
+  {"type": "cards", "items": [["과제 1", "설명"], ["과제 2", "설명"]]}
+  {"type": "cycle", "steps": [["고르기", "설명"], ...], "center": "독서 모형"}
+  {"type": "pyramid", "items": [["비전", "", "설명"], ["목표", "70%", "설명"], ...]}
+  {"type": "matrix", "items": [["과제", 0.66, 0.84], ...], "x_title": "비용", "y_title": "효과"}
+  {"type": "venn", "items": [["자율성", "설명"], ...], "center": "내적 동기"}
+  {"type": "chevrons", "items": [["신청", "설명"], ["면담", "설명"], ...]}
+  {"type": "funnel", "items": [["신청", 300, "공고 4주"], ["선발", 120, "면담"]], "unit": "명"}
+  {"type": "stack", "items": [["항목", 360], ...], "unit": "백만 원", "label": "예산 비율"}
+  {"type": "pillars", "items": [["과제", "담당", ["세부"], "지표"], ...]}
+
+  Bar / line charts
+  {"type": "bars", "items": [["3~4학년", [46.0, 63.0]]], "unit": "%", "series": ["3월", "12월"]}
+   - one value per label (["학생", 86.0]) = single-series bars
+  {"type": "colchart", "labels": ["2024", "2025", "2026"], "series": [[41.3, 40.2, 39.0]],
+   "names": ["계열 이름"], "unit": "천 명", "kind": "line", "ymin": 30, "fmt": "{:.1f}",
+   "caption": "[그림 1] ...", "source": "자료 출처"}
+   - kind "bar"(기본, 세로 막대, 0부터) / "line"(꺾은선, ymin 가능)
+
+"caption" works on every diagram/chart block: it is printed below the block as
+"[그림 n] ..." (for table and gantt it is a table caption in the engine's own place).
+
+Inline marks inside any text: **굵게**, {b:1D4E89:굵은 색 글자}, {c:1D4E89:색 글자},
+"▸⇥" (bullet + hanging tab), "\\n" inside a cell string = line break.
+
+Numbers must come from the user's source material; unknown values stay ○○.
+"""
+import json
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "gosu", "engine"))
+
+
+def _pairs(x):
+    return [tuple(v) if isinstance(v, list) else v for v in x]
+
+
+def _kw(spec, *names):
+    return {k: spec[k] for k in names if k in spec}
+
+
+def build(spec):
+    from gosu import Book
+
+    theme = spec.get("theme")
+    if isinstance(theme, list):
+        theme = tuple(theme)
+    b = Book(preset=spec.get("preset", "formal"), theme=theme,
+             running_head=spec.get("running_head", ""))
+    if spec.get("page_number") is False:
+        b.page_number = False
+
+    for blk in spec["blocks"]:
+        t = blk["type"]
+        cap_after = blk.get("caption") if t not in ("table", "gantt") else None
+        if t == "cover":
+            b.cover(blk["title"], **_kw(blk, "subtitle", "org", "date", "tag"))
+        elif t == "toc":
+            b.toc(**_kw(blk, "title", "levels"))
+        elif t == "chapter":
+            b.chapter(blk["num"], blk["title"], **_kw(blk, "lede"))
+        elif t == "section":
+            b.section(blk["num"], blk["title"])
+        elif t == "sub":
+            b.sub(blk["text"])
+        elif t == "para":
+            b.para(blk["text"], **_kw(blk, "size"))
+        elif t == "bullets":
+            b.bullets(blk["items"])
+        elif t == "note":
+            b.note(blk["text"])
+        elif t == "caption":
+            b.caption(blk["text"])
+        elif t == "page_break":
+            b.page_break()
+        elif t == "page":
+            b.page(blk["n"])
+        elif t == "table":
+            b.table(blk["cols"], blk["header"], _pairs(blk["rows"]),
+                    **_kw(blk, "aligns", "unit", "source", "note", "total", "zebra", "caption", "row_h"))
+        elif t == "keyvalue":
+            b.keyvalue(_pairs(blk["pairs"]))
+        elif t == "callout":
+            b.callout(blk["label"], blk["text"])
+        elif t == "org":
+            b.org(tuple(blk["top"]), _pairs(blk["children"]), **_kw(blk, "colors", "icons"))
+        elif t == "swot":
+            b.swot(S=blk.get("s", ()), W=blk.get("w", ()), O=blk.get("o", ()), T=blk.get("t", ()),
+                   **_kw(blk, "strategy", "style", "labels"))
+        elif t == "roadmap":
+            b.roadmap(_pairs(blk["phases"]), **_kw(blk, "icons"))
+        elif t == "gantt":
+            b.gantt(blk["months"], _pairs(blk["rows"]),
+                    **_kw(blk, "cat_w", "task_w", "row_h", "caption", "terms"))
+        elif t == "flow":
+            b.flow(_pairs(blk["steps"]))
+        elif t == "cards":
+            b.cards(_pairs(blk["items"]))
+        elif t == "cycle":
+            b.cycle(_pairs(blk["steps"]), **_kw(blk, "center"))
+        elif t == "pyramid":
+            b.pyramid(_pairs(blk["items"]))
+        elif t == "matrix":
+            b.matrix(_pairs(blk["items"]), **_kw(blk, "x_label", "y_label", "x_title", "y_title", "quads"))
+        elif t == "venn":
+            b.venn(_pairs(blk["items"]), **_kw(blk, "center", "overlaps"))
+        elif t == "chevrons":
+            b.chevrons(_pairs(blk["items"]))
+        elif t == "funnel":
+            b.funnel(_pairs(blk["items"]), **_kw(blk, "unit", "kind", "note"))
+        elif t == "stack":
+            b.stack(_pairs(blk["items"]), **_kw(blk, "total", "unit", "label", "fmt"))
+        elif t == "pillars":
+            b.pillars(_pairs(blk["items"]), **_kw(blk, "top", "bottom"))
+        elif t == "bars":
+            b.bars(_pairs(blk["items"]), **_kw(blk, "unit", "series", "max_value", "fmt", "label_w", "source"))
+        elif t == "colchart":
+            b.colchart(blk["labels"], blk["series"],
+                       **_kw(blk, "names", "unit", "suffix", "kind", "ymin", "ymax", "h", "w", "fmt",
+                              "note", "colors"))
+        else:
+            raise SystemExit(f"unknown block type: {t}")
+        if cap_after:
+            b.caption(cap_after)
+    return b
+
+
+def main():
+    src = sys.argv[1]
+    spec = json.loads(sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read())
+    b = build(spec)
+    out = b.save(spec["output"])
+    report = {"output": out, "lint": "skipped" if spec.get("lint") is False else "OK", "lint_output": ""}
+    if spec.get("lint") is not False:
+        lint = os.path.join(HERE, "gosu", "tools", "lint_hwpx.py")
+        r = subprocess.run([sys.executable, lint, out], capture_output=True, text=True)
+        report["lint_output"] = (r.stdout + r.stderr).strip()
+        report["lint"] = "OK" if report["lint_output"].rstrip().endswith("OK") else "FAIL"
+    print(json.dumps(report, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

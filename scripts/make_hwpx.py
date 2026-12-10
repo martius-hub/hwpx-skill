@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""make_hwpx.py - build a real .hwpx (OWPML) document from a JSON spec.
+
+Runs in the workspace box (needs python3 + lxml + internet for first run).
+
+Usage:
+  python3 make_hwpx.py SPEC.json
+  cat spec.json | python3 make_hwpx.py -
+
+SPEC JSON (simple school-doc mode, default):
+{
+  "output": "/tmp/out.hwpx",
+  "title": "문서 제목",
+  "paragraphs": [
+    "일반 문단은 문자열로",
+    {"text": "기안문", "style": "title"},
+    {"text": "1. 목적", "style": "bold"},
+    ...
+  ]
+}
+
+SPEC JSON (formal official-doc mode, 두문-본문-결문):
+{
+  "output": "/tmp/out.hwpx",
+  "doc_type": "formal",
+  "org": "oo초등학교",
+  "doc_number": "oo-2026-oo호",
+  "date": "2026. 12. 10.",
+  "recipient": "교육장",
+  "reference": "교무기획부장",        # optional
+  "subject": "겨울방학 안전교육 계획 보고",
+  "paragraphs": ["1. ...", "  가. ..."],
+  "attachments": ["안전교육 시간표 1부"],  # optional
+  "closing_date": "2026. 12. 10.",   # optional, defaults to date
+  "signatory": "교장 ooo"             # "(직인)" is appended
+}
+
+SPEC JSON (internal report mode, 내부 보고자료):
+{
+  "output": "/tmp/out.hwpx",
+  "doc_type": "report",
+  "title": "겨울방학 안전교육 추진 보고서",
+  "date": "2026. 12. 10.",
+  "author": "김교사",
+  "paragraphs": ["1. 개요", "  가. ...", "2. 추진 내용", "3. 향후 계획"]
+}
+
+styles: "body" (default, 12pt) / "title" (16pt bold, centered) /
+        "bold" (12pt bold) / "center" (12pt, centered)
+"""
+import copy, json, os, re, subprocess, sys, zipfile
+from lxml import etree
+
+SKELETON_URL = "https://github.com/airmang/python-hwpx/raw/302e91e6/src/hwpx/data/Skeleton.hwpx"
+SKELETON_CACHE = os.path.expanduser("~/.cache/hwpx-skill/Skeleton.hwpx")
+HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
+HH = "http://www.hancom.co.kr/hwpml/2011/head"
+
+# style -> (paraPrIDRef, charPrIDRef)
+STYLES = {"body": ("0", "9"), "title": ("20", "7"), "bold": ("0", "8"), "center": ("20", "9")}
+
+
+def get_skeleton():
+    if not os.path.exists(SKELETON_CACHE):
+        os.makedirs(os.path.dirname(SKELETON_CACHE), exist_ok=True)
+        subprocess.run(["curl", "-fsSL", "-o", SKELETON_CACHE, SKELETON_URL], check=True)
+    return SKELETON_CACHE
+
+
+def add_bold(charpr):
+    bold = etree.SubElement(charpr, f"{{{HH}}}bold")
+    underline = charpr.find(f"{{{HH}}}underline")
+    charpr.remove(bold)
+    charpr.insert(list(charpr).index(underline), bold)
+
+
+def build_header(skeleton_path):
+    with zipfile.ZipFile(skeleton_path) as z:
+        data = z.read("Contents/header.xml")
+    root = etree.fromstring(data)
+    charprops = root.find(f".//{{{HH}}}charProperties")
+    paraprops = root.find(f".//{{{HH}}}paraProperties")
+    by_id = {c.get("id"): c for c in charprops}
+    if "7" not in by_id:
+        title = copy.deepcopy(by_id["5"])  # 16pt base
+        title.set("id", "7")
+        title.set("textColor", "#000000")
+        add_bold(title)
+        charprops.append(title)
+    if "8" not in by_id:
+        bold = copy.deepcopy(by_id["0"])  # 12pt bold
+        bold.set("id", "8")
+        bold.set("height", "1200")
+        add_bold(bold)
+        charprops.append(bold)
+    if "9" not in by_id:
+        body = copy.deepcopy(by_id["0"])  # 12pt body
+        body.set("id", "9")
+        body.set("height", "1200")
+        charprops.append(body)
+    charprops.set("itemCnt", str(len(charprops)))
+    p_by_id = {p.get("id"): p for p in paraprops}
+    if "20" not in p_by_id:
+        centered = copy.deepcopy(p_by_id["0"])
+        centered.set("id", "20")
+        centered.find(f"{{{HH}}}align").set("horizontal", "CENTER")
+        paraprops.append(centered)
+    # 문단 사이 간격(아래 3mm)을 줘서 항목이 붙어 보이지 않게 한다
+    HC = "http://www.hancom.co.kr/hwpml/2011/core"
+    base = p_by_id["0"]
+    for margin in base.iter(f"{{{HH}}}margin"):
+        nxt = margin.find(f"{{{HC}}}next")
+        if nxt is not None:
+            nxt.set("value", "850")
+    paraprops.set("itemCnt", str(len(paraprops)))
+    return b'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + etree.tostring(root)
+
+
+def assemble_report(spec):
+    """내부 보고자료: 제목 + 보고일자/보고자 + 본문 + 끝."""
+    items = [{"text": spec["title"], "style": "title"}, ""]
+    items.append("보고일자: " + spec.get("date", "○○"))
+    items.append("보고자: " + spec.get("author", "○○"))
+    items.append("")
+    items.extend(spec["paragraphs"])
+    items.append("")
+    items.append("끝.")
+    return items
+
+
+def assemble_formal(spec):
+    """두문-본문-결문 paragraph list for an official document"""
+    items = [{"text": spec["org"], "style": "title"}, ""]
+    items.append("문서번호: " + spec.get("doc_number", "○○"))
+    items.append("시행일자: " + spec.get("date", "○○"))
+    items.append("수신: " + spec.get("recipient", "○○"))
+    if spec.get("reference"):
+        items.append("참조: " + spec["reference"])
+    items.append({"text": "제목: " + spec["subject"], "style": "bold"})
+    items.append("")
+    items.extend(spec["paragraphs"])
+    items.append("")
+    for i, att in enumerate(spec.get("attachments", []), start=1):
+        items.append("붙임 " + (f"{i}. " if len(spec["attachments"]) > 1 else ": ") + att)
+    if spec.get("attachments"):
+        items.append("끝.")
+        items.append("")
+    closing = spec.get("closing_date", spec.get("date", "○○"))
+    items.append({"text": closing, "style": "center"})
+    items.append("")
+    items.append({"text": spec.get("signatory", "○○") + " (직인)", "style": "center"})
+    return items
+
+
+def build_section(skeleton_path, items):
+    with zipfile.ZipFile(skeleton_path) as z:
+        sec = z.read("Contents/section0.xml")
+    root = etree.fromstring(sec)
+    paras = root.findall(f"{{{HP}}}p")
+    for p in paras[1:]:
+        root.remove(p)
+    for i, item in enumerate(items, start=1):
+        if isinstance(item, str):
+            text, style = item, "body"
+        else:
+            text, style = item.get("text", ""), item.get("style", "body")
+        if style == "body" and TOP_ITEM.match(text or ""):
+            style = "bold"  # 대항목은 굵게
+        para_id, char_id = STYLES[style]
+        p = etree.SubElement(root, f"{{{HP}}}p")
+        p.set("id", str(i))
+        p.set("paraPrIDRef", para_id)
+        p.set("styleIDRef", "0")
+        p.set("pageBreak", "0")
+        p.set("columnBreak", "0")
+        p.set("merged", "0")
+        run = etree.SubElement(p, f"{{{HP}}}run")
+        run.set("charPrIDRef", char_id)
+        t = etree.SubElement(run, f"{{{HP}}}t")
+        t.text = text if text else None
+    return b'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + etree.tostring(root)
+
+
+def set_hpf_title(data, title):
+    root = etree.fromstring(data)
+    for el in root.iter():
+        if etree.QName(el).localname == "title":
+            el.text = title
+    return b'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + etree.tostring(root)
+
+
+TOP_ITEM = re.compile(r"^\d{1,2}\.\s")
+
+
+def insert_blanks(items):
+    """대항목(1. 2. ...) 앞에 빈 줄을 넣는다. 연도(2026.)는 제외."""
+    out = []
+    for i, item in enumerate(items):
+        text = item if isinstance(item, str) else item.get("text", "")
+        if i > 0 and text and TOP_ITEM.match(text):
+            prev = out[-1] if out else ""
+            prev_text = prev if isinstance(prev, str) else prev.get("text", "")
+            if prev_text != "":
+                out.append("")
+        out.append(item)
+    return out
+
+
+def main():
+    src = sys.argv[1]
+    spec = json.loads(sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read())
+    skel = get_skeleton()
+    if spec.get("doc_type") == "formal":
+        items = assemble_formal(spec)
+        doc_title = spec.get("subject", "")
+    elif spec.get("doc_type") == "report":
+        items = assemble_report(spec)
+        doc_title = spec.get("title", "")
+    else:
+        items = spec["paragraphs"]
+        doc_title = spec.get("title", "")
+    items = insert_blanks(items)
+    section = build_section(skel, items)
+    header = build_header(skel)
+    plain = [i if isinstance(i, str) else i.get("text", "") for i in items]
+    preview = " ".join(x for x in plain if x)[:200]
+    with zipfile.ZipFile(skel) as zin, zipfile.ZipFile(spec["output"], "w") as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename == "Contents/section0.xml":
+                data = section
+            elif item.filename == "Contents/header.xml":
+                data = header
+            elif item.filename == "Preview/PrvText.txt":
+                data = preview.encode("utf-8")
+            elif item.filename == "Contents/content.hpf" and doc_title:
+                data = set_hpf_title(data, doc_title)
+            compress = zipfile.ZIP_STORED if item.filename == "mimetype" else zipfile.ZIP_DEFLATED
+            zout.writestr(item, data, compress_type=compress)
+    print(spec["output"])
+
+
+if __name__ == "__main__":
+    main()
