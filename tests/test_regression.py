@@ -114,3 +114,35 @@ class Regression(unittest.TestCase):
         self.assertEqual(run('check_locked.py', revised, lock).returncode, 1)
         self.assertIn('바뀐 문단', self.run_ok('difftext.py', doc, revised))
         self.assertIn('참고문헌에 없는 인용 1', self.run_ok('check_refs.py', revised))
+
+    def test_label_preview_and_budget(self):
+        doc = self.make_example()
+        original = doc.read_bytes()
+        requests = self.dir / 'labels.json'
+        right = {'label': '이름', 'direction': 'right'}
+        requests.write_text(json.dumps([right]), encoding='utf-8')
+        preview = json.loads(self.run_ok('fill_cells_hwpx.py', 'preview', doc, requests))
+        self.assertTrue(preview['dry_run'])
+        self.assertEqual(preview['labels'][0]['candidates'][0]['current_text'], '빈칸')
+        requests.write_text(json.dumps([right, right]), encoding='utf-8')
+        preview = run('fill_cells_hwpx.py', 'preview', doc, requests)
+        self.assertEqual(preview.returncode, 2)
+        self.assertIn('duplicate_target', preview.stdout)
+        spec = self.dir / 'duplicate.json'
+        spec.write_text(json.dumps({'blocks': [{'table': {'rows': [['이름', '첫칸'], ['이름', '둘째칸']]}}]}))
+        other = self.dir / 'duplicate.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, other)
+        requests.write_text(json.dumps([right]), encoding='utf-8')
+        preview = run('fill_cells_hwpx.py', 'preview', other, requests)
+        self.assertEqual(preview.returncode, 2)
+        label = json.loads(preview.stdout)['labels'][0]
+        self.assertEqual((label['status'], len(label['candidates'])), ('ambiguous', 2))
+        self.assertEqual(doc.read_bytes(), original)
+        rows = [{'unit_price': '12,550', 'unit_price_unit': '원', 'factors': [3, 2],
+                 'amount': 75, 'amount_unit': '천원', 'round_digits': 0}]
+        budget = self.dir / 'budget.json'
+        budget.write_text(json.dumps(rows), encoding='utf-8')
+        self.run_ok('budget_basis.py', budget)
+        rows[0].pop('round_digits')
+        budget.write_text(json.dumps(rows), encoding='utf-8')
+        self.assertEqual(run('budget_basis.py', budget).returncode, 1)

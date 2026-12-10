@@ -4,6 +4,10 @@
   python3 fill_cells_hwpx.py inspect 양식.hwpx
       문단과 표 칸마다 주소(S0.P3, S0.T1.R2.C1 …)와 글자를 보여 준다.
 
+  python3 fill_cells_hwpx.py preview 양식.hwpx labels.json
+      labels.json은 [{"label": "이름", "direction": "right"}] 형식.
+      방향은 right(오른쪽) 또는 below(아래); 주소와 현재 글자만 제안하고 저장하지 않는다.
+
   python3 fill_cells_hwpx.py fill 양식.hwpx 새파일.hwpx map.json
       map.json:
       {
@@ -13,6 +17,7 @@
       원본은 건드리지 않고 새 파일로 저장한다. 바꾸지 못한 항목은 마지막에 알려 준다.
 """
 import io
+import os
 import json
 import unicodedata
 import re
@@ -56,8 +61,9 @@ def serialize(root, nsmap):
     return XML_DECL + s
 
 
-def walk(container, prefix, out):
+def walk(container, prefix, out, geometry=None):
     """container 안의 문단과 표에 주소를 붙인다."""
+    seen_tbl = set()
     pi = ti = 0
     for p in container.findall(Q("p")):
         addr = f"{prefix}.P{pi}"
@@ -75,9 +81,13 @@ def walk(container, prefix, out):
                 sub = tc.find(Q("subList"))
                 cell_ps = sub.findall(Q("p")) if sub is not None else []
                 out.append((cell, cell_ps))
+                if geometry is not None:
+                    span = tc.find(Q("cellSpan"))
+                    row, col = int(a.get("rowAddr")), int(a.get("colAddr"))
+                    height = int(span.get("rowSpan", "1")) if span is not None else 1
+                    width = int(span.get("colSpan", "1")) if span is not None else 1
+                    geometry[cell] = (ti_addr, row, col, height, width)
 
-
-seen_tbl = set()
 
 
 def para_text(p):
@@ -191,21 +201,70 @@ def drop_lineseg(p):
         p.remove(ls)
 
 
+def own_text(paragraph):
+    return "".join(
+        (t.text or "") + "".join(
+            (" " if child.tag in {Q("tab"), Q("lineBreak"), Q("nbSpace"), Q("fwSpace")} else "")
+            + (child.tail or "") for child in t
+        ) for t in own_paras(paragraph)
+    )
+
+
+def preview_labels(requests, index, geometry):
+    """Return only candidates. Never use these matches during `fill`."""
+    def key(text):
+        return " ".join(unicodedata.normalize("NFC", text).split())
+
+    if not isinstance(requests, list) or not requests:
+        raise ValueError("라벨 요청을 하나 이상 배열로 지정하세요.")
+    texts = {addr: " / ".join(map(own_text, obj)) if isinstance(obj, list) else own_text(obj)
+             for addr, obj in index}
+    fillable = {addr for addr, obj in index if isinstance(obj, list) and obj}
+    results = []
+    for item in requests:
+        if (not isinstance(item, dict) or not isinstance(item.get("label"), str)
+                or not key(item["label"]) or item.get("direction") not in ("right", "below")):
+            raise ValueError("각 요청에는 label과 direction(right 또는 below)이 필요합니다.")
+        label, direction = item["label"], item["direction"]
+        matches = [addr for addr in geometry if key(texts[addr]) == key(label)]
+        candidates = []
+        for match in matches:
+            table, row, col, height, width = geometry[match]
+            for addr, (t, r, c, h, w) in geometry.items():
+                if t != table or addr not in fillable or addr == match:
+                    continue
+                right = c == col + width and r < row + height and row < r + h
+                below = r == row + height and c < col + width and col < c + w
+                if (right if direction == "right" else below):
+                    candidates.append({"label_address": match, "address": addr, "current_text": texts[addr]})
+        status = ("not_found" if not matches else "ambiguous" if len(matches) > 1 or len(candidates) > 1
+                  else "no_target" if not candidates else "review")
+        result = {"label": label, "direction": direction, "status": status,
+                  "label_addresses": matches, "candidates": candidates}
+        results.append(result)
+    targets = [e["candidates"][0]["address"] for e in results if e["status"] == "review"]
+    for entry in results:
+        if entry["status"] == "review" and targets.count(entry["candidates"][0]["address"]) > 1:
+            entry["status"] = "duplicate_target"
+    return results
+
+
 def main():
     if sys.argv[1:] in (["-h"], ["--help"]):
         print(__doc__.strip())
         return
-    if len(sys.argv) < 3 or sys.argv[1] not in ("inspect", "fill"):
+    if len(sys.argv) < 2 or len(sys.argv) != {"inspect": 3, "preview": 4, "fill": 5}.get(sys.argv[1]):
         sys.exit(__doc__)
     cmd, src = sys.argv[1], sys.argv[2]
     z, names = load(src)
     secs = section_names(names)
     trees = {}
     index = []
+    geometry = {} if cmd == "preview" else None
     for si, name in enumerate(secs):
         root, nsmap = parse(z.read(name))
         trees[name] = (root, nsmap)
-        walk(root, f"S{si}", index)
+        walk(root, f"S{si}", index, geometry)
 
     if cmd == "inspect":
         for addr, obj in index:
@@ -220,11 +279,24 @@ def main():
                     print(f"{addr:<18} (표)")
         return
 
-    if len(sys.argv) != 5:
-        sys.exit(__doc__)
-    out, mp = sys.argv[3], json.load(open(sys.argv[4], encoding="utf-8"))
-    if out == src:
+    if cmd == "preview":
+        try:
+            with open(sys.argv[3], encoding="utf-8-sig") as stream:
+                results = preview_labels(json.load(stream), index, geometry)
+        except (OSError, ValueError) as exc:
+            sys.exit(str(exc))
+        ok = all(r["status"] == "review" for r in results)
+        print(json.dumps({"ok": ok, "dry_run": True, "labels": results}, ensure_ascii=False, indent=2))
+        return 0 if ok else 2
+
+    out = sys.argv[3]
+    if (os.path.realpath(out) == os.path.realpath(src)
+            or os.path.exists(out) and os.path.samefile(out, src)):
         sys.exit("원본과 다른 파일 이름으로 저장해 주세요.")
+    with open(sys.argv[4], encoding="utf-8-sig") as stream:
+        mp = json.load(stream)
+    if set(mp) - {"cells", "replace"}:
+        sys.exit("fill에는 검토한 cells 주소와 replace만 사용할 수 있습니다.")
     missed = []
     for old, new in mp.get("replace", {}).items():
         cnt = 0
@@ -278,4 +350,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

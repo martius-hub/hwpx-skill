@@ -1,0 +1,21 @@
+# 양식 채우기 미리보기와 예산 검산
+
+## 라벨로 주소 찾기
+
+1. `python scripts/fill_cells_hwpx.py inspect 양식.hwpx`로 문단과 칸을 확인한다.
+2. `labels.json`에 `[ {"label": "이름", "direction": "right"} ]`를 적고 `python scripts/fill_cells_hwpx.py preview 양식.hwpx labels.json`을 실행한다. `right`는 오른쪽, `below`는 아래의 맞닿은 표 칸이다. 띄어쓰기를 정리한 **표 칸 전체**가 라벨과 일치해야 한다.
+3. `candidates`에는 `inspect`와 같은 주소 및 대상 칸의 기존 글자가 나온다. `preview`는 읽기 전용이다. 동명 라벨, 합쳐진 칸 옆 복수 후보, 두 요청의 동일 목적지는 자동 선택하지 않는다. 사람이 후보를 보고 원할 때 `{"cells": {"S0.T0.R0.C1": "홍길동"}}`처럼 정확한 주소를 사용한다.
+4. `python scripts/fill_cells_hwpx.py fill 양식.hwpx 결과.hwpx map.json`으로 다른 파일에 저장하고 `python scripts/check_hwpx.py 결과.hwpx 양식.hwpx`로 구조를 비교한다.
+
+## 단가 × 수량 × 기간
+
+`python scripts/budget_basis.py budget.json`에 다음처럼 넘긴다. (예: 25,000원 × 8명 × 2회 = 400천원.)
+
+```json
+[
+  {"unit_price": "25,000", "unit_price_unit": "원", "factors": [8, 2],
+   "amount": 400, "amount_unit": "천원"}
+]
+```
+
+금액 단위는 `원`, `천원`, `만원`. 반올림이 필요한 경우에만 `round_digits: 0`처럼 표시 금액의 자릿수를 명시한다(절반은 0에서 멀어지는 방향). 항목별 일치 0, 불일치 1, 입력 오류 2. 합계·부가세·비율·외화·증감은 이 검사 대상이 아니다. HWPX 표를 추측해 읽는 대신 검토할 값만 명시해서 비교한다. 미리보기와 검산 사용 방식은 [kordoc 문서](https://github.com/chrisryugj/kordoc/blob/main/docs/usage.md) 참고, 구현·의존성은 별개다.

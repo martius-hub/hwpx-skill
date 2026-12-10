@@ -29,6 +29,8 @@ cd hwpx-skill
 
 선택 점검: [확정 문구·수정 전후 비교·참고문헌](references/text-review.md).
 
+양식 작성 전에 [라벨로 주소 찾기·예산 산출근거 검산](references/form-preflight.md).
+
 ## 구조
 
 ```
