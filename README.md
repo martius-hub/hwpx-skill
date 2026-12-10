@@ -10,7 +10,7 @@
 
 ### Windows 환경 (Antigravity 등)
 
-`render_hwpx.py`는 `pywin32`가 있으면 한컴 한글 COM으로 실제 렌더링하고, 없으면 `rhwp` WASM으로 폴백한다.
+`render_hwpx.py`는 `pywin32`와 한컴 한글이 있으면 한컴 COM으로 실제 렌더링하고, 없으면 `rhwp` WASM으로 폴백한다. 구형 `.hwp`는 `scripts/convert_hwp_hancom.ps1`로 한컴 COM 변환을 할 수 있다.
 
 ### 코드 실행이 없는 채팅 전용 환경
 
@@ -27,13 +27,15 @@ git clone --depth 1 https://github.com/martius-hub/hwpx-skill.git
 cd hwpx-skill
 ```
 
+## 참고 문서
+
 선택 점검: [확정 문구·수정 전후 비교·참고문헌](references/text-review.md).
 
 양식 작성 전에 [라벨로 주소 찾기·예산 산출근거 검산](references/form-preflight.md).
 
 수업 자료: [활동지·형성평가지 JSON 예제와 실행법](references/school-worksheets.md).
 
-새 문서만 [선택 자동 조판](references/typesetting.md).
+새로 만든 문서의 [선택 자동 조판](references/typesetting.md).
 
 렌더링 엔진: [rhwp 버전별 검증과 네이티브 CLI 호환성](references/rhwp-compatibility.md).
 
@@ -50,23 +52,29 @@ scripts/
   verify_hwpx.py          패키지·XML 검증
   hwpx_diagrams.py        도식·그래프 문서 생성(명시 요청 시에만)
   hwpx_check.py           점검 스위트(구조/수치/개인정보/공문서 표기)
-  hwp2hwpx.py             구형 .hwp → .hwpx 변환
+  hwp2hwpx.py             구형 .hwp → .hwpx 변환(python-hwpx)
   like_hwpx.py            예시 문서 모양 그대로 새 문서
   map_preflight.py        치환 맵 사전검증(채우기 전에 안 맞을 키·헷갈리는 키·잔여 플레이스홀더 탐지)
   build_hwpx.py           템플릿 + XML 오버라이드로 문서 조립
   validate.py             HWPX 구조 검증(선택: 레이아웃·한컴 검사)
   finalize_hwpx.py        생성·치환 후 최종 품질 점검(구조/레이아웃/표기)
   fix_namespaces.py       템플릿 XML 네임스페이스 접두어 정규화(ns0 → hp 등)
-  render_hwpx.py          페이지 렌더링(rhwp SVG/PNG/PDF; 한컴 있으면 한컴 우선)
-  page_review.py          렌더된 페이지 사실 추출(채움률·하단 여백·꼬리 줄)
-  convert_hwp.py          .hwp → .hwpx 변환(Windows 한컴 COM, 없으면 rhwp 경로)
+  render_hwpx.py          페이지 렌더링(한컴 있으면 한컴 PDF·PNG, 없으면 rhwp SVG·PNG)
+  page_review.py          렌더된 페이지 사실 추출(채움률·하단 여백·꼬리 줄; render_hwpx.py가 호출)
+  typeset.py              새로 만든 문서의 선택 자동 조판
+  check_locked.py         확정 문구 누락·변경 점검
+  difftext.py             두 판의 글 수정 전후 비교표
+  check_refs.py           본문 인용과 참고문헌 대조
+  budget_basis.py         예산 산출근거 검산(단가 × 수량 × 기간)
+  convert_hwp.py          .hwp → .hwpx 변환(rhwp WASM, node 필요)
   gonmun_lint.py          공문서 작성법 자동 검수(2025 행정업무운영 편람 기준)
   munche_lint.py          개조식 보고서 원고 문체 검수
   gonmun.py / yoyak.py / geomto.py / build_problem_answer_sheet.py  양식별 문서 생성기
-  hwpx_helpers.py / document_model.py / atomic_io.py / typeset_checks.py /
-  package_inspection.py / hancom_worker.py / hwpx_export_patch.py   내부 라이브러리
+  hwpx_helpers.py / hwpx_common.py / document_model.py / atomic_io.py /
+  typeset_checks.py / review_text.py / package_inspection.py /
+  hancom_worker.py / hwpx_export_patch.py   내부 라이브러리
   rhwp_render.mjs / rhwp_convert.mjs   rhwp WASM 렌더·변환 래퍼(node)
-  convert_hwp_hancom.ps1               Windows 한컴 COM 변환 워커
+  convert_hwp_hancom.ps1               Windows 한컴 COM .hwp → .hwpx 변환(직접 실행)
   vendor/rhwp/            rhwp WASM 렌더러·변환기(아래 라이선스 참조)
   gosu/                   hangeul-gosu에서 가져온 도식 엔진·점검 도구(아래 라이선스 참조)
     engine/  presets/  template/  tools/  LICENSE  README.md
@@ -74,8 +82,13 @@ templates/
   base/                   범용 기본 템플릿(머리말·본문·꼬리말)
   gonmun/ gonmun2025/     공문서(기안문) 양식
   proposal/ report/ yoyak/ geomto/ minutes/   제안서·보고서·요약·검토·회의록 양식
+  press-release.hwpx      보도자료 샘플(채우기 방식으로 사용)
 assets/
   problem-answer-reference.hwpx   문제-답안지 참조 문서
+references/               공문서 표기·양식 사전점검·글 점검·조판·rhwp 호환성 등 세부 안내
+examples/                 활동지·형성평가지 JSON 예제
+tests/                    회귀 테스트(python -m unittest discover -s tests)
+licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 ```
 
 ## 사용법 요약
@@ -90,15 +103,18 @@ assets/
 | 검증 | `python3 scripts/verify_hwpx.py 결과.hwpx` 후 `python3 scripts/check_hwpx.py 결과.hwpx [원본.hwpx]` |
 | 템플릿으로 조립 | `python3 scripts/build_hwpx.py --template gonmun2025 --output 결과.hwpx` |
 | 구조 검증·마무리 | `python3 scripts/validate.py 결과.hwpx` / `python3 scripts/finalize_hwpx.py 결과.hwpx` |
-| 페이지 렌더 검증 | `python3 scripts/render_hwpx.py 결과.hwpx --output-dir out/` 후 `python3 scripts/page_review.py out/` |
+| 페이지 렌더 검증 | `python3 scripts/render_hwpx.py 결과.hwpx --output-dir out/` (쪽별 PNG와 `out/render.json`의 `page_review` 확인) |
 | 공문서 검수 | `python3 scripts/gonmun_lint.py --hwpx 결과.hwpx` |
 | 보고서 문체 검수 | `python3 scripts/munche_lint.py 원고.md` |
 | .hwp 변환 | `python3 scripts/hwp2hwpx.py 양식.hwp` 또는 `python3 scripts/convert_hwp.py 양식.hwp` |
 | 도식 문서 | `python3 scripts/hwpx_diagrams.py spec.json` (spec 형식은 스크립트 docstring) |
 | 점검 | `python3 scripts/hwpx_check.py 결과.hwpx [--letter] [--only structure,numbers,privacy,official]` |
+| 확정 문구·전후 비교·참고문헌 | `python3 scripts/check_locked.py 수정본.hwpx locked.txt` / `python3 scripts/difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md` / `python3 scripts/check_refs.py 수정본.hwpx` |
+| 예산 산출근거 검산 | `python3 scripts/budget_basis.py budget.json` (형식은 `references/form-preflight.md`) |
+| 자동 조판(새 문서만) | `python3 scripts/typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` |
 | 예시 모양 복제 | `python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 
-의존성: python3 + lxml(기본). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), .hwp 변환은 python-hwpx, 페이지 렌더는 node(scripts/vendor/rhwp 사용).
+의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). 한 번에 설치하려면 `pip install lxml Pillow resvg-py python-hwpx`. `make_hwpx.py`는 첫 실행 때 뼈대 파일을 받아 `~/.cache/hwpx-skill/`에 캐시하므로 네트워크(GitHub 또는 PyPI)가 한 번 필요하다.
 
 도식(SWOT, 조직도, 로드맵, 간트, 순환, 피라미드, 막대·꺾은선 그래프 등)은 그림이 아니라 한글 표·도형 개체라서 받는 사람이 한글에서 글자·값·색을 고칠 수 있다. 막대 길이는 값에 비례한다.
 
