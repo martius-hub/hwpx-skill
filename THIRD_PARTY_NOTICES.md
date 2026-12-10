@@ -29,12 +29,15 @@ The following files are copies or adaptations of that project's files:
 - `scripts/gonmun.py` — 행정안전부 표준 기안문(별지 제1호서식) 생성
 - `scripts/yoyak.py` — 요약보고 생성
 - `scripts/geomto.py` — 기본계획·검토보고 생성
-- `scripts/build_problem_answer_sheet.py` — 문제지/답안지 생성
+- `templates/base/Preview/PrvImage.png` — restored from upstream (commit cb0caea)
 - `templates/` 전체 (base, geomto, gonmun, gonmun2025, minutes, proposal, report, yoyak)
 - `assets/problem-answer-reference.hwpx` — 문제지/답안지 생성기의 복제 원본
 
 **Adapted** (changed from upstream):
 
+- `scripts/build_problem_answer_sheet.py` — the first paragraph and page break
+  now use charPr/paraPr 0; upstream used helper defaults (25/40/41) that the
+  problem-answer reference header does not define.
 - `scripts/fill_hwpx.py` — the preflight/unmatched-key gate and residue check are
   adapted from `scripts/map_preflight.py` and `scripts/fill_hwpx.py` of
   jkf87/hwpx-skill; the confusable-character fold table is from `map_preflight.py`.
