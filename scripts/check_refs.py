@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """본문 인용과 참고문헌 목록 맞추기. 틀렸다고 단정하지 않고 다시 볼 곳을 알려 준다.
-python3 tools/check_refs.py file.hwpx|file.txt
+python3 scripts/check_refs.py file.hwpx|file.txt
 
 1) 본문에서 '(저자, 2025)', '(저자 외, 2025; 저자, 2026)'처럼 괄호로 인용한 문헌이 참고문헌에 있는지
 2) '저자(2025)는'처럼 글 안에서 부른 문헌의 연도가 참고문헌과 같은지

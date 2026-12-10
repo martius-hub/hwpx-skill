@@ -1,9 +1,9 @@
 # 확정 문구, 수정 전후, 참고문헌 점검
 
 ```sh
-python scripts/check_locked.py 수정본.hwpx locked.txt
-python scripts/difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md
-python scripts/check_refs.py 수정본.hwpx
+python3 scripts/check_locked.py 수정본.hwpx locked.txt
+python3 scripts/difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md
+python3 scripts/check_refs.py 수정본.hwpx
 ```
 
 - `locked.txt`는 UTF-8로 저장하고 고정 문구를 한 줄에 하나씩 적는다. 띄어쓰기를 무시하고 본문에서 문구의 존재와 반복 횟수를 확인한다. 누락·변경은 종료 코드 1, 입력 오류는 2. 문구의 서식·위치·동일한 복제본의 위치는 보증하지 않는다.
