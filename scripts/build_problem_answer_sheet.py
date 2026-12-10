@@ -192,7 +192,7 @@ def build_problem_answer_sheet(data: dict, output: Path) -> None:
 
     secpr, colpr = extract_secpr_and_colpr(REFERENCE_HWPX)
     parts = ['<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>', f"<hs:sec {NS_DECL}>"]
-    parts.append(make_first_para(secpr, colpr))
+    parts.append(make_first_para(secpr, colpr, charpr="0", parapr="0"))  # 참조 header 에는 charPr 0~16, paraPr 0~23 만 있다
     parts.append(make_header_table("문제지", subject, unit, title, subtitle))
     parts.append(prompt(clean_text(data.get("activity1_prompt")) or "첫 번째 활동: 자료를 보고 내용을 확인해 봅시다. 빈칸에 알맞은 말을 쓰세요."))
     parts.append(make_one_col_table(scene_problems, 3100, charpr="14", parapr="21"))
@@ -200,7 +200,7 @@ def build_problem_answer_sheet(data: dict, output: Path) -> None:
     parts.append(make_one_col_table(activity2_problem, 4100, charpr="14", parapr="23"))
     parts.append(prompt(clean_text(data.get("activity3_prompt")) or "세 번째 활동: 나의 생각이나 실천 목표를 써 봅시다."))
     parts.append(make_one_col_table([activity3_problem], 4300, charpr="14", parapr="23"))
-    parts.append(make_page_break())
+    parts.append(make_page_break(charpr="0", parapr="0"))
     parts.append(make_header_table("답안지", subject, unit, title, subtitle))
     parts.append(prompt("첫 번째 활동 정답"))
     parts.append(make_one_col_table(scene_answers, 3100, charpr="14", parapr="21"))
