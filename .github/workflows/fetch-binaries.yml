@@ -1,0 +1,24 @@
+name: fetch-vendored-binaries
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download binaries from jkf87/hwpx-skill (MIT) and verify sha256
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/jkf87/hwpx-skill/main/scripts/vendor/rhwp/rhwp_bg.wasm -o scripts/vendor/rhwp/rhwp_bg.wasm
+          curl -fsSL https://raw.githubusercontent.com/jkf87/hwpx-skill/main/assets/problem-answer-reference.hwpx -o assets/problem-answer-reference.hwpx
+          echo "c975610a4767e2e1a7da29f9c907510f85348620cdf8a69587d6e1cfb85b4de6  scripts/vendor/rhwp/rhwp_bg.wasm" | sha256sum -c -
+          echo "4ac8157a366ecb733e919d7d154cece2ccad37f917616cc412fc4cfb9779e042  assets/problem-answer-reference.hwpx" | sha256sum -c -
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scripts/vendor/rhwp/rhwp_bg.wasm assets/problem-answer-reference.hwpx
+          git commit -m "Add vendored rhwp_bg.wasm and problem-answer-reference.hwpx from jkf87/hwpx-skill (MIT)"
+          git push

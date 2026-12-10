@@ -1,0 +1,69 @@
+# Third-Party Notices
+
+## jkf87/hwpx-skill
+
+- Source: https://github.com/jkf87/hwpx-skill
+- License: MIT
+- Copyright notice: Copyright (c) 2026 jkf87
+- Retained license text: [`licenses/jkf87-hwpx-skill-LICENSE.txt`](licenses/jkf87-hwpx-skill-LICENSE.txt)
+
+The following files are copies or adaptations of that project's files:
+
+**Copied unmodified** (kept byte-identical with upstream):
+
+- `scripts/map_preflight.py` — 치환 맵 사전검증 (unmatched-key diagnostics)
+- `scripts/atomic_io.py`
+- `scripts/fix_namespaces.py` — 한컴 표준 네임스페이스 프리픽스 교체
+- `scripts/finalize_hwpx.py` — 최종화/레이아웃 위험 점검
+- `scripts/gonmun_lint.py` — 공문서 작성법 검수 (2025 행정업무운영 편람)
+- `scripts/munche_lint.py` — 문체 검수
+- `scripts/document_model.py`
+- `scripts/hancom_worker.py` — Windows 한컴 COM 워커
+- `scripts/render_hwpx.py`, `scripts/page_review.py`, `scripts/rhwp_render.mjs` — 페이지 렌더링 검증
+- `scripts/convert_hwp_hancom.ps1`, `scripts/rhwp_convert.mjs` — HWP → HWPX 변환
+- `scripts/hwpx_export_patch.py` — 변환 결과 정규화
+- `scripts/validate.py` — 구조 검사
+- `scripts/package_inspection.py`, `scripts/typeset_checks.py` — 패키지·조판 점검
+- `scripts/hwpx_helpers.py`
+- `scripts/build_hwpx.py` — 템플릿 기반 HWPX 조립
+- `scripts/gonmun.py` — 행정안전부 표준 기안문(별지 제1호서식) 생성
+- `scripts/yoyak.py` — 요약보고 생성
+- `scripts/geomto.py` — 기본계획·검토보고 생성
+- `scripts/build_problem_answer_sheet.py` — 문제지/답안지 생성
+- `templates/` 전체 (base, geomto, gonmun, gonmun2025, minutes, proposal, report, yoyak)
+- `assets/problem-answer-reference.hwpx` — 문제지/답안지 생성기의 복제 원본
+
+**Adapted** (changed from upstream):
+
+- `scripts/fill_hwpx.py` — the preflight/unmatched-key gate and residue check are
+  adapted from `scripts/map_preflight.py` and `scripts/fill_hwpx.py` of
+  jkf87/hwpx-skill; the confusable-character fold table is from `map_preflight.py`.
+  Full MIT notice embedded in the file.
+- `scripts/convert_hwp.py` — upstream ran its own `fill_hwpx.py check --strict`
+  as the post-conversion check; this repo's fill_hwpx.py has a different CLI,
+  so the check calls our `verify_hwpx.py` instead. Everything else unchanged.
+
+`scripts/page_review.py` additionally contains logic that upstream adapted from
+yoorrard/hangeul-gosu (MIT), the same project vendored under `scripts/gosu/`.
+
+## edwardkim/rhwp
+
+- Source: https://github.com/edwardkim/rhwp
+- Version: 0.7.10 (vendored)
+- License: MIT
+- Copyright notice: Copyright (c) 2025-2026 Edward Kim
+- Retained license text: [`scripts/vendor/rhwp/LICENSE`](scripts/vendor/rhwp/LICENSE)
+
+`scripts/vendor/rhwp/` (rhwp.js, rhwp_bg.wasm) is the vendored rhwp WASM
+runtime used by `scripts/convert_hwp.py` and `scripts/render_hwpx.py` as the
+cross-platform fallback when Hancom Office is unavailable. Vendored via
+jkf87/hwpx-skill.
+
+## yoorrard/hangeul-gosu
+
+- Source: https://github.com/yoorrard/hangeul-gosu
+- License: MIT
+- Retained license text: [`scripts/gosu/LICENSE`](scripts/gosu/LICENSE)
+
+`scripts/gosu/` is the hangeul-gosu engine, vendored before this notice file
+existed. See `scripts/gosu/README.md` for details.

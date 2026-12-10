@@ -8,14 +8,36 @@
 SKILL.md                  스킬 정의(언제 쓰는가, 규칙, 스크립트 사용법, 공문서 표기 규칙)
 scripts/
   make_hwpx.py            새 문서 생성(고정 서식: 본문 12pt, 제목 16pt 굵게, doc_type simple/formal/report)
-  fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할 무관)
+  fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할 무관, 치환 사전검증 게이트 내장)
   verify_hwpx.py          패키지·XML 검증
   hwpx_diagrams.py        도식·그래프 문서 생성(명시 요청 시에만)
   hwpx_check.py           점검 스위트(구조/수치/개인정보/공문서 표기)
   hwp2hwpx.py             구형 .hwp → .hwpx 변환
   like_hwpx.py            예시 문서 모양 그대로 새 문서
+  map_preflight.py        치환 맵 사전검증(채우기 전에 안 맞을 키·헷갈리는 키·잔여 플레이스홀더 탐지)
+  build_hwpx.py           템플릿 + XML 오버라이드로 문서 조립
+  validate.py             HWPX 구조 검증(선택: 레이아웃·한컴 검사)
+  finalize_hwpx.py        생성·치환 후 최종 품질 점검(구조/레이아웃/표기)
+  fix_namespaces.py       템플릿 XML 네임스페이스 접두어 정규화(ns0 → hp 등)
+  render_hwpx.py          페이지 렌더링(rhwp SVG/PNG/PDF; 한컴 있으면 한컴 우선)
+  page_review.py          렌더된 페이지 사실 추출(채움률·하단 여백·꼬리 줄)
+  convert_hwp.py          .hwp → .hwpx 변환(Windows 한컴 COM, 없으면 rhwp 경로)
+  gonmun_lint.py          공문서 작성법 자동 검수(2025 행정업무운영 편람 기준)
+  munche_lint.py          개조식 보고서 원고 문체 검수
+  gonmun.py / yoyak.py / geomto.py / build_problem_answer_sheet.py  양식별 문서 생성기
+  hwpx_helpers.py / document_model.py / atomic_io.py / typeset_checks.py /
+  package_inspection.py / hancom_worker.py / hwpx_export_patch.py   내부 라이브러리
+  rhwp_render.mjs / rhwp_convert.mjs   rhwp WASM 렌더·변환 래퍼(node)
+  convert_hwp_hancom.ps1               Windows 한컴 COM 변환 워커
+  vendor/rhwp/            rhwp WASM 렌더러·변환기(아래 라이선스 참조)
   gosu/                   hangeul-gosu에서 가져온 도식 엔진·점검 도구(아래 라이선스 참조)
     engine/  presets/  template/  tools/  LICENSE  README.md
+templates/
+  base/                   범용 기본 템플릿(머리말·본문·꼬리말)
+  gonmun/ gonmun2025/     공문서(기안문) 양식
+  proposal/ report/ yoyak/ geomto/ minutes/   제안서·보고서·요약·검토·회의록 양식
+assets/
+  problem-answer-reference.hwpx   문제-답안지 참조 문서
 ```
 
 ## 사용법 요약
@@ -24,17 +46,25 @@ scripts/
 |---|---|
 | 새 문서 | `python3 scripts/make_hwpx.py spec.json` |
 | 양식 채우기 | `python3 scripts/fill_hwpx.py 양식.hwpx replacements.json 결과.hwpx` |
+| 치환 사전검증만 | `python3 scripts/map_preflight.py check --map replacements.json 양식.hwpx` |
 | 검증 | `python3 scripts/verify_hwpx.py 결과.hwpx` |
+| 템플릿으로 조립 | `python3 scripts/build_hwpx.py --template gonmun2025 --output 결과.hwpx` |
+| 구조 검증·마무리 | `python3 scripts/validate.py 결과.hwpx` / `python3 scripts/finalize_hwpx.py 결과.hwpx` |
+| 페이지 렌더 검증 | `python3 scripts/render_hwpx.py 결과.hwpx --output-dir out/` 후 `python3 scripts/page_review.py out/` |
+| 공문서 검수 | `python3 scripts/gonmun_lint.py --hwpx 결과.hwpx` |
+| 보고서 문체 검수 | `python3 scripts/munche_lint.py 원고.md` |
+| .hwp 변환 | `python3 scripts/hwp2hwpx.py 양식.hwp` 또는 `python3 scripts/convert_hwp.py 양식.hwp` |
 | 도식 문서 | `python3 scripts/hwpx_diagrams.py spec.json` (spec 형식은 스크립트 docstring) |
 | 점검 | `python3 scripts/hwpx_check.py 결과.hwpx [--letter] [--only structure,numbers,privacy,official]` |
-| .hwp 변환 | `python3 scripts/hwp2hwpx.py 양식.hwp` |
 | 예시 모양 복제 | `python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 
-의존성: python3 + lxml(기본). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), .hwp 변환은 python-hwpx.
+의존성: python3 + lxml(기본). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), .hwp 변환은 python-hwpx, 페이지 렌더는 node(scripts/vendor/rhwp 사용).
 
 도식(SWOT, 조직도, 로드맵, 간트, 순환, 피라미드, 막대·꺾은선 그래프 등)은 그림이 아니라 한글 표·도형 개체라서 받는 사람이 한글에서 글자·값·색을 고칠 수 있다. 막대 길이는 값에 비례한다.
 
 ## 라이선스·출처
 
 - `scripts/gosu/` 아래 엔진·도구는 [hangeul-gosu](https://github.com/yoorrard/hangeul-gosu) v3.8.0(MIT License)에서 가져왔다. 저작권은 원저작자에게 있으며 라이선스 전문은 `scripts/gosu/LICENSE`를 따른다.
+- 치환 사전검증·렌더 검증·변환·린트·템플릿 도구 상당수(`map_preflight.py`, `build_hwpx.py`, `validate.py`, `finalize_hwpx.py`, `fix_namespaces.py`, `render_hwpx.py`, `page_review.py`, `convert_hwp.py`, `gonmun_lint.py`, `munche_lint.py`, 양식별 생성기와 관련 라이브러리)와 `templates/`, `assets/`는 [jkf87/hwpx-skill](https://github.com/jkf87/hwpx-skill)(MIT License, Copyright (c) 2026 jkf87)에서 가져왔다. 라이선스 전문은 `licenses/jkf87-hwpx-skill-LICENSE.txt`, 가져온 항목·제외 항목·수정 내역은 `THIRD_PARTY_NOTICES.md`에 있다.
+- `scripts/vendor/rhwp/`는 rhwp의 WASM 빌드로, 라이선스는 `scripts/vendor/rhwp/LICENSE`를 따른다.
 - 가져오지 않은 부분(렌더러·쪽 채움, 그림 생성, MCP 서버, 활동지 설계서, extract.py)과 선별 이유는 커밋 기록과 `scripts/gosu/README.md`에 있다.
