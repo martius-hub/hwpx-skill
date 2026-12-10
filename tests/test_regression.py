@@ -179,3 +179,38 @@ class Regression(unittest.TestCase):
         self.assertNotEqual(run('typeset.py', doc, '-o', doc, '--new-document').returncode, 0)
         self.assertEqual(output.read_bytes(), result)
         self.assertEqual(doc.read_bytes(), source)
+
+    def test_fill_and_like_never_overwrite_source(self):
+        doc = self.make_example()
+        source = doc.read_bytes()
+        pairs = self.dir / 'pairs.json'
+        pairs.write_text(json.dumps([['검토용 본문', '바뀐 본문']], ensure_ascii=False), encoding='utf-8')
+        same = doc.parent / '.' / doc.name          # 같은 파일을 다른 표기로
+        self.assertNotEqual(run('fill_hwpx.py', doc, pairs, same).returncode, 0)
+        self.assertEqual(doc.read_bytes(), source)
+        content = self.dir / 'content.txt'
+        content.write_text('# 제목\n본문\n', encoding='utf-8')
+        self.assertNotEqual(run('like_hwpx.py', doc, content, same).returncode, 0)
+        self.assertEqual(doc.read_bytes(), source)
+        self.run_ok('like_hwpx.py', doc, content, self.dir / 'like.hwpx')
+
+    def test_map_preflight_accepts_fill_hwpx_pairs(self):
+        doc = self.make_example()
+        pairs = self.dir / 'pairs.json'
+        pairs.write_text(json.dumps([['검토용 본문', 'x']], ensure_ascii=False), encoding='utf-8')
+        self.run_ok('map_preflight.py', 'check', '--map', pairs, doc)
+        fixed = self.dir / 'fixed.json'
+        pairs.write_text(json.dumps([['검토용  본문', 'x']], ensure_ascii=False), encoding='utf-8')
+        run('map_preflight.py', 'check', '--map', pairs, doc, '--fix', fixed)
+        if fixed.exists():
+            self.assertIsInstance(json.loads(fixed.read_text(encoding='utf-8')), list)
+
+    def test_gantt_category_rows(self):
+        spec = self.dir / 'gantt.json'
+        out = self.dir / 'gantt.hwpx'
+        spec.write_text(json.dumps({'output': str(out), 'blocks': [
+            {'type': 'gantt', 'months': ['3', '4'], 'rows': [['준비', '협의체 구성', ['3']]]}]},
+            ensure_ascii=False), encoding='utf-8')
+        result = run('hwpx_diagrams.py', spec)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('gantt', result.stderr)

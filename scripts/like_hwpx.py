@@ -33,5 +33,11 @@ if __name__ == "__main__":
         sys.exit(0)
     if len(sys.argv) < 2:
         sys.exit(__doc__)
+    args = [a for a in sys.argv[1:] if a != "--show"]
+    if "--show" not in sys.argv and len(args) >= 3:
+        sample, out = args[0], args[2]
+        if os.path.realpath(sample) == os.path.realpath(out) or (
+                os.path.exists(out) and os.path.exists(sample) and os.path.samefile(sample, out)):
+            sys.exit("output must differ from the sample (the sample is never overwritten)")
     r = subprocess.run([sys.executable, os.path.join(HERE, "gosu", "tools", "like.py")] + sys.argv[1:])
     sys.exit(r.returncode)

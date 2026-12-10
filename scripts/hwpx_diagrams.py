@@ -50,7 +50,7 @@ Block types (one JSON object each; extra keys are passed as options):
    "style": "circle"}                                                 # optional: "circle"|"petal"
   {"type": "roadmap", "phases": [["1~2월", "준비", ["할 일", "할 일"], "이정표"], ...]}  # 3~5단계
   {"type": "gantt", "months": ["1", "2", ..., "12"],
-   "rows": [["준비", "협의체 구성", ["1", "2"]], ...], "caption": "<표 2> 월별 일정"}
+   "rows": [["준비", "협의체 구성", ["1", "2"]], ...], "caption": "<표 2> 월별 일정"}  # [분류, 내용, [달]] 또는 [내용, [달]]
   {"type": "flow", "steps": [["준비(3월)", "▸⇥현황 조사"], ["실행(4~10월)", "▸⇥운영"]]}
   {"type": "cards", "items": [["과제 1", "설명"], ["과제 2", "설명"]]}
   {"type": "cycle", "steps": [["고르기", "설명"], ...], "center": "독서 모형"}
@@ -146,8 +146,12 @@ def build(spec):
         elif t == "roadmap":
             b.roadmap(_pairs(blk["phases"]), **_kw(blk, "icons"))
         elif t == "gantt":
-            b.gantt(blk["months"], _pairs(blk["rows"]),
-                    **_kw(blk, "cat_w", "task_w", "row_h", "caption", "terms"))
+            kw = _kw(blk, "cat_w", "task_w", "row_h", "caption", "terms")
+            # [분류, 추진 내용, [달]] 행은 분류 칸이 있어야 한다. cat_w가 없으면
+            # 엔진이 '추진 내용'을 달 목록으로 읽으므로 기본 너비를 준다.
+            if "cat_w" not in kw and any(len(r) >= 3 and isinstance(r[2], list) for r in blk["rows"]):
+                kw["cat_w"] = 24.0
+            b.gantt(blk["months"], _pairs(blk["rows"]), **kw)
         elif t == "flow":
             b.flow(_pairs(blk["steps"]))
         elif t == "cards":
