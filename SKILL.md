@@ -240,6 +240,12 @@ python3 scripts/build_hwpx.py --template minutes --output 회의록.hwpx  # 템�
 
 `--sample` 없이 쓰려면 각 스크립트의 `--help`와 입력 형식을 본다. 샘플의 가상 기관·사업 내용은 사용자 문서에 남기지 않는다. 문제지 생성기는 scenes 가 3개 이상이어야 하고, 빠진 항목을 기본 문장으로 채우므로 입력 항목을 모두 채운다. build_hwpx.py의 `--template`에는 templates/ 아래 폴더명(gonmun, gonmun2025, minutes, proposal, report, yoyak, geomto)을 쓴다. make_hwpx.py/gosu는 일반 문서·도식용이고, 이 생성기들은 공문서 유형에 특화되어 있다.
 
+템플릿별 주의:
+- `gonmun`, `gonmun2025`, `minutes`, `report`: 본문이 `{{제목}}` 같은 자리 표시다. 조립한 뒤 `fill_hwpx.py`로 `{{…}}`를 모두 바꾸고, `check_hwpx.py`로 남은 자리가 없는지 본다. `minutes`·`report`의 `{{YYYY년 MM월 DD일}}` 꼴 자리에도 날짜는 `2026. 12. 10.` 꼴로 넣는다.
+- `yoyak`, `geomto`: 서식(header.xml)만 있어 `build_hwpx.py`로 조립하면 본문이 빈 문서가 된다. `yoyak.py`, `geomto.py`로 만든다.
+- `proposal`: 자리 표시가 아니라 실제 사업 제안서(2021년 서울특별시교육청 협력종합예술활동 위탁 용역) 본문이 들어 있다. 모양 참고용으로만 쓰고, 쓸 때는 사업명·기간·예산·근거 문서를 포함한 모든 글을 바꾼다.
+- `press-release.hwpx`: 실제 행정안전부 보도자료라 담당 공무원 실명·전화번호와 사진 4장이 들어 있다. 채워 쓸 때 이름·연락처·사진까지 모두 바꾸고, 전달 전에 `python3 scripts/hwpx_check.py 결과.hwpx --only privacy,numbers`로 원래 글이 남지 않았는지 본다.
+
 ### 최종화·네임스페이스·구조 검사
 
 ```bash
