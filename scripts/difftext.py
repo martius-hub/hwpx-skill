@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """두 판의 글을 견주어 '고친 곳 전후 목록'을 만든다(마크다운 표). 서식만 바뀐 곳은 나오지 않는다.
-python3 tools/difftext.py old.hwpx new.hwpx [-o changes.md] [--full]
+python3 scripts/difftext.py old.hwpx new.hwpx [-o changes.md] [--full]
 파일은 hwpx나 txt. 바뀐 문단은 전·후를 나란히 적고 바뀐 부분을 굵게 표시한다. 새로 생긴 문단과 없어진 문단은 따로 모은다."""
 import argparse
 import difflib

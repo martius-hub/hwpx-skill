@@ -2,14 +2,15 @@
 
 ## 라벨로 주소 찾기
 
-1. `python scripts/fill_cells_hwpx.py inspect 양식.hwpx`로 문단과 칸을 확인한다.
-2. `labels.json`에 `[ {"label": "이름", "direction": "right"} ]`를 적고 `python scripts/fill_cells_hwpx.py preview 양식.hwpx labels.json`을 실행한다. `right`는 오른쪽, `below`는 아래의 맞닿은 표 칸이다. 띄어쓰기를 정리한 **표 칸 전체**가 라벨과 일치해야 한다.
-3. `candidates`에는 `inspect`와 같은 주소 및 대상 칸의 기존 글자가 나온다. `preview`는 읽기 전용이다. 동명 라벨, 합쳐진 칸 옆 복수 후보, 두 요청의 동일 목적지는 자동 선택하지 않는다. 사람이 후보를 보고 원할 때 `{"cells": {"S0.T0.R0.C1": "홍길동"}}`처럼 정확한 주소를 사용한다.
-4. `python scripts/fill_cells_hwpx.py fill 양식.hwpx 결과.hwpx map.json`으로 다른 파일에 저장하고 `python scripts/check_hwpx.py 결과.hwpx 양식.hwpx`로 구조를 비교한다.
+1. `python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx`로 문단과 칸을 확인한다.
+2. `labels.json`에 `[ {"label": "이름", "direction": "right"} ]`를 적고 `python3 scripts/fill_cells_hwpx.py preview 양식.hwpx labels.json`을 실행한다. `right`는 오른쪽, `below`는 아래의 맞닿은 표 칸이다. 띄어쓰기를 정리한 **표 칸 전체**가 라벨과 일치해야 한다.
+3. 라벨마다 `status`가 나온다. `review`는 후보가 하나라 사람이 확인만 하면 되는 상태, `ambiguous`는 라벨이나 후보가 여럿, `duplicate_target`은 두 라벨이 같은 칸을 가리킴, `no_target`은 그 방향에 맞닿은 칸이 없음, `not_found`는 라벨이 없음이다. 모두 `review`일 때만 `"ok": true`.
+4. `candidates`에는 `inspect`와 같은 주소 및 대상 칸의 기존 글자가 나온다. `preview`는 읽기 전용이다. 동명 라벨, 합쳐진 칸 옆 복수 후보, 두 요청의 동일 목적지는 자동 선택하지 않는다. 사람이 후보를 보고 원할 때 `{"cells": {"S0.T0.R0.C1": "홍길동"}}`처럼 정확한 주소를 사용한다.
+5. `python3 scripts/fill_cells_hwpx.py fill 양식.hwpx 결과.hwpx map.json`으로 다른 파일에 저장하고 `python3 scripts/check_hwpx.py 결과.hwpx 양식.hwpx`로 구조를 비교한다.
 
 ## 단가 × 수량 × 기간
 
-`python scripts/budget_basis.py budget.json`에 다음처럼 넘긴다. (예: 25,000원 × 8명 × 2회 = 400천원.)
+`python3 scripts/budget_basis.py budget.json`에 다음처럼 넘긴다. (예: 25,000원 × 8명 × 2회 = 400천원.)
 
 ```json
 [

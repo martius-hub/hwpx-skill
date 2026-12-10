@@ -135,7 +135,10 @@ def cmd_check(a):
     paras = load_paras(a.file)
     joined = "\n".join(t for t, _ in paras)
     folded = [(fold(t), t, split) for t, split in paras]
-    mapping = json.load(open(a.map, encoding="utf-8"))
+    raw = json.load(open(a.map, encoding="utf-8"))
+    # fill_hwpx.py 형식([["키", "값"], ...])과 사전 형식({"키": "값"}) 둘 다 받는다.
+    as_pairs = isinstance(raw, list)
+    mapping = dict(raw) if as_pairs else raw
 
     ok, fixable, missing, multi = [], [], [], []
     for key, val in mapping.items():
@@ -160,8 +163,8 @@ def cmd_check(a):
             # 문단 전체를 키로 삼는다 — 부분 추출은 다시 어긋날 수 있다
             fixed.pop(key, None)
             fixed[para] = val
-        json.dump(fixed, open(a.fix, "w", encoding="utf-8"),
-                  ensure_ascii=False, indent=1)
+        json.dump([list(kv) for kv in fixed.items()] if as_pairs else fixed,
+                  open(a.fix, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
     print(f"총 {len(mapping)}개 키 — 정상 {len(ok)} / 교정필요 {len(fixable)} / "
           f"문단합침 {len(multi)} / 미발견 {len(missing)}")

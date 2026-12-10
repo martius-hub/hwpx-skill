@@ -3,12 +3,12 @@
 편집 가능한 HWPX 활동지와 형성평가지. `scripts/gosu/`에 이미 들어 있는 `school`·`thinking` 엔진을 `hwpx_diagrams.py`로 실행한다. 별도 gosu 설치는 필요 없다.
 
 ```sh
-python -m pip install lxml Pillow resvg-py
-python scripts/hwpx_diagrams.py examples/school-worksheet.json
-python scripts/hwpx_diagrams.py examples/school-formative.json
-python scripts/verify_hwpx.py school-worksheet.hwpx
-python scripts/verify_hwpx.py school-formative.hwpx
-python scripts/render_hwpx.py school-worksheet.hwpx --output-dir worksheet-preview --expected-pages 1
+python3 -m pip install lxml Pillow resvg-py
+python3 scripts/hwpx_diagrams.py examples/school-worksheet.json
+python3 scripts/hwpx_diagrams.py examples/school-formative.json
+python3 scripts/verify_hwpx.py school-worksheet.hwpx
+python3 scripts/verify_hwpx.py school-formative.hwpx
+python3 scripts/render_hwpx.py school-worksheet.hwpx --output-dir worksheet-preview --expected-pages 1
 ```
 
 예제는 현재 폴더에 각각 `school-worksheet.hwpx`, `school-formative.hwpx`를 만든다. 파일 이름 또는 내용을 바꾸려면 먼저 JSON을 복사하고 `output`과 필요한 `blocks`를 편집한다. 어댑터는 `{ "type": "…", … }` 블록을 사용한다. upstream의 `["부품", {...}]` 형식을 그대로 넣지 않는다.

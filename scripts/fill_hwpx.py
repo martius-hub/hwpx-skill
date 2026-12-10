@@ -55,7 +55,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ----------------------------------------------------------------------
 """
-import json, sys, zipfile, unicodedata
+import json, os, sys, zipfile, unicodedata
 from lxml import etree
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
@@ -156,7 +156,8 @@ def main():
     if len(argv) != 3:
         sys.exit(__doc__)
     inp, repl_path, out = argv
-    if inp == out:
+    if os.path.realpath(inp) == os.path.realpath(out) or (
+            os.path.exists(out) and os.path.samefile(inp, out)):
         sys.exit("output must differ from input (original is never overwritten)")
     replacements = json.loads(open(repl_path, encoding="utf-8").read())
 

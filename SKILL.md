@@ -30,7 +30,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 - 스크립트 경로 `scripts/...` 는 이 저장소 루트 기준이다. 작업 폴더가 다르면 절대 경로로 쓴다.
 - 대부분의 도구는 처음 한 번 `pip install lxml Pillow resvg-py python-hwpx` 가 필요하다(시스템 Python이면 `--break-system-packages`). `make_hwpx_blocks.py`, `fill_cells_hwpx.py`, `check_hwpx.py` 는 표준 라이브러리만 쓴다.
-- 렌더링(`render_hwpx.py`)과 HWP 변환(`convert_hwp.py`)은 Node.js 18+ 가 필요하다.
+- 렌더링(`render_hwpx.py`)과 HWP 변환(`convert_hwp.py`)은 Node.js 18+ 가 필요하다. rhwp 렌더에서 쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 있어야 한다.
 - `convert_hwp_hancom.ps1`, `hancom_worker.py` 는 Windows + 한컴 설치 환경 전용이다.
 
 ## 스크립트
@@ -130,7 +130,7 @@ spec 형식·블록 종류·옵션은 스크립트 맨 위 docstring에 전부 �
     {"type": "org", "top": ["운영 위원회", "교장, 교감"], "children": [["실행 팀", "▸⇥할 일"]]},
     {"type": "swot", "s": ["강점"], "w": ["약점"], "o": ["기회"], "t": ["위협"],
      "strategy": {"SO": "...", "ST": "...", "WO": "...", "WT": "..."}},
-    {"type": "roadmap", "phases": [["3~4월", "준비", ["할 일"], "이정표"]]},
+    {"type": "roadmap", "phases": [["3~4월", "준비", ["할 일"], "이정표"], ["5~7월", "운영", ["할 일"], "이정표"]]},
     {"type": "gantt", "months": ["3", "4", "5"], "rows": [["준비", "내용", ["3", "4"]]]},
     {"type": "bars", "items": [["3~4학년", [46.0, 63.0]]], "unit": "%", "series": ["3월", "12월"]},
     {"type": "colchart", "labels": ["2025", "2026"], "series": [[41.3, 40.2]], "kind": "line", "ymin": 30}
@@ -139,7 +139,8 @@ spec 형식·블록 종류·옵션은 스크립트 맨 위 docstring에 전부 �
 ```
 
 - 도식 블록마다 `"caption": "[그림 1] ..."`을 달면 아래에 캡션이 붙는다.
-- `preset`은 `formal`(계획서·공문서형, 기본), `refined`(결과·정책 보고서), `plain`(꾸밈 없이), `casual`(안내문). `theme`은 32가지 이름 또는 `["#주색", "#강조색"]`.
+- `roadmap`의 `phases`와 `colchart`의 `labels`는 2개 이상이어야 한다.
+- `preset`은 `formal`(계획서·공문서형, 기본), `refined`(결과·정책 보고서), `plain`(꾸밈 없이), `casual`(안내문), `report-box`(개조식 보고서, 요약 상자형), `report-band`(개조식 보고서, 굵은 띠형), `school`(활동지·형성평가지, 예제는 `examples/`). `theme`은 32가지 이름 또는 `["#주색", "#강조색"]`.
 - 표지(cover)를 쓰면 뒤에 `page_break`를 넣어 본문을 새 쪽에서 시작한다. 쪽이 많이 비거나 넘치면 `page_break` 위치를 조정한다.
 - 수치는 받은 자료의 숫자만 쓴다. 없는 값은 `○○`.
 - 저장 뒤 구조 점검(lint)이 자동으로 돌고 결과가 JSON으로 나온다. `lint`가 FAIL이면 출력의 `lint_output`을 보고 고친다. 옆에 생기는 `.heads.json`, `.marks.json`은 쪽 채움용 부산물이니 지워도 된다.
@@ -195,8 +196,11 @@ replacements.json: `[["○○기관", "oo초등학교"], ...]`
 
 ```bash
 python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx                       # 문단 S0.P3, 표 칸 S0.T1.R2.C1 같은 주소와 글자
+python3 scripts/fill_cells_hwpx.py preview 양식.hwpx labels.json           # 라벨("성명" 등) 옆·아래 칸 주소 후보(읽기 전용)
 python3 scripts/fill_cells_hwpx.py fill 양식.hwpx 양식_작성.hwpx map.json
 ```
+
+labels.json 형식과 후보를 자동으로 고르지 않는 경우는 [양식 사전점검](references/form-preflight.md)을 본다.
 
 map.json: `{"cells": {"S0.T0.R1.C1": "3학년 2반", "S0.P5": "문단 전체를 이 글로"}, "replace": {"○○○": "홍길동"}}`. 라벨 칸이 아니라 그 옆 빈칸 주소에 넣는다. 칸 안 줄바꿈은 `\n`. 못 바꾼 항목이 있으면 `주의:` 와 함께 exit 2(혼동 문자 때문이면 실제 글자를 알려 준다). 자리 표시 글자 치환만 할 때는 위의 `fill_hwpx.py`(치환 게이트·잔재 검사)를 먼저 쓴다.
 
@@ -207,6 +211,19 @@ map.json: `{"cells": {"S0.T0.R1.C1": "3학년 2반", "S0.P5": "문단 전체를 
 이어서 `python3 scripts/check_hwpx.py FILE.hwpx [원본.hwpx]` 로 서식 번호(charPr·paraPr·borderFill·style) 참조가 header.xml 에 모두 있는지, 표 칸 수가 맞는지 본다. `확인 통과` 가 나와야 한다. 남은 `○○` 자리도 목록으로 나온다. 양식을 채웠으면 원본을 함께 주어 서식·표 구조가 바뀌지 않았는지 비교한다. (verify·validate 로는 잡히지 않는 서식 번호 오류를 잡는다.)
 
 표·도식이 있거나 쪽 수가 중요한 문서는 아래 "페이지 렌더링 검증" 으로 쪽별 PNG 를 만들어 직접 눈으로 본다.
+
+### 필요할 때만 쓰는 도구
+
+| 상황 | 명령 | 자세히 |
+|---|---|---|
+| 확정 문구가 빠지거나 바뀌지 않았는지 | `python3 scripts/check_locked.py 수정본.hwpx locked.txt` | [글 점검](references/text-review.md) |
+| 고친 곳 전후 비교표 | `python3 scripts/difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md` | [글 점검](references/text-review.md) |
+| 본문 인용과 참고문헌 대조 | `python3 scripts/check_refs.py 수정본.hwpx` | [글 점검](references/text-review.md) |
+| 예산 산출근거(단가 × 수량 × 기간) 검산 | `python3 scripts/budget_basis.py budget.json` | [양식 사전점검](references/form-preflight.md) |
+| 활동지·형성평가지 | `python3 scripts/hwpx_diagrams.py examples/school-worksheet.json` | [수업 자료](references/school-worksheets.md) |
+| 새로 만든 문서 자동 조판 | `python3 scripts/typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` | [자동 조판](references/typesetting.md) |
+
+자동 조판은 새로 만든 문서에만 쓴다. 받은 양식이나 편집 제한이 있는 문서에 쓰면 서식·위치가 바뀌어 양식 보존 원칙(규칙 1)을 어긴다.
 
 ## jkf87/hwpx-skill 이식 도구 (MIT, THIRD_PARTY_NOTICES.md 참조)
 
@@ -223,6 +240,12 @@ python3 scripts/build_hwpx.py --template minutes --output 회의록.hwpx  # 템�
 ```
 
 `--sample` 없이 쓰려면 각 스크립트의 `--help`와 입력 형식을 본다. 샘플의 가상 기관·사업 내용은 사용자 문서에 남기지 않는다. 문제지 생성기는 scenes 가 3개 이상이어야 하고, 빠진 항목을 기본 문장으로 채우므로 입력 항목을 모두 채운다. build_hwpx.py의 `--template`에는 templates/ 아래 폴더명(gonmun, gonmun2025, minutes, proposal, report, yoyak, geomto)을 쓴다. make_hwpx.py/gosu는 일반 문서·도식용이고, 이 생성기들은 공문서 유형에 특화되어 있다.
+
+템플릿별 주의:
+- `gonmun`, `gonmun2025`, `minutes`, `report`: 본문이 `{{제목}}` 같은 자리 표시다. 조립한 뒤 `fill_hwpx.py`로 `{{…}}`를 모두 바꾸고, `check_hwpx.py`로 남은 자리가 없는지 본다. `minutes`·`report`의 `{{YYYY년 MM월 DD일}}` 꼴 자리에도 날짜는 `2026. 12. 10.` 꼴로 넣는다.
+- `yoyak`, `geomto`: 서식(header.xml)만 있어 `build_hwpx.py`로 조립하면 본문이 빈 문서가 된다. `yoyak.py`, `geomto.py`로 만든다.
+- `proposal`: 자리 표시가 아니라 실제 사업 제안서(2021년 서울특별시교육청 협력종합예술활동 위탁 용역) 본문이 들어 있다. 모양 참고용으로만 쓰고, 쓸 때는 사업명·기간·예산·근거 문서를 포함한 모든 글을 바꾼다.
+- `press-release.hwpx`: 실제 행정안전부 보도자료라 담당 공무원 실명·전화번호와 사진 4장이 들어 있다. 채워 쓸 때 이름·연락처·사진까지 모두 바꾸고, 전달 전에 `python3 scripts/hwpx_check.py 결과.hwpx --only privacy,numbers`로 원래 글이 남지 않았는지 본다.
 
 ### 최종화·네임스페이스·구조 검사
 
@@ -242,15 +265,15 @@ python-hwpx로 만든 파일은 한글 뷰어에서 빈 페이지로 보일 수 
 python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/
 ```
 
-기본(engine=auto)은 Windows에서 pywin32가 있으면 실제 한글 엔진(Hancom COM)으로 PDF를 만들고, pywin32가 없거나 그 외 환경에서는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다. `--engine hancom|rhwp`로 엔진을 직접 고를 수도 있다. 쪽별 PNG(`page-1.png` …)를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. render.json의 page_review에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다.
+기본(engine=auto)은 Windows에서 pywin32가 있으면 실제 한글 엔진(Hancom COM)으로 PDF를 만들고, pywin32가 없거나 그 외 환경에서는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다(PDF·PNG는 Chromium과 pdftoppm 또는 PyMuPDF가 있을 때만; 없으면 SVG와 page_review만 나오고 render.json의 status가 `partial`). `--engine hancom|rhwp`로 엔진을 직접 고를 수도 있다. 쪽별 PNG(`page-1.png` …)를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. render.json의 page_review에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다.
 
 ### HWP → HWPX 변환: scripts/convert_hwp.py
 
 ```bash
-python3 scripts/convert_hwp.py 입력.hwp -o 출력.hwpx    # Node.js 18+ (rhwp WASM 폴백)
+python3 scripts/convert_hwp.py 입력.hwp -o 출력.hwpx    # Node.js 18+ (내장 rhwp WASM)
 ```
 
-Windows에서는 convert_hwp_hancom.ps1이 한컴 COM으로 더 정확하게 변환한다. 기존 hwp2hwpx.py(gosu 경로)도 그대로 쓸 수 있다.
+Windows에 한컴이 설치되어 있으면 `powershell -File scripts/convert_hwp_hancom.ps1 입력.hwp -OutputDirectory 출력폴더`가 한컴 COM으로 더 정확하게 변환한다. 기존 hwp2hwpx.py(python-hwpx 사용)도 그대로 쓸 수 있다.
 
 ### 공문서 표기·문체 검수: scripts/gonmun_lint.py, scripts/munche_lint.py
 
@@ -286,7 +309,7 @@ python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·
 
 ## 주의
 
-- 출력은 항상 `.hwpx`. `.hwp` 변환은 만들지 않는다(읽기는 `hwp2hwpx.py`로 가능).
+- 출력은 항상 `.hwpx`. `.hwp` 변환은 만들지 않는다(읽기는 `hwp2hwpx.py`·`convert_hwp.py`로 HWPX로 바꿔서 한다).
 - `scripts/gosu/`는 hangeul-gosu(MIT, github.com/yoorrard/hangeul-gosu)에서 가져온 도식 엔진·점검 도구다. 라이선스는 그 폴더의 LICENSE를 따른다.
 - `scripts/map_preflight.py`, `scripts/finalize_hwpx.py`, `scripts/fix_namespaces.py`, `scripts/gonmun_lint.py`, `scripts/munche_lint.py`, `scripts/render_hwpx.py`, `scripts/convert_hwp.py` 등 이식 도구와 `templates/`, `scripts/vendor/rhwp/`는 jkf87/hwpx-skill과 edwardkim/rhwp(둘 다 MIT)에서 가져왔다. 저작권 표시와 라이선스 전문은 THIRD_PARTY_NOTICES.md와 licenses/를 따른다.
 - `scripts/gosu/engine/hwpx.py`는 python-hwpx 꾸러미와 이름이 같다. 엔진 폴더를 sys.path에 넣은 채 python-hwpx를 import하지 않는다(hwp2hwpx.py는 알아서 분리한다).
