@@ -102,6 +102,9 @@ def fix_hwpx_namespaces(hwpx_path, *, strip_cached_lines=False):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        sys.exit(0)
     if len(sys.argv) != 2:
         print("Usage: python fix_namespaces.py <file.hwpx>")
         print("  Fixes namespace prefixes for Hangul Viewer compatibility.")

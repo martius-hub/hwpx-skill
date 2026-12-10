@@ -180,6 +180,11 @@ def build(spec):
 
 
 def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
     src = sys.argv[1]
     spec = json.loads(sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read())
     b = build(spec)

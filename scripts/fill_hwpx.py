@@ -147,6 +147,9 @@ def fill_section(data, replacements, counts):
 
 
 def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return
     argv = sys.argv[1:]
     allow_unmatched = "--allow-unmatched" in argv
     argv = [a for a in argv if a != "--allow-unmatched"]

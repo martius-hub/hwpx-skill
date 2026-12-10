@@ -192,6 +192,9 @@ def drop_lineseg(p):
 
 
 def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return
     if len(sys.argv) < 3 or sys.argv[1] not in ("inspect", "fill"):
         sys.exit(__doc__)
     cmd, src = sys.argv[1], sys.argv[2]

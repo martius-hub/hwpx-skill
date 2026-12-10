@@ -21,6 +21,10 @@ function estimateTextWidth(font, text) {
 
 
 async function main() {
+  if (["-h", "--help"].includes(process.argv[2]) && process.argv.length === 3) {
+    console.log("usage: rhwp_convert.mjs [--info|--layout-info|--stdout] <input.hwp> [output.hwpx]");
+    return;
+  }
   const args = process.argv.slice(2);
   const infoMode = args[0] === "--info";
   const layoutInfoMode = args[0] === "--layout-info";

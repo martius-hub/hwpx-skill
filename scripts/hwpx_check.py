@@ -32,6 +32,9 @@ CHECKS = [
 
 
 def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return
     args = list(sys.argv[1:])
     letter = "--letter" in args
     only = None

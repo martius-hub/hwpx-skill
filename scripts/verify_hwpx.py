@@ -14,6 +14,11 @@ HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 
 
 def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
     path = sys.argv[1]
     errors = []
     try:

@@ -45,6 +45,10 @@ function svgSize(svg) {
 
 
 async function main() {
+  if (["-h", "--help"].includes(process.argv[2]) && process.argv.length === 3) {
+    console.log("usage: rhwp_render.mjs <input.hwpx|input.hwp> <output-dir>");
+    return;
+  }
   const [inputPath, outputDir] = process.argv.slice(2);
   if (!inputPath || !outputDir) {
     throw new Error("usage: rhwp_render.mjs <input.hwpx|input.hwp> <output-dir>");

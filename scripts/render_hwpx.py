@@ -168,8 +168,11 @@ def _render_rhwp(source: Path, output: Path) -> dict:
     report["page_review"] = review_pages(source, svgs)
     report["page_images"] = []
     chrome = _find_chrome()
-    if chrome:
-        pdf = output / "document.pdf"
+    pdf = output / "document.pdf"
+    stage = "chrome"
+    try:
+        if not chrome:
+            raise RuntimeError("Chromium unavailable (set HWPX_CHROME)")
         profile = output / ".chrome-profile"
         try:
             subprocess.run(
@@ -184,21 +187,26 @@ def _render_rhwp(source: Path, output: Path) -> dict:
                     f"--print-to-pdf={pdf}",
                     (output / report["html"]).as_uri(),
                 ],
+                check=True,
                 capture_output=True,
                 timeout=120,
             )
         finally:
             shutil.rmtree(profile, ignore_errors=True)
-        if pdf.is_file():
-            report["page_images"] = _rasterize(pdf, output)
-            report["pdf_sha256"] = hashlib.sha256(pdf.read_bytes()).hexdigest()
-    report["ok"] = bool(report["page_images"])
+        if not pdf.is_file() or not pdf.stat().st_size:
+            raise RuntimeError("Chromium did not write a PDF")
+        report["pdf_sha256"] = hashlib.sha256(pdf.read_bytes()).hexdigest()
+        stage = "rasterize"
+        report["page_images"] = _rasterize(pdf, output)
+        if len(report["page_images"]) != len(svgs):
+            raise RuntimeError("PNG count does not match SVG count (check the PDF and rasterizer)")
+    except Exception as exc:
+        report["image_error"] = {"stage": stage, "message": str(exc)}
+        report["page_images"] = [str(p) for p in sorted(output.glob("page-*.png"))]
+    report["ok"] = "image_error" not in report
     report["status"] = "passed" if report["ok"] else "partial"
     if not report["ok"]:
-        report["message"] = (
-            "page SVGs and page_review written; PNG needs a Chromium browser "
-            "(set HWPX_CHROME) and pdftoppm or PyMuPDF"
-        )
+        report["message"] = "Page SVGs and page_review written, PNG rendering incomplete."
     return report
 
 

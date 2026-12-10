@@ -28,6 +28,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 if __name__ == "__main__":
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        sys.exit(0)
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     r = subprocess.run([sys.executable, os.path.join(HERE, "gosu", "tools", "like.py")] + sys.argv[1:])

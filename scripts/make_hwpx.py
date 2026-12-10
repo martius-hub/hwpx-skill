@@ -272,6 +272,11 @@ def insert_blanks(items):
 
 
 def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
     src = sys.argv[1]
     spec = json.loads(sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read())
     skel = get_skeleton()
