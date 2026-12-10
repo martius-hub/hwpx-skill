@@ -20,6 +20,10 @@ CHROME_CANDIDATES = (
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Chromium.app/Contents/MacOS/Chromium",
     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
     "google-chrome",
     "google-chrome-stable",
     "chromium",
@@ -27,6 +31,17 @@ CHROME_CANDIDATES = (
     "chrome",
     "msedge",
 )
+
+
+def _hancom_available() -> bool:
+    """Hancom COM needs Windows with pywin32; otherwise the rhwp fallback."""
+    if os.name != "nt":
+        return False
+    try:
+        import win32com.client  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
 def page_count_check(expected, actual=None):
@@ -205,7 +220,7 @@ def render_document(
             "render output directory must be new or empty; preserve earlier evidence"
         )
     if engine == "auto":
-        engine = "hancom" if os.name == "nt" else "rhwp"
+        engine = "hancom" if _hancom_available() else "rhwp"
     if engine == "rhwp":
         report = _render_rhwp(source, output)
         report.update(
