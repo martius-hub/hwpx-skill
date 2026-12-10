@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: port-jkf87-tools
+          ref: main
       - name: Download binaries from jkf87/hwpx-skill (MIT) and verify sha256
         run: |
           curl -fsSL https://raw.githubusercontent.com/jkf87/hwpx-skill/main/scripts/vendor/rhwp/rhwp_bg.wasm -o scripts/vendor/rhwp/rhwp_bg.wasm
