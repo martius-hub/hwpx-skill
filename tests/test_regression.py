@@ -293,3 +293,17 @@ class Regression(unittest.TestCase):
         self.run_ok('check_hwpx.py', out)
         self.assertNotEqual(run('hwp2hwpx.py', source, source).returncode, 0)
         self.assertEqual(source.read_bytes(), before)
+
+    def test_fill_hwpx_keeps_table_cells_apart(self):
+        spec = self.dir / 'table.json'
+        spec.write_text(json.dumps({'blocks': ['본문', {'table': {'rows': [['이름', '빈칸'], ['학년', '○학년']]}}]},
+                                   ensure_ascii=False), encoding='utf-8')
+        doc, out = self.dir / 'table.hwpx', self.dir / 'filled.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        pairs = self.dir / 'pairs.json'
+        pairs.write_text(json.dumps([['○학년', '3학년']], ensure_ascii=False), encoding='utf-8')
+        self.run_ok('fill_hwpx.py', doc, pairs, out)
+        cells = dict(re.findall(r'^(S0\.T0\.R\d\.C\d)\s+\[칸\] (.*)$',
+                                self.run_ok('fill_cells_hwpx.py', 'inspect', out), re.M))
+        self.assertEqual(cells, {'S0.T0.R0.C0': '이름', 'S0.T0.R0.C1': '빈칸',
+                                 'S0.T0.R1.C0': '학년', 'S0.T0.R1.C1': '3학년'})

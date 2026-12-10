@@ -59,6 +59,14 @@ The following files are copies or adaptations of that project's files:
 `scripts/page_review.py` additionally contains logic that upstream adapted from
 yoorrard/hangeul-gosu (MIT), the same project vendored under `scripts/gosu/`.
 
+## 행정안전부 보도자료 샘플
+
+- File: `templates/press-release.hwpx`
+- Source: 행정안전부 보도자료 「“복잡한 민원은 한 번에, 국민 편의는 더 크게” 행안부, 원스톱 행정서비스 우수 지방정부 선정」 (2026. 12. 10.)
+- Terms: the document carries the 공공누리 제1유형(출처표시) mark: reuse, including modification and commercial use, with attribution to 행정안전부.
+- Not covered by that mark: the 행정안전부 symbol (`BinData/image1`) and the government slogan logo (`BinData/image2`) are government symbols, which 공공누리 does not license. They stay only so the sample shows the real layout; documents made from it for any other organization must remove or replace them.
+- Local change: the names and phone numbers of the two contact officials were replaced with `○○○` and `○○○-○○○-○○○○`.
+
 ## edwardkim/rhwp
 
 - Source: https://github.com/edwardkim/rhwp
