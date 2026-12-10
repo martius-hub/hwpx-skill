@@ -1,0 +1,21 @@
+name: Add press-release template (one-off)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode, verify, commit, clean up
+        run: |
+          set -e
+          base64 -d press-release.hwpx.b64 > templates/press-release.hwpx
+          echo "a42513edb81e82dbbd48ef6b6fa037dab7060adf27902fcfb80b3cff8ed57b06  templates/press-release.hwpx" | sha256sum -c -
+          git config user.name "martius-hub"
+          git config user.email "martius@kakao.com"
+          git add templates/press-release.hwpx
+          git rm -q press-release.hwpx.b64 .github/workflows/add-press-release.yml
+          git commit -m "Add press-release.hwpx template sample"
+          git push
