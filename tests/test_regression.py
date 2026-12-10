@@ -268,3 +268,28 @@ class Regression(unittest.TestCase):
         result = run('munche_lint.py', draft)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('DA_ENDING', result.stdout)
+
+    @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
+    def test_convert_hwp_with_rhwp(self):
+        source = Path(__file__).with_name('fixtures') / 'labor_template.hwp'
+        before = source.read_bytes()
+        out = self.dir / 'labor.hwpx'
+        self.run_ok('convert_hwp.py', source, '-o', out)
+        self.assertIn('근로', self.run_ok('verify_hwpx.py', out))
+        self.run_ok('check_hwpx.py', out)
+        self.assertNotEqual(run('convert_hwp.py', source, '-o', source).returncode, 0)
+        self.assertEqual(source.read_bytes(), before)
+
+    def test_hwp2hwpx_with_python_hwpx(self):
+        try:
+            import hwpx  # noqa: F401  (python-hwpx)
+        except ImportError:
+            self.skipTest('python-hwpx not installed')
+        source = Path(__file__).with_name('fixtures') / 'labor_template.hwp'
+        before = source.read_bytes()
+        out = self.dir / 'labor.hwpx'
+        self.run_ok('hwp2hwpx.py', source, out)
+        self.assertIn('근로', self.run_ok('verify_hwpx.py', out))
+        self.run_ok('check_hwpx.py', out)
+        self.assertNotEqual(run('hwp2hwpx.py', source, source).returncode, 0)
+        self.assertEqual(source.read_bytes(), before)
