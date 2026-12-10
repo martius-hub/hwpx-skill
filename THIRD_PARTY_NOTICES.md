@@ -35,6 +35,8 @@ The following files are copies or adaptations of that project's files:
 
 **Adapted** (changed from upstream):
 
+- `scripts/typeset.py` from `cb0caea` is opt-in for new documents and writes only to a new path. It includes the upstream glyph-width and table rules adapted from hangeul-gosu (MIT notice below).
+
 - `scripts/build_problem_answer_sheet.py` — the first paragraph and page break
   now use charPr/paraPr 0; upstream used helper defaults (25/40/41) that the
   problem-answer reference header does not define.

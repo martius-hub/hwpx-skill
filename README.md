@@ -33,6 +33,8 @@ cd hwpx-skill
 
 수업 자료: [활동지·형성평가지 JSON 예제와 실행법](references/school-worksheets.md).
 
+새 문서만 [선택 자동 조판](references/typesetting.md).
+
 ## 구조
 
 ```

@@ -162,3 +162,20 @@ class Regression(unittest.TestCase):
                 self.run_ok('verify_hwpx.py', doc)
                 from review_text import read_text
                 self.assertIn(expected, read_text(doc))
+
+    def test_typeset_uses_separate_new_output(self):
+        doc = self.make_example()
+        source = doc.read_bytes()
+        output = self.dir / 'typeset.hwpx'
+        self.assertNotEqual(run('typeset.py', doc, '-o', output).returncode, 0)
+        self.assertFalse(output.exists())
+        report = json.loads(self.run_ok('typeset.py', doc, '-o', output, '--new-document'))
+        self.assertTrue(report['applied'])
+        self.run_ok('verify_hwpx.py', output)
+        self.run_ok('check_hwpx.py', output)
+        self.assertEqual(doc.read_bytes(), source)
+        result = output.read_bytes()
+        self.assertNotEqual(run('typeset.py', doc, '-o', output, '--new-document').returncode, 0)
+        self.assertNotEqual(run('typeset.py', doc, '-o', doc, '--new-document').returncode, 0)
+        self.assertEqual(output.read_bytes(), result)
+        self.assertEqual(doc.read_bytes(), source)
