@@ -158,18 +158,70 @@ python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx     # 예시 모
 
 ### 양식 빈칸 채우기: scripts/fill_hwpx.py
 
-`python3 scripts/fill_hwpx.py INPUT.hwpx replacements.json OUTPUT.hwpx`
+`python3 scripts/fill_hwpx.py INPUT.hwpx replacements.json OUTPUT.hwpx [--allow-unmatched]`
 
 replacements.json: `[["○○기관", "oo초등학교"], ...]`
 
 - 원본은 절대 덮어쓰지 않는다(INPUT ≠ OUTPUT).
 - 문단 전체 텍스트를 이어 붙여 치환하므로 한/글이 텍스트를 여러 run으로 쪼개 둔 경우에도 동작한다. 치환된 문단은 첫 run의 서식을 따른다.
-- 결과 JSON의 `matches`에서 치환 안 된 항목(0건)을 확인하고 사용자에게 알린다.
+- **치환 게이트**: 키가 하나라도 문서에 없으면 아무것도 쓰지 않고 exit 2로 실패한다. `·/‧`, 따옴표, 대시처럼 눈에 띄지 않는 문자 차이가 원인이면 실제 원문을 제안해 준다. 무시하고 진행하려면 `--allow-unmatched`. 쓰기 뒤에는 출력에 원본 문구 잔재가 없는지도 검사한다(잔재가 있으면 exit 2).
+- 키를 뽑을 때는 `python3 scripts/map_preflight.py dump 양식.hwpx`로 문단 텍스트를 그대로 본다. 키가 맞는지 미리 검증하려면 `map_preflight.py check 양식.hwpx --map map.json`.
 - 양식의 표·서식·기호는 그대로 유지된다.
 
 ### 검증: scripts/verify_hwpx.py
 
 만들거나 채운 뒤 반드시 `python3 scripts/verify_hwpx.py FILE.hwpx`를 실행한다. `VALID HWPX`가 나와야 전달한다. zip 구조, mimetype, 필수 파트, XML 파싱, 본문 텍스트를 확인한다. 도식 문서는 `hwpx_diagrams.py`의 lint 결과도 함께 본다.
+
+## jkf87/hwpx-skill 이식 도구 (MIT, THIRD_PARTY_NOTICES.md 참조)
+
+아래 도구들은 jkf87/hwpx-skill(github.com/jkf87/hwpx-skill, MIT)에서 가져왔다.
+
+### 문서 유형별 생성기 (templates/ 사용)
+
+```bash
+python3 scripts/gonmun.py --sample --output 기안문.hwpx        # 행안부 표준 기안문(별지 제1호서식)
+python3 scripts/yoyak.py --sample -o 요약보고.hwpx              # 요약보고(결재선 포함)
+python3 scripts/geomto.py --sample -o 기본계획.hwpx             # 기본계획·검토보고(장 배너형)
+python3 scripts/build_problem_answer_sheet.py --input-json 문제.json --output 문제지.hwpx  # 문제지 1장 + 답안지 1장
+python3 scripts/build_hwpx.py --template minutes --output 회의록.hwpx  # 템플릿 직접 조립
+```
+
+`--sample` 없이 쓰려면 각 스크립트의 `--help`와 입력 형식을 본다. build_hwpx.py의 `--template`에는 templates/ 아래 폴더명(gonmun, gonmun2025, minutes, proposal, report, yoyak, geomto)을 쓴다. make_hwpx.py/gosu는 일반 문서·도식용이고, 이 생성기들은 공문서 유형에 특화되어 있다.
+
+### 최종화·네임스페이스·구조 검사
+
+```bash
+python3 scripts/fix_namespaces.py 결과.hwpx                          # ns0 프리픽스 → hh/hp 표준 프리픽스
+python3 scripts/finalize_hwpx.py 결과.hwpx --strip-linesegarray --layout  # 줄배치 캐시 제거 + 레이아웃 위험 점검
+python3 scripts/validate.py 결과.hwpx                                # 구조 검사(verify_hwpx보다 상세)
+```
+
+python-hwpx로 만든 파일은 한글 뷰어에서 빈 페이지로 보일 수 있으니 fix_namespaces.py를 거친다. 편집·치환 뒤에는 finalize_hwpx.py로 줄 배치 캐시(hp:linesegarray)를 지워 한컴 손상 경고를 피한다.
+
+### 페이지 렌더링 검증: scripts/render_hwpx.py
+
+```bash
+python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/
+```
+
+Windows(한컴 설치)에서는 실제 한글 엔진으로 PDF를, 그 외 환경에서는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다. render.json의 page_review에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다.
+
+### HWP → HWPX 변환: scripts/convert_hwp.py
+
+```bash
+python3 scripts/convert_hwp.py 입력.hwp -o 출력.hwpx    # Node.js 18+ (rhwp WASM 폴백)
+```
+
+Windows에서는 convert_hwp_hancom.ps1이 한컴 COM으로 더 정확하게 변환한다. 기존 hwp2hwpx.py(gosu 경로)도 그대로 쓸 수 있다.
+
+### 공문서 표기·문체 검수: scripts/gonmun_lint.py, scripts/munche_lint.py
+
+```bash
+python3 scripts/gonmun_lint.py --hwpx 문서.hwpx     # 날짜·시간·금액·붙임 표기 (2025 행정업무운영 편람)
+python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·피동 등) 검문
+```
+
+공문서를 만들거나 채운 뒤 돌려서 표기법 오류를 잡는다.
 
 ## 공문서 작성 규칙 (법령 + 행안부 편람, 2025 기준)
 
@@ -198,4 +250,5 @@ replacements.json: `[["○○기관", "oo초등학교"], ...]`
 
 - 출력은 항상 `.hwpx`. `.hwp` 변환은 만들지 않는다(읽기는 `hwp2hwpx.py`로 가능).
 - `scripts/gosu/`는 hangeul-gosu(MIT, github.com/yoorrard/hangeul-gosu)에서 가져온 도식 엔진·점검 도구다. 라이선스는 그 폴더의 LICENSE를 따른다.
+- `scripts/map_preflight.py`, `scripts/finalize_hwpx.py`, `scripts/fix_namespaces.py`, `scripts/gonmun_lint.py`, `scripts/munche_lint.py`, `scripts/render_hwpx.py`, `scripts/convert_hwp.py` 등 이식 도구와 `templates/`, `scripts/vendor/rhwp/`는 jkf87/hwpx-skill과 edwardkim/rhwp(둘 다 MIT)에서 가져왔다. 저작권 표시와 라이선스 전문은 THIRD_PARTY_NOTICES.md와 licenses/를 따른다.
 - `scripts/gosu/engine/hwpx.py`는 python-hwpx 꾸러미와 이름이 같다. 엔진 폴더를 sys.path에 넣은 채 python-hwpx를 import하지 않는다(hwp2hwpx.py는 알아서 분리한다).
