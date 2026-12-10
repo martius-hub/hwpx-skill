@@ -99,9 +99,9 @@ _FLOW_TABLE = re.compile(
 
 
 def _rhwp_preview_copy(source: Path, target: Path) -> int:
-    """Copy for the vendored rhwp 0.7.10 only; the source file is not changed.
+    """Copy for the vendored rhwp 0.7.12 only; the source file is not changed.
 
-    rhwp 0.7.10 splits a table that is treated as a character and repeats its
+    rhwp 0.7.12 splits a table that is treated as a character and repeats its
     header, but after a split table that is NOT treated as a character it places
     the following content too low (by the height of the part on the first page)
     and can draw it below the page. Hancom does the opposite on both counts. So
@@ -157,7 +157,7 @@ def _render_rhwp(source: Path, output: Path) -> dict:
     if adjusted:
         report["rhwp_adjustments"] = [
             f"{adjusted} header-repeating flow table(s) drawn as inline tables: "
-            "rhwp 0.7.10 misplaces the content after a split flow table. Page "
+            "rhwp 0.7.12 misplaces the content after a split flow table. Page "
             "split and header repeat of these tables are not confirmed in Hancom."
         ]
     if not report.get("ok"):

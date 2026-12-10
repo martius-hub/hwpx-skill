@@ -35,6 +35,8 @@ cd hwpx-skill
 
 새 문서만 [선택 자동 조판](references/typesetting.md).
 
+렌더링 엔진: [rhwp 버전별 검증과 네이티브 CLI 호환성](references/rhwp-compatibility.md).
+
 ## 구조
 
 ```

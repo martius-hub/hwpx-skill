@@ -3,7 +3,7 @@
 Measurement only. A renderer is not Hancom: line height and glyph width differ
 by a few millimetres, so findings here are advisory and leave a safety margin.
 
-Known limit of the vendored rhwp 0.7.10: a generated paragraph of five lines or
+Known limit of the vendored rhwp 0.7.12: a generated paragraph of five lines or
 more is followed by a page break, and it does not apply the Korean line-break
 unit. A "page_underfull" finding right after a long paragraph is therefore a
 renderer effect until Hancom confirms it.

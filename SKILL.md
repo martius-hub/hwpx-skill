@@ -236,6 +236,8 @@ python-hwpx로 만든 파일은 한글 뷰어에서 빈 페이지로 보일 수 
 
 ### 페이지 렌더링 검증: scripts/render_hwpx.py
 
+기본 rhwp 버전과 업그레이드 시험은 [rhwp 호환성](references/rhwp-compatibility.md)을 참고한다.
+
 ```bash
 python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/
 ```

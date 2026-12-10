@@ -13,14 +13,12 @@ The following files are copies or adaptations of that project's files:
 
 - `scripts/map_preflight.py` — 치환 맵 사전검증 (unmatched-key diagnostics)
 - `scripts/atomic_io.py`
-- `scripts/fix_namespaces.py` — 한컴 표준 네임스페이스 프리픽스 교체
 - `scripts/finalize_hwpx.py` — 최종화/레이아웃 위험 점검
 - `scripts/gonmun_lint.py` — 공문서 작성법 검수 (2025 행정업무운영 편람)
 - `scripts/munche_lint.py` — 문체 검수
 - `scripts/document_model.py`
 - `scripts/hancom_worker.py` — Windows 한컴 COM 워커
-- `scripts/render_hwpx.py`, `scripts/page_review.py`, `scripts/rhwp_render.mjs` — 페이지 렌더링 검증
-- `scripts/convert_hwp_hancom.ps1`, `scripts/rhwp_convert.mjs` — HWP → HWPX 변환
+- `scripts/convert_hwp_hancom.ps1` — HWP → HWPX 변환
 - `scripts/hwpx_export_patch.py` — 변환 결과 정규화
 - `scripts/validate.py` — 구조 검사
 - `scripts/package_inspection.py`, `scripts/typeset_checks.py` — 패키지·조판 점검
@@ -34,6 +32,10 @@ The following files are copies or adaptations of that project's files:
 - `assets/problem-answer-reference.hwpx` — 문제지/답안지 생성기의 복제 원본
 
 **Adapted** (changed from upstream):
+
+- `scripts/render_hwpx.py`, `scripts/page_review.py`, `scripts/rhwp_render.mjs`
+  include local changes to page rendering, diagnostics, or version guidance.
+- `scripts/fix_namespaces.py` and `scripts/rhwp_convert.mjs` include local CLI help.
 
 - `scripts/typeset.py` from `cb0caea` is opt-in for new documents and writes only to a new path. It includes the upstream glyph-width and table rules adapted from hangeul-gosu (MIT notice below).
 
@@ -57,7 +59,7 @@ yoorrard/hangeul-gosu (MIT), the same project vendored under `scripts/gosu/`.
 ## edwardkim/rhwp
 
 - Source: https://github.com/edwardkim/rhwp
-- Version: 0.7.10 (vendored)
+- Version: 0.7.12 (vendored)
 - License: MIT
 - Copyright notice: Copyright (c) 2025-2026 Edward Kim
 - Retained license text: [`scripts/vendor/rhwp/LICENSE`](scripts/vendor/rhwp/LICENSE)
