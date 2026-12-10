@@ -1,0 +1,385 @@
+#!/usr/bin/env python3
+"""JSON 명세로 새 .hwpx 파일을 만든다 (표준 라이브러리만 사용).
+
+사용: python3 make_hwpx_blocks.py spec.json out.hwpx
+
+명세 형식 (모든 키는 생략 가능, blocks만 필수):
+{
+  "title": "문서 속성에 들어갈 제목",
+  "font": "함초롬바탕",          # 본문 글꼴
+  "title_font": "함초롬돋움",    # font_idx 1 로 쓰는 글꼴 (제목용)
+  "size": 12,                     # 본문 글자 크기(pt)
+  "line_spacing": 160,            # 줄 간격(%)
+  "margins_mm": {"top": 20, "bottom": 15, "left": 20, "right": 20, "header": 10, "footer": 10},
+  "blocks": [
+    "그냥 문자열은 본문 한 문단",
+    {"text": "제목", "align": "center", "size": 18, "bold": true, "font": 1, "space_after": 6},
+    {"text": "1. 항목", "level": 0},       # level: 항목 깊이(0부터). 기호 뒤 줄바꿈은 자동 내어쓰기
+    {"text": [{"text": "굵게 ", "bold": true}, {"text": "보통"}]},
+    {"blank": 1},                          # 빈 줄 n개
+    {"page_break": true},
+    {"table": {
+        "widths": [25, 75],                # 비율(합이 100일 필요 없음)
+        "header_row": true,                # 첫 줄 회색 바탕·굵게·가운데
+        "size": 11, "align": ["center", "left"],
+        "rows": [["구분", "내용"], ["일시", "2026. 12. 9.(수) 14:00"],
+                 [{"text": "합친 칸", "colspan": 2, "align": "center", "bold": true, "fill": true}]]
+    }}
+  ]
+}
+"""
+import json
+import re
+import sys
+
+from hwpx_common import NS_DECL, XML_DECL, esc, write_package
+
+LANGS = ["HANGUL", "LATIN", "HANJA", "JAPANESE", "OTHER", "SYMBOL", "USER"]
+LANG_ATTRS = ["hangul", "latin", "hanja", "japanese", "other", "symbol", "user"]
+ALIGN = {"left": "LEFT", "center": "CENTER", "right": "RIGHT", "justify": "JUSTIFY",
+         "distribute": "DISTRIBUTE"}
+MM = 283.465  # HWPUNIT per mm
+
+MARKER_RE = re.compile(
+    r"^\s*(\d+\.|[가-하]\.|\d+\)|[가-하]\)|\(\d+\)|\([가-하]\)|[①-⑳]|[㉮-㉻]|[ㅇ○□■◦•※\-]|붙임(?:\s*\d+\.)?)\s+")
+
+
+def mk_lang_attrs(val):
+    return " ".join(f'{a}="{val}"' for a in LANG_ATTRS)
+
+
+def char_width(ch):
+    return 0.5 if ord(ch) < 0x1100 else 1.0
+
+
+class Doc:
+    def __init__(self, spec):
+        self.spec = spec
+        self.size = float(spec.get("size", 12))
+        self.fonts = [spec.get("font", "함초롬바탕"), spec.get("title_font", "함초롬돋움")]
+        self.line = int(spec.get("line_spacing", 160))
+        m = {"top": 20, "bottom": 15, "left": 20, "right": 20, "header": 10, "footer": 10}
+        m.update(spec.get("margins_mm", {}))
+        self.m = {k: int(round(v * MM)) for k, v in m.items()}
+        self.page_w, self.page_h = 59528, 84186  # A4
+        self.body_w = self.page_w - self.m["left"] - self.m["right"]
+        self.char_prs = []   # (size, bold, font, underline)
+        self.para_prs = []   # (align, left, intent, prev, next, line)
+        self.char_pr(self.size, False, 0)
+        self.para_pr("justify", 0, 0, 0, 0)
+        self.tbl_id = 1000000
+        self.preview = []
+
+    # ---------- 스타일 등록 ----------
+    def char_pr(self, size, bold, font, underline=False):
+        key = (float(size), bool(bold), int(font), bool(underline))
+        if key not in self.char_prs:
+            self.char_prs.append(key)
+        return self.char_prs.index(key)
+
+    def para_pr(self, align, left, intent, prev, nxt, line=None):
+        key = (ALIGN.get(align, "JUSTIFY"), int(left), int(intent), int(prev), int(nxt),
+               int(line or self.line))
+        if key not in self.para_prs:
+            self.para_prs.append(key)
+        return self.para_prs.index(key)
+
+    # ---------- 본문 ----------
+    def runs_xml(self, text, size, bold, font, underline=False):
+        if isinstance(text, str):
+            text = [{"text": text}]
+        out = []
+        for r in text:
+            cid = self.char_pr(r.get("size", size), r.get("bold", bold), r.get("font", font),
+                               r.get("underline", underline))
+            out.append(f'<hp:run charPrIDRef="{cid}"><hp:t>{esc(r.get("text", ""))}</hp:t></hp:run>')
+        return "".join(out)
+
+    def para(self, b, first=False, in_cell=False, width=None):
+        if isinstance(b, str):
+            b = {"text": b}
+        text = b.get("text", "")
+        plain = text if isinstance(text, str) else "".join(r.get("text", "") for r in text)
+        size = float(b.get("size", self.size))
+        level = int(b.get("level", 0))
+        unit = size * 100
+        left = level * unit
+        intent = 0
+        mk = MARKER_RE.match(plain) if b.get("hang", True) else None
+        if mk:
+            mw = sum(char_width(c) for c in mk.group(0)) * unit
+            left += mw
+            intent = -mw
+        if "indent" in b:  # 첫 줄 들여쓰기(글자 수)
+            intent = float(b["indent"]) * unit
+        pid = self.para_pr(b.get("align", "justify"), left, intent,
+                           float(b.get("space_before", 0)) * 100,
+                           float(b.get("space_after", 0)) * 100, b.get("line_spacing"))
+        pb = ' pageBreak="1"' if b.get("page_break_before") else ' pageBreak="0"'
+        body = self.runs_xml(text, size, b.get("bold", False), b.get("font", 0),
+                             b.get("underline", False))
+        if first:
+            body = self.sec_pr_run() + body
+        if not in_cell:
+            self.preview.append(plain)
+        return (f'<hp:p id="0" paraPrIDRef="{pid}" styleIDRef="0"{pb} columnBreak="0" merged="0">'
+                f'{body}</hp:p>')
+
+    def table(self, t):
+        rows = t["rows"]
+        size = float(t.get("size", self.size))
+        aligns = t.get("align", [])
+        # 열 수 계산
+        ncol = 0
+        for r in rows[:1]:
+            for c in r:
+                ncol += int(c.get("colspan", 1)) if isinstance(c, dict) else 1
+        widths = t.get("widths") or [1] * ncol
+        if len(widths) != ncol:
+            raise SystemExit(f"표 widths 개수({len(widths)})가 열 수({ncol})와 다릅니다")
+        total = sum(widths)
+        colw = [int(self.body_w * w / total) for w in widths]
+        colw[-1] += self.body_w - sum(colw)
+        row_h = int(size * 100 * 1.6 + 282)
+        occupied = set()
+        trs = []
+        for ri, r in enumerate(rows):
+            ci = 0
+            tcs = []
+            for c in r:
+                while (ri, ci) in occupied:
+                    ci += 1
+                if not isinstance(c, dict):
+                    c = {"text": "" if c is None else str(c)}
+                cs, rs = int(c.get("colspan", 1)), int(c.get("rowspan", 1))
+                for dr in range(rs):
+                    for dc in range(cs):
+                        occupied.add((ri + dr, ci + dc))
+                is_head = t.get("header_row") and ri == 0
+                fill = c.get("fill", is_head)
+                bold = c.get("bold", bool(is_head))
+                align = c.get("align") or ("center" if is_head else
+                                           (aligns[ci] if ci < len(aligns) else "left"))
+                w = sum(colw[ci:ci + cs])
+                lines = str(c.get("text", "")).split("\n")
+                ps = "".join(self.para({"text": ln, "align": align, "bold": bold, "size": size,
+                                        "hang": False, "line_spacing": 130}, in_cell=True)
+                             for ln in lines)
+                bf = 4 if fill else 3
+                tcs.append(
+                    f'<hp:tc name="" header="{1 if is_head else 0}" hasMargin="0" protect="0" '
+                    f'editable="0" dirty="0" borderFillIDRef="{bf}">'
+                    f'<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" '
+                    f'linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" '
+                    f'hasTextRef="0" hasNumRef="0">{ps}</hp:subList>'
+                    f'<hp:cellAddr colAddr="{ci}" rowAddr="{ri}"/>'
+                    f'<hp:cellSpan colSpan="{cs}" rowSpan="{rs}"/>'
+                    f'<hp:cellSz width="{w}" height="{row_h * rs}"/>'
+                    f'<hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>')
+                ci += cs
+            trs.append("<hp:tr>" + "".join(tcs) + "</hp:tr>")
+            self.preview.append("\t".join(
+                (c.get("text", "") if isinstance(c, dict) else str(c or "")) for c in r))
+        self.tbl_id += 1
+        nrow = len(rows)
+        tbl = (f'<hp:tbl id="{self.tbl_id}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" '
+               f'textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" '
+               f'rowCnt="{nrow}" colCnt="{ncol}" cellSpacing="0" borderFillIDRef="3" noAdjust="0">'
+               f'<hp:sz width="{self.body_w}" widthRelTo="ABSOLUTE" height="{row_h * nrow}" '
+               f'heightRelTo="ABSOLUTE" protect="0"/>'
+               f'<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" '
+               f'holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" '
+               f'horzAlign="LEFT" vertOffset="0" horzOffset="0"/>'
+               f'<hp:outMargin left="0" right="0" top="0" bottom="0"/>'
+               f'<hp:inMargin left="510" right="510" top="141" bottom="141"/>'
+               + "".join(trs) + "</hp:tbl>")
+        pid = self.para_pr("left", 0, 0, 0, 0)
+        return (f'<hp:p id="0" paraPrIDRef="{pid}" styleIDRef="0" pageBreak="0" columnBreak="0" '
+                f'merged="0"><hp:run charPrIDRef="0">{tbl}<hp:t/></hp:run></hp:p>')
+
+    def sec_pr_run(self):
+        m = self.m
+        note = ('<hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/>'
+                '<hp:noteLine length="-1" type="SOLID" width="0.12 mm" color="#000000"/>'
+                '<hp:noteSpacing betweenNotes="283" belowLine="567" aboveLine="850"/>'
+                '<hp:numbering type="CONTINUOUS" newNum="1"/>')
+        pbf = "".join(
+            f'<hp:pageBorderFill type="{t}" borderFillIDRef="1" textBorder="PAPER" headerInside="0" '
+            f'footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" '
+            f'bottom="1417"/></hp:pageBorderFill>' for t in ("BOTH", "EVEN", "ODD"))
+        return ('<hp:run charPrIDRef="0">'
+                '<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" '
+                'tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" '
+                'textVerticalWidthHead="0" masterPageCnt="0">'
+                '<hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/>'
+                '<hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/>'
+                '<hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" '
+                'border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" '
+                'showLineNumber="0"/>'
+                '<hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/>'
+                f'<hp:pagePr landscape="WIDELY" width="{self.page_w}" height="{self.page_h}" '
+                f'gutterType="LEFT_ONLY"><hp:margin header="{m["header"]}" footer="{m["footer"]}" '
+                f'gutter="0" left="{m["left"]}" right="{m["right"]}" top="{m["top"]}" '
+                f'bottom="{m["bottom"]}"/></hp:pagePr>'
+                f'<hp:footNotePr>{note}<hp:placement place="EACH_COLUMN" beneathText="0"/></hp:footNotePr>'
+                f'<hp:endNotePr>{note}<hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr>'
+                f'{pbf}</hp:secPr>'
+                '<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" '
+                'sameGap="0"/></hp:ctrl></hp:run>')
+
+    def section(self):
+        blocks = self.spec["blocks"]
+        out, first, pending_break = [], True, False
+        for b in blocks:
+            if isinstance(b, dict) and b.get("page_break"):
+                pending_break = True
+                continue
+            if isinstance(b, dict) and "blank" in b:
+                items = [{"text": ""}] * int(b["blank"])
+            elif isinstance(b, dict) and "table" in b:
+                if first:  # 표로 시작하면 구역 정보를 담을 빈 문단을 앞에 둔다
+                    out.append(self.para({"text": ""}, first=True))
+                    first = False
+                x = self.table(b["table"])
+                if pending_break:
+                    x = x.replace('pageBreak="0"', 'pageBreak="1"', 1)
+                    pending_break = False
+                out.append(x)
+                continue
+            else:
+                items = [b]
+            for it in items:
+                it = {"text": it} if isinstance(it, str) else dict(it)
+                if pending_break:
+                    it["page_break_before"] = True
+                    pending_break = False
+                out.append(self.para(it, first=first))
+                first = False
+        if first:
+            out.append(self.para({"text": ""}, first=True))
+        return f'{XML_DECL}<hs:sec {NS_DECL}>' + "".join(out) + "</hs:sec>"
+
+    # ---------- 머리(header.xml) ----------
+    def header(self):
+        fonts = "".join(
+            f'<hh:fontface lang="{lang}" fontCnt="{len(self.fonts)}">' + "".join(
+                f'<hh:font id="{i}" face="{esc(f)}" type="TTF" isEmbedded="0">'
+                f'<hh:typeInfo familyType="FCAT_GOTHIC" weight="6" proportion="4" contrast="0" '
+                f'strokeVariation="1" armStyle="1" letterform="1" midline="1" xHeight="1"/></hh:font>'
+                for i, f in enumerate(self.fonts)) + "</hh:fontface>" for lang in LANGS)
+
+        def border(i, line, fill):
+            sides = "".join(f'<hh:{s} type="{line}" width="0.12 mm" color="#000000"/>'
+                            for s in ("leftBorder", "rightBorder", "topBorder", "bottomBorder"))
+            fb = (f'<hc:fillBrush><hc:winBrush faceColor="{fill}" hatchColor="#999999" alpha="0"/>'
+                  f'</hc:fillBrush>') if fill else ""
+            return (f'<hh:borderFill id="{i}" threeD="0" shadow="0" centerLine="NONE" '
+                    f'breakCellSeparateLine="0"><hh:slash type="NONE" Crooked="0" isCounter="0"/>'
+                    f'<hh:backSlash type="NONE" Crooked="0" isCounter="0"/>{sides}'
+                    f'<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>{fb}</hh:borderFill>')
+        borders = (border(1, "NONE", None) + border(2, "NONE", "none") +
+                   border(3, "SOLID", None) + border(4, "SOLID", "#E5E5E5"))
+
+        cps = []
+        for i, (size, bold, font, ul) in enumerate(self.char_prs):
+            cps.append(
+                f'<hh:charPr id="{i}" height="{int(size * 100)}" textColor="#000000" shadeColor="none" '
+                f'useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="2">'
+                f'<hh:fontRef {mk_lang_attrs(font)}/><hh:ratio {mk_lang_attrs(100)}/>'
+                f'<hh:spacing {mk_lang_attrs(0)}/><hh:relSz {mk_lang_attrs(100)}/>'
+                f'<hh:offset {mk_lang_attrs(0)}/>' + ("<hh:bold/>" if bold else "") +
+                f'<hh:underline type="{"BOTTOM" if ul else "NONE"}" shape="SOLID" color="#000000"/>'
+                f'<hh:strikeout shape="NONE" color="#000000"/><hh:outline type="NONE"/>'
+                f'<hh:shadow type="NONE" color="#B2B2B2" offsetX="10" offsetY="10"/></hh:charPr>')
+
+        pps = []
+        for i, (align, left, intent, prev, nxt, line) in enumerate(self.para_prs):
+            pps.append(
+                f'<hh:paraPr id="{i}" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" '
+                f'suppressLineNumbers="0" checked="0"><hh:align horizontal="{align}" vertical="BASELINE"/>'
+                f'<hh:heading type="NONE" idRef="0" level="0"/>'
+                f'<hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" '
+                f'widowOrphan="0" keepWithNext="0" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/>'
+                f'<hh:autoSpacing eAsianEng="0" eAsianNum="0"/>'
+                f'<hh:margin><hc:intent value="{intent}" unit="HWPUNIT"/>'
+                f'<hc:left value="{left}" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/>'
+                f'<hc:prev value="{prev}" unit="HWPUNIT"/><hc:next value="{nxt}" unit="HWPUNIT"/></hh:margin>'
+                f'<hh:lineSpacing type="PERCENT" value="{line}" unit="HWPUNIT"/>'
+                f'<hh:border borderFillIDRef="2" offsetLeft="0" offsetRight="0" offsetTop="0" '
+                f'offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>')
+
+        fmts = ["DIGIT", "HANGUL_SYLLABLE", "DIGIT", "HANGUL_SYLLABLE", "DIGIT", "HANGUL_SYLLABLE", "CIRCLED_DIGIT"]
+        texts = ["^1.", "^2.", "^3)", "^4)", "(^5)", "(^6)", "^7"]
+        heads = "".join(
+            f'<hh:paraHead start="1" level="{i + 1}" align="LEFT" useInstWidth="1" autoIndent="1" '
+            f'widthAdjust="0" textOffsetType="PERCENT" textOffset="50" numFormat="{fmts[i]}" '
+            f'charPrIDRef="4294967295" checkable="0">{esc(texts[i])}</hh:paraHead>' for i in range(7))
+
+        return (f'{XML_DECL}<hh:head {NS_DECL} version="1.4" secCnt="1">'
+                '<hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>'
+                '<hh:refList>'
+                f'<hh:fontfaces itemCnt="7">{fonts}</hh:fontfaces>'
+                f'<hh:borderFills itemCnt="4">{borders}</hh:borderFills>'
+                f'<hh:charProperties itemCnt="{len(cps)}">{"".join(cps)}</hh:charProperties>'
+                '<hh:tabProperties itemCnt="1"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/>'
+                '</hh:tabProperties>'
+                f'<hh:numberings itemCnt="1"><hh:numbering id="1" start="0">{heads}</hh:numbering>'
+                '</hh:numberings>'
+                f'<hh:paraProperties itemCnt="{len(pps)}">{"".join(pps)}</hh:paraProperties>'
+                '<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" '
+                'paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>'
+                '</hh:styles></hh:refList>'
+                '<hh:compatibleDocument targetProgram="HWP201X"><hh:layoutCompatibility/>'
+                '</hh:compatibleDocument>'
+                '<hh:docOption><hh:linkinfo path="" pageInherit="0" footnoteInherit="0"/></hh:docOption>'
+                '<hh:trackchageConfig flags="56"/></hh:head>')
+
+    def build(self, out):
+        section = self.section()          # 먼저 만들어야 스타일 목록이 채워진다
+        header = self.header()
+        title = esc(self.spec.get("title", ""))
+        files = [
+            ("version.xml",
+             f'{XML_DECL}<hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" '
+             'tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" '
+             'xmlVersion="1.4" application="Hancom Office Hangul" appVersion="12, 0, 0, 0"/>'),
+            ("Contents/header.xml", header),
+            ("Contents/section0.xml", section),
+            ("Preview/PrvText.txt", "\r\n".join(self.preview)[:1024]),
+            ("settings.xml",
+             f'{XML_DECL}<ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" '
+             'xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0">'
+             '<ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>'),
+            ("META-INF/container.xml",
+             f'{XML_DECL}<ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" '
+             'xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf"><ocf:rootfiles>'
+             '<ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/>'
+             '<ocf:rootfile full-path="Preview/PrvText.txt" media-type="text/plain"/>'
+             '</ocf:rootfiles></ocf:container>'),
+            ("META-INF/manifest.xml",
+             f'{XML_DECL}<odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>'),
+            ("Contents/content.hpf",
+             f'{XML_DECL}<opf:package {NS_DECL} version="" unique-identifier="" id="">'
+             f'<opf:metadata><opf:title>{title}</opf:title><opf:language>ko</opf:language>'
+             '<opf:meta name="creator" content="text"></opf:meta></opf:metadata>'
+             '<opf:manifest>'
+             '<opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>'
+             '<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>'
+             '<opf:item id="settings" href="settings.xml" media-type="application/xml"/>'
+             '</opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/>'
+             '<opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>'),
+        ]
+        write_package(out, files)
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    with open(sys.argv[1], encoding="utf-8") as f:
+        spec = json.load(f)
+    Doc(spec).build(sys.argv[2])
+    print(f"만들었습니다: {sys.argv[2]}")
+
+
+if __name__ == "__main__":
+    main()
