@@ -60,11 +60,76 @@ HH = "http://www.hancom.co.kr/hwpml/2011/head"
 STYLES = {"body": ("0", "9"), "title": ("20", "7"), "bold": ("0", "8"), "center": ("20", "9")}
 
 
+SKELETON_MEMBER = "hwpx/data/Skeleton.hwpx"
+SKELETON_PYPI = "python-hwpx==7.3.1"  # 이 버전의 Skeleton으로 서식 ID(STYLES)를 검증함
+
+
+def _valid_skeleton(path):
+    try:
+        with zipfile.ZipFile(path) as z:
+            return "Contents/header.xml" in z.namelist()
+    except Exception:
+        return False
+
+
+def _from_installed_package(dest):
+    """python-hwpx가 이미 설치돼 있으면 그 안의 Skeleton.hwpx를 쓴다(import 없이 경로만 찾음)."""
+    import importlib.util, shutil
+    spec = importlib.util.find_spec("hwpx")
+    if not spec or not spec.submodule_search_locations:
+        return False
+    for base in spec.submodule_search_locations:
+        src = os.path.join(base, "data", "Skeleton.hwpx")
+        if _valid_skeleton(src):
+            shutil.copyfile(src, dest)
+            return True
+    return False
+
+
+def _from_url(dest):
+    subprocess.run(["curl", "-fsSL", "-o", dest, SKELETON_URL], check=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return _valid_skeleton(dest)
+
+
+def _from_pip_wheel(dest):
+    """GitHub이 막힌 환경용: PyPI에서 python-hwpx wheel만 받아 Skeleton.hwpx를 꺼낸다(설치 안 함)."""
+    import glob, tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run([sys.executable, "-m", "pip", "download", SKELETON_PYPI,
+                        "--no-deps", "--only-binary=:all:", "-d", tmp, "-q"],
+                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for whl in glob.glob(os.path.join(tmp, "*.whl")):
+            with zipfile.ZipFile(whl) as z:
+                if SKELETON_MEMBER in z.namelist():
+                    with open(dest, "wb") as f:
+                        f.write(z.read(SKELETON_MEMBER))
+                    return _valid_skeleton(dest)
+    return False
+
+
 def get_skeleton():
-    if not os.path.exists(SKELETON_CACHE):
-        os.makedirs(os.path.dirname(SKELETON_CACHE), exist_ok=True)
-        subprocess.run(["curl", "-fsSL", "-o", SKELETON_CACHE, SKELETON_URL], check=True)
-    return SKELETON_CACHE
+    """캐시 → GitHub 고정 커밋(curl) → 설치된 python-hwpx → PyPI wheel(고정 버전) 순서로 뼈대를 구한다.
+    GitHub이 열린 환경에서는 예전과 같은 고정 커밋 파일을 쓰므로 결과가 바뀌지 않는다."""
+    if _valid_skeleton(SKELETON_CACHE):
+        return SKELETON_CACHE
+    os.makedirs(os.path.dirname(SKELETON_CACHE), exist_ok=True)
+    tmp = SKELETON_CACHE + ".part"
+    errors = []
+    for name, fetch in (("GitHub", _from_url),
+                        ("installed python-hwpx", _from_installed_package),
+                        ("PyPI wheel", _from_pip_wheel)):
+        try:
+            if fetch(tmp):
+                os.replace(tmp, SKELETON_CACHE)
+                return SKELETON_CACHE
+            errors.append(f"{name}: unavailable")
+        except Exception as e:
+            errors.append(f"{name}: {e.__class__.__name__}")
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    sys.exit("Skeleton.hwpx를 구하지 못했습니다 (" + "; ".join(errors) + "). "
+             f"python-hwpx wheel의 {SKELETON_MEMBER}를 {SKELETON_CACHE}에 직접 넣어 주세요.")
 
 
 def add_bold(charpr):
