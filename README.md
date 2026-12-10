@@ -59,7 +59,7 @@ scripts/
   validate.py             HWPX 구조 검증(선택: 레이아웃·한컴 검사)
   finalize_hwpx.py        생성·치환 후 최종 품질 점검(구조/레이아웃/표기)
   fix_namespaces.py       템플릿 XML 네임스페이스 접두어 정규화(ns0 → hp 등)
-  render_hwpx.py          페이지 렌더링(한컴 있으면 한컴 PDF·PNG, 없으면 rhwp SVG·PNG)
+  render_hwpx.py          페이지 렌더링(한컴 있으면 한컴 PDF·PNG, 없으면 rhwp SVG, Chromium 있으면 PDF·PNG까지)
   page_review.py          렌더된 페이지 사실 추출(채움률·하단 여백·꼬리 줄; render_hwpx.py가 호출)
   typeset.py              새로 만든 문서의 선택 자동 조판
   check_locked.py         확정 문구 누락·변경 점검
