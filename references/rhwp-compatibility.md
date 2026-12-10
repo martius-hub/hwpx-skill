@@ -21,4 +21,4 @@
 
 [공식 v0.9.2 릴리스](https://github.com/edwardkim/rhwp/releases/tag/v0.9.2)의 Linux x86-64 배포 바이너리는 `GLIBC_2.39`가 필요하다. 릴리스 SHA-256과 대조한 바이너리도 glibc 2.35에서는 `--version`부터 실행되지 않았다. 호환 환경에서만 별도로 설치해 `rhwp --version`과 PDF 샘플을 확인한다. 이 저장소는 네이티브 CLI를 설치하거나 호출하지 않는다. `export-pdf`의 사용법은 [업스트림 PDF 안내](https://github.com/edwardkim/rhwp/blob/v0.9.2/mydocs/manual/pdf_developer_onboarding.md)를 본다.
 
-재현 자료: [공식 npm 0.9.2](https://registry.npmjs.org/@rhwp/core/-/core-0.9.2.tgz), [변환용 근로계약서 샘플](https://github.com/jkf87/hwpx-skill/blob/cb0caeab45465193dd374b54c565c9bcf065ec7e/tests/fixtures/labor_template.hwp).
+재현 자료: [공식 npm 0.9.2](https://registry.npmjs.org/@rhwp/core/-/core-0.9.2.tgz), [변환용 근로계약서 샘플](../tests/fixtures/labor_template.hwp)(jkf87/hwpx-skill에서 가져옴, 회귀 테스트에서 사용).
