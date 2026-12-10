@@ -104,3 +104,13 @@ class Regression(unittest.TestCase):
         self.assertEqual(report['image_error']['stage'], 'rasterize')
         self.assertIn('pdf_sha256', report)
         self.assertEqual(json.loads((output / 'render.json').read_text(encoding='utf-8')), report)
+
+    def test_text_review(self):
+        doc = self.make_example()
+        lock, revised = self.dir / 'locked.txt', self.dir / 'after.txt'
+        lock.write_text('검토용 본문\n빈칸\n', encoding='utf-8')
+        self.run_ok('check_locked.py', doc, lock)
+        revised.write_text('검토용 수정 본문\n본문 (김하늘, 2022)\n참고문헌\n김하늘(2024). 예시.\n', encoding='utf-8')
+        self.assertEqual(run('check_locked.py', revised, lock).returncode, 1)
+        self.assertIn('바뀐 문단', self.run_ok('difftext.py', doc, revised))
+        self.assertIn('참고문헌에 없는 인용 1', self.run_ok('check_refs.py', revised))

@@ -73,3 +73,6 @@ jkf87/hwpx-skill.
 
 `scripts/gosu/` is the hangeul-gosu engine, vendored before this notice file
 existed. See `scripts/gosu/README.md` for details.
+
+`scripts/check_locked.py`, `scripts/difftext.py`, and `scripts/check_refs.py`
+are adapted from that project's `tools/` at commit `58ba120` (MIT).

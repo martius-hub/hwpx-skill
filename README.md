@@ -27,6 +27,8 @@ git clone --depth 1 https://github.com/martius-hub/hwpx-skill.git
 cd hwpx-skill
 ```
 
+선택 점검: [확정 문구·수정 전후 비교·참고문헌](references/text-review.md).
+
 ## 구조
 
 ```
