@@ -140,6 +140,8 @@ def main(path, slack=0.6):
     for sn in secs:
         x = etree.fromstring(z.read(sn))
         for shp in x.iter():
+            if not isinstance(shp.tag, str):
+                continue
             tag = shp.tag.split('}')[-1]
             if tag not in ('rect', 'ellipse', 'polygon'):
                 continue
