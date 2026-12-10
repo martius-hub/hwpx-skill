@@ -201,9 +201,8 @@ class Regression(unittest.TestCase):
         self.run_ok('map_preflight.py', 'check', '--map', pairs, doc)
         fixed = self.dir / 'fixed.json'
         pairs.write_text(json.dumps([['검토용  본문', 'x']], ensure_ascii=False), encoding='utf-8')
-        run('map_preflight.py', 'check', '--map', pairs, doc, '--fix', fixed)
-        if fixed.exists():
-            self.assertIsInstance(json.loads(fixed.read_text(encoding='utf-8')), list)
+        self.assertEqual(run('map_preflight.py', 'check', '--map', pairs, doc, '--fix', fixed).returncode, 2)
+        self.assertEqual(json.loads(fixed.read_text(encoding='utf-8')), [['검토용 본문', 'x']])
 
     def test_gantt_category_rows(self):
         spec = self.dir / 'gantt.json'
@@ -214,3 +213,58 @@ class Regression(unittest.TestCase):
         result = run('hwpx_diagrams.py', spec)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('gantt', result.stderr)
+
+    def test_fill_hwpx_gate(self):
+        doc = self.make_example()
+        source = doc.read_bytes()
+        pairs = self.dir / 'pairs.json'
+        out = self.dir / 'filled.hwpx'
+        pairs.write_text(json.dumps([['없는 문구', 'x']], ensure_ascii=False), encoding='utf-8')
+        self.assertEqual(run('fill_hwpx.py', doc, pairs, out).returncode, 2)
+        self.assertFalse(out.exists())                       # 게이트에 걸리면 아무것도 쓰지 않는다
+        pairs.write_text(json.dumps([['검토용 본문', '바뀐 본문']], ensure_ascii=False), encoding='utf-8')
+        self.run_ok('fill_hwpx.py', doc, pairs, out)
+        self.assertIn('바뀐 본문', self.run_ok('verify_hwpx.py', out))
+        self.run_ok('check_hwpx.py', out, doc)
+        self.assertEqual(doc.read_bytes(), source)
+
+    def test_templates_and_generators(self):
+        root = SCRIPTS.parent / 'templates'
+        names = sorted(p.name for p in root.iterdir() if p.is_dir() and p.name != 'base')
+        for name in names:
+            with self.subTest(template=name):
+                out = self.dir / f'{name}.hwpx'
+                self.run_ok('build_hwpx.py', '--template', name, '--output', out)
+                self.run_ok('verify_hwpx.py', out)
+                self.run_ok('check_hwpx.py', out)
+        self.run_ok('verify_hwpx.py', root / 'press-release.hwpx')
+        self.run_ok('check_hwpx.py', root / 'press-release.hwpx')
+        for args in [('gonmun.py', '--sample', '--output'), ('yoyak.py', '--sample', '-o'),
+                     ('geomto.py', '--sample', '-o')]:
+            with self.subTest(generator=args[0]):
+                out = self.dir / (args[0] + '.hwpx')
+                self.run_ok(*args, out)
+                self.run_ok('verify_hwpx.py', out)
+                self.run_ok('check_hwpx.py', out)
+        sheet = self.dir / 'sheet.json'
+        sheet.write_text(json.dumps({'title': '단원', 'scenes': [{'title': f'장면{i}', 'summary': '요약'}
+                                                                 for i in range(3)]},
+                                    ensure_ascii=False), encoding='utf-8')
+        out = self.dir / 'sheet.hwpx'
+        self.run_ok('build_problem_answer_sheet.py', '--input-json', sheet, '--output', out)
+        self.run_ok('check_hwpx.py', out)
+
+    def test_checkers_on_generated_document(self):
+        doc = self.make_example()
+        self.run_ok('validate.py', doc)
+        final = self.dir / 'final.hwpx'
+        self.run_ok('finalize_hwpx.py', doc, '-o', final, '--strip-linesegarray')
+        self.run_ok('fix_namespaces.py', final)
+        self.run_ok('verify_hwpx.py', final)
+        self.run_ok('hwpx_check.py', doc)
+        self.run_ok('gonmun_lint.py', '--hwpx', doc)
+        draft = self.dir / 'draft.md'
+        draft.write_text('# 제목\n\n- 행사를 진행한다.\n', encoding='utf-8')
+        result = run('munche_lint.py', draft)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('DA_ENDING', result.stdout)
