@@ -10,7 +10,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
-from hwpx_common import MIMETYPE, section_names, utf8_stdio
+from hwpx_common import MIMETYPE, section_names, t_preview_text, utf8_stdio
 
 HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 HH = "{http://www.hancom.co.kr/hwpml/2011/head}"
@@ -25,7 +25,7 @@ def err(msg):
 def text_of(root):
     lines = []
     for p in root.iter(HP + "p"):
-        s = "".join(t.text or "" for t in p.findall(f"{HP}run/{HP}t"))
+        s = "".join(t_preview_text(t) for t in p.findall(f"{HP}run/{HP}t"))  # 묶음 빈칸 뒤 글까지
         lines.append(s)
     return lines
 

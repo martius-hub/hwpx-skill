@@ -10,7 +10,7 @@
 
 ### Windows 환경 (Antigravity 등)
 
-`render_hwpx.py`는 `pywin32`와 한컴 한글이 있으면 한컴 COM으로 실제 렌더링하고, 없으면 `rhwp` WASM으로 폴백한다. 구형 `.hwp`는 `scripts/convert_hwp_hancom.ps1`로 한컴 COM 변환을 할 수 있다. 검증·점검 도구(`verify_hwpx.py`, `check_hwpx.py`, `hwpx_check.py`, `validate.py`, `gonmun_lint.py`, `map_preflight.py`, `fill_cells_hwpx.py`, `difftext.py`)는 화면 출력을 UTF-8로 바꾸므로 콘솔이 cp949여도 `PYTHONUTF8=1` 없이 돈다.
+`render_hwpx.py`는 `pywin32`와 한컴 한글이 있으면 한컴 COM으로 실제 렌더링하고, 없으면 `rhwp` WASM으로 폴백한다. 구형 `.hwp`는 `scripts/convert_hwp_hancom.ps1`로 한컴 COM 변환을 할 수 있다. 검증·점검 도구(`verify_hwpx.py`, `check_hwpx.py`, `hwpx_check.py`, `validate.py`, `gonmun_lint.py`, `slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`, `map_preflight.py`, `fill_cells_hwpx.py`, `difftext.py`)는 화면 출력을 UTF-8로 바꾸므로 콘솔이 cp949여도 `PYTHONUTF8=1` 없이 돈다.
 
 Windows에서 깊은 폴더(전체 경로 약 180자 이상)에 받으면 git 내부 파일(`.git/objects/pack/pack-<해시>.keep`, 저장소 폴더 기준 약 80자) 경로가 260자를 넘어 `Filename too long`으로 clone이 실패한다. `C:\work`처럼 짧은 경로에 받거나 `git -c core.longpaths=true clone --depth 1 ...`로 받는다(저장소 안 파일 경로는 가장 긴 것이 44자다).
 
@@ -82,10 +82,14 @@ scripts/
   check_refs.py           본문 인용과 참고문헌 대조
   budget_basis.py         예산 산출근거 검산(단가 × 수량 × 기간, 공급가액·부가세·총액)
   convert_hwp.py          .hwp → .hwpx 변환(rhwp WASM, node 필요)
-  gonmun_lint.py          공문서 작성법 자동 검수(2025 행정업무운영 편람 기준)
+  gonmun_lint.py          공문서 작성법 자동 검수(2025 행정업무운영 편람 기준, 요일·금액 한글 병기·맞춤법 대조)
   munche_lint.py          개조식 보고서 원고 문체 검수
+  slop_lint.py            윤문 검수: 생성형 AI 문체 상투어(결론적으로·획기적·만족도 향상 등)
+  logic_lint.py           구성 검수: 보고서·계획서의 왜 → 무엇을 → 어떻게, 문제점↔방안 짝, 기대효과 목표치
+  budget_lint.py          원고·문서 안 산출근거 식(단가 × 수량 = 금액)·표 합계 재계산, 외화·증감 기준 표기
+  number_lint.py          본문 수치 ↔ 표 수치 대조(확인 목록)
   gonmun.py / yoyak.py / geomto.py / build_problem_answer_sheet.py  양식별 문서 생성기
-  hwpx_helpers.py / hwpx_common.py / document_model.py / atomic_io.py /
+  hwpx_helpers.py / hwpx_common.py / document_model.py / doc_lines.py / atomic_io.py /
   typeset_checks.py / review_text.py / package_inspection.py /
   hancom_worker.py / hwpx_export_patch.py   내부 라이브러리
   rhwp_render.mjs / rhwp_convert.mjs   rhwp WASM 렌더·변환 래퍼(node)
@@ -118,13 +122,15 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 서식 문서 | `python3 scripts/make_hwpx_blocks.py examples/forms/quote.json 견적서.hwpx` (유형·규칙은 `references/forms.md`) |
 | Markdown 원고로 | `python3 scripts/make_hwpx_blocks.py 원고.md 결과.hwpx` (`--print-spec`으로 바꾼 명세 미리 보기) |
 | 주소로 칸 채우기 | `python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx map.json` |
-| 검증(한 번에) | `python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official] [--review] [--render out/]` |
+| 검증(한 번에) | `python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official] [--review] [--writing] [--render out/]` |
 | 검증(따로) | `python3 scripts/verify_hwpx.py 결과.hwpx` 후 `python3 scripts/check_hwpx.py 결과.hwpx [원본.hwpx]` |
 | 템플릿으로 조립 | `python3 scripts/build_hwpx.py --template gonmun2025 --output 결과.hwpx` |
 | 구조 검증·마무리 | `python3 scripts/validate.py 결과.hwpx` / `python3 scripts/finalize_hwpx.py 결과.hwpx --strip-linesegarray --layout` (편집·치환 뒤 줄 배치 캐시 제거) |
 | 페이지 렌더 검증 | `python3 scripts/render_hwpx.py 결과.hwpx --output-dir out/` (쪽별 PNG와 `out/render.json`의 `page_review` 확인) |
 | 공문서 검수 | `python3 scripts/gonmun_lint.py --hwpx 결과.hwpx` |
 | 보고서 문체 검수 | `python3 scripts/munche_lint.py 원고.md` |
+| 보고서 윤문·구성 검수 | `python3 scripts/slop_lint.py 원고.md` / `python3 scripts/logic_lint.py 원고.md` (`.hwpx`도 받음) |
+| 문서 안 예산 식·표 합계, 본문↔표 수치 | `python3 scripts/budget_lint.py 문서.hwpx` / `python3 scripts/number_lint.py 문서.hwpx` |
 | .hwp 변환 | `python3 scripts/hwp2hwpx.py 양식.hwp` 또는 `python3 scripts/convert_hwp.py 양식.hwp` (같은 이름의 `.hwpx`가 있으면 멈춤, 덮어쓰기는 `--force`) |
 | 도식 문서 | `python3 scripts/hwpx_diagrams.py spec.json` (spec 형식은 스크립트 docstring) |
 | 점검 | `python3 scripts/hwpx_check.py 결과.hwpx [--letter] [--only structure,numbers,privacy,official]` |
@@ -133,7 +139,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 자동 조판(새 문서만) | `python3 scripts/typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` |
 | 예시 모양 복제 | `python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 
-의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더에서 PDF·쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 필요하다(없으면 SVG만 나온다). 한국어 글꼴이 없는 리눅스에서는 PNG의 숫자·기호가 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다. 한 번에 설치하려면 `pip install -r requirements.txt`. `make_hwpx.py`는 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 뼈대로 쓰므로 네트워크가 필요 없다.
+의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`와 윤문·구성·예산·수치 검수기는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더에서 PDF·쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 필요하다(없으면 SVG만 나온다). 한국어 글꼴이 없는 리눅스에서는 PNG의 숫자·기호가 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다. 한 번에 설치하려면 `pip install -r requirements.txt`. `make_hwpx.py`는 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 뼈대로 쓰므로 네트워크가 필요 없다.
 
 도식(SWOT, 조직도, 로드맵, 간트, 순환, 피라미드, 막대·꺾은선 그래프 등)은 그림이 아니라 한글 표·도형 개체라서 받는 사람이 한글에서 글자·값·색을 고칠 수 있다. 막대 길이는 값에 비례한다.
 
@@ -141,6 +147,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 
 - `scripts/gosu/` 아래 엔진·도구는 [hangeul-gosu](https://github.com/yoorrard/hangeul-gosu) v3.9.0(MIT License)과 같다(v3.8.0에서 가져왔고, v3.9.0은 렌더러 준비만 바뀌어 가져온 파일에 차이가 없다). 저작권은 원저작자에게 있으며 라이선스 전문은 `scripts/gosu/LICENSE`를 따른다.
 - 치환 사전검증·렌더 검증·변환·린트·템플릿 도구 상당수(`map_preflight.py`, `build_hwpx.py`, `validate.py`, `finalize_hwpx.py`, `fix_namespaces.py`, `render_hwpx.py`, `page_review.py`, `convert_hwp.py`, `gonmun_lint.py`, `munche_lint.py`, 양식별 생성기와 관련 라이브러리)와 `templates/`, `assets/problem-answer-reference.hwpx`는 [jkf87/hwpx-skill](https://github.com/jkf87/hwpx-skill)(MIT License, Copyright (c) 2026 jkf87)에서 가져왔다. 라이선스 전문은 `licenses/jkf87-hwpx-skill-LICENSE.txt`, 가져온 항목·제외 항목·수정 내역은 `THIRD_PARTY_NOTICES.md`에 있다.
+- 윤문·구성·예산·수치 검수(`slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`), `gonmun_lint.py`의 보탠 규칙과 낱말표, 생성기의 묶음 빈칸 규칙, `fill_cells_hwpx.py preview`의 라벨 정규화는 [kordoc](https://github.com/chrisryugj/kordoc)(MIT License, Copyright (c) 2026 chrisryugj)의 TypeScript 규칙을 Python으로 옮긴 것이다. 라이선스 전문은 `licenses/kordoc-LICENSE.txt`, 항목별 출처는 `THIRD_PARTY_NOTICES.md`에 있다.
 - `assets/Skeleton.hwpx`는 [python-hwpx](https://github.com/airmang/python-hwpx) 7.3.1의 뼈대 파일 그대로이며(Apache-2.0, Copyright 2025-2026 airmang), 라이선스와 NOTICE는 `licenses/python-hwpx-LICENSE.txt`, `licenses/python-hwpx-NOTICE.txt`에 있다.
 - `scripts/vendor/rhwp/`는 rhwp 0.9.2의 WASM 빌드(npm `@rhwp/core`)로, 라이선스는 `scripts/vendor/rhwp/LICENSE`, WASM에 들어간 서드파티 고지는 `scripts/vendor/rhwp/notices/`를 따른다.
 - hangeul-gosu에서 가져오지 않은 부분(렌더러·쪽 채움과 그 준비 도구 `setup_renderer`, 그림 생성, MCP 서버, 활동지 설계서, extract.py)과 선별 이유는 커밋 기록과 `scripts/gosu/README.md`에 있다.

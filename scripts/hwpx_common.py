@@ -42,6 +42,33 @@ def esc(s):
             .replace(">", "&gt;").replace('"', "&quot;"))
 
 
+# ---- 묶음 빈칸 -----------------------------------------------------------
+# kordoc(MIT) src/hwpx/gongmun-typo.ts 의 묶음 빈칸 규칙. 날짜·시각 범위·금액 안의 빈칸을
+# 한글 묶음 빈칸(<hp:nbSpace/>)으로 써서 줄 끝에서 "2026. 1. / 22." 처럼 갈라지지 않게 한다.
+NBSP = " "
+_BIND = [
+    (re.compile(r"(\d{4}|['’]\d{2})\. (\d{1,2})\. (\d{1,2})\.(?!\d)"), "\\1." + NBSP + "\\2." + NBSP + "\\3."),
+    (re.compile(r"(\d{4}|['’]\d{2})\. (\d{1,2})\.(?!\d)"), "\\1." + NBSP + "\\2."),
+    (re.compile(r"(?<![\d. ])(\d{1,2})\. (\d{1,2})\.(?!\d)"), "\\1." + NBSP + "\\2."),
+    (re.compile(r"(\d{1,2}:\d{2}) ([~∼～-]) (\d{1,2}:\d{2})"), "\\1" + NBSP + "\\2" + NBSP + "\\3"),
+    (re.compile(r"(\d\. \d{1,2}\.) ([~∼～-]) ((?:\d{4}\. )?\d{1,2}\.(?!\d))"),
+     "\\1" + NBSP + "\\2" + NBSP + "\\3"),
+    (re.compile(r"(\d(?:조|억|만|천)?) 원"), "\\1" + NBSP + "원"),
+]
+
+
+def bind_spaces(text):
+    """날짜(2026. 9. 23.)·월일·시각 범위(14:00 ~ 16:00)·금액(3억 원)의 빈칸을 묶음 빈칸으로."""
+    for rx, repl in _BIND:
+        text = rx.sub(repl, text)
+    return text
+
+
+def t_xml(text):
+    """hp:t 안에 넣을 XML: 글자를 이스케이프하고 묶음 빈칸은 <hp:nbSpace/> 로."""
+    return esc(bind_spaces(text)).replace(NBSP, "<hp:nbSpace/>")
+
+
 def write_package(path, files):
     """files: list of (name, str|bytes). mimetype는 맨 앞, 무압축으로 넣는다."""
     with zipfile.ZipFile(path, "w") as z:

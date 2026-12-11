@@ -3,16 +3,19 @@
 
 사용:
   python3 qa_hwpx.py FILE.hwpx [--origin 원본.hwpx] [--official] [--letter] [--review]
-                     [--render 출력폴더] [--expected-pages N]
+                     [--writing] [--render 출력폴더] [--expected-pages N]
 
 필수 검증(실패하면 ok=false, exit 1):
   verify   verify_hwpx.py   zip·mimetype(맨 앞, 무압축)·필수 파트·XML 파싱
   check    check_hwpx.py    서식 번호 참조·표 칸 수, --origin 을 주면 글자 말고 바뀐 구조가 없는지
 
 선택 점검(참고용, ok 에 영향 없음 — 사람이 판단할 힌트):
-  --official  gonmun_lint.py 공문서 표기 검수(2025 편람)
+  --official  gonmun_lint.py 공문서 표기 검수(2025 편람, 요일·금액 한글 병기·맞춤법·외래어 포함)
   --letter    --official 과 함께: 시행문(기안문) 전용 규칙도 본다(hwpx_check official --letter)
-  --review    hwpx_check.py 구조·수치·개인정보·공문 표기 점검(lxml 필요)
+  --review    hwpx_check.py 구조·수치·개인정보·공문 표기 점검(lxml 필요),
+              budget_lint.py 산출근거 식·표 합계 재계산, number_lint.py 본문 수치 ↔ 표 수치 대조
+  --writing   slop_lint.py 윤문(AI 문체 상투어), logic_lint.py 구성(배경→방안→일정·기대효과 목표치).
+              보고서·계획서에 쓴다. 기안문·통지문은 구성 규칙이 거의 걸리지 않는다
   --render D  render_hwpx.py 쪽별 그림을 D 에 만든다(Node.js 18+ 필요). 그림은 직접 눈으로 본다.
 
 표준 라이브러리만 쓴다(선택 점검이 부르는 도구는 각자의 의존성이 필요하다).
@@ -57,7 +60,7 @@ def run_tool(name, script, *args):
 
 def parse_args(argv):
     opts = {"origin": None, "official": False, "letter": False, "review": False,
-            "render": None, "expected_pages": None}
+            "writing": False, "render": None, "expected_pages": None}
     files = []
     it = iter(argv)
     for a in it:
@@ -66,7 +69,7 @@ def parse_args(argv):
             if value is None:
                 sys.exit(f"{a} 뒤에 값이 필요합니다.\n\n" + __doc__)
             opts[a[2:].replace("-", "_")] = value
-        elif a in ("--official", "--letter", "--review"):
+        elif a in ("--official", "--letter", "--review", "--writing"):
             opts[a[2:]] = True
         elif a.startswith("--"):
             sys.exit(f"알 수 없는 옵션: {a}\n\n" + __doc__)
@@ -97,6 +100,11 @@ def main():
                                      "--letter"))
     if o["review"]:
         advisory.append(run_tool("review", "hwpx_check.py", path))
+        advisory.append(run_tool("budget", "budget_lint.py", path, "--json"))
+        advisory.append(run_tool("numbers", "number_lint.py", path, "--json"))
+    if o["writing"]:
+        advisory.append(run_tool("slop", "slop_lint.py", path, "--json"))
+        advisory.append(run_tool("logic", "logic_lint.py", path, "--json"))
     if o["render"]:
         extra = ["--expected-pages", o["expected_pages"]] if o["expected_pages"] else []
         advisory.append(run_tool("render", "render_hwpx.py", path, "--output-dir", o["render"], *extra))

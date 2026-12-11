@@ -232,6 +232,15 @@ def assemble_formal(spec):
     return items
 
 
+def set_text(t, text):
+    """hp:t 글: 날짜·시각 범위·금액 안의 빈칸은 묶음 빈칸(<hp:nbSpace/>)으로 넣어 줄 끝에서 갈라지지 않게."""
+    from hwpx_common import NBSP, bind_spaces
+    parts = bind_spaces(text or "").split(NBSP)
+    t.text = parts[0] or None
+    for part in parts[1:]:
+        etree.SubElement(t, f"{{{HP}}}nbSpace").tail = part or None
+
+
 def build_section(skeleton_path, items):
     with zipfile.ZipFile(skeleton_path) as z:
         sec = z.read("Contents/section0.xml")
@@ -257,7 +266,7 @@ def build_section(skeleton_path, items):
         run = etree.SubElement(p, f"{{{HP}}}run")
         run.set("charPrIDRef", char_id)
         t = etree.SubElement(run, f"{{{HP}}}t")
-        t.text = text if text else None
+        set_text(t, text)
     return b'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + etree.tostring(root)
 
 

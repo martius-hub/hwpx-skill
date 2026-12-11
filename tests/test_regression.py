@@ -657,3 +657,117 @@ class Regression(unittest.TestCase):
         self.assertEqual(check(subtotal=678000, vat_rate=10, vat=67800, total=745800).returncode, 1)
         rows[1]['amount'], rows[1]['amount_unit'] = 318.507, '천원'
         self.assertEqual(check(subtotal=678507, vat_rate=10, vat=67850, total=746357).returncode, 2)
+
+    # ---- kordoc(MIT)에서 옮긴 검수 규칙 ----
+    def lint_json(self, script, path, code=0):
+        result = run(script, path, '--json')
+        self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+        return json.loads(result.stdout)
+
+    def rules(self, report):
+        return {f['rule'] for f in report['findings']}
+
+    def test_slop_and_logic_lints(self):
+        draft = self.dir / 'ai.md'
+        draft.write_text('# 개선 보고\n\n## 1. 추진배경\n- 급변하는 행정환경에 대응 필요\n\n'
+                         '## 2. 현황 및 문제점\n- **문제점**\n  - 야간 단속 공백으로 상습 투기 반복\n\n'
+                         '## 3. 개선방안\n- 결론적으로 주민 만족도 향상\n\n'
+                         '## 4. 기대효과\n- 주민 체감도 높은 행정\n', encoding='utf-8')
+        slop = self.lint_json('slop_lint.py', draft, 2)
+        self.assertTrue({'SLOP_PIVOT', 'SLOP_ERA_CLICHE', 'SLOP_FEEL_GOOD'} <= self.rules(slop))
+        logic = self.lint_json('logic_lint.py', draft)
+        self.assertTrue({'LOGIC_BASIS_NO_FACT', 'LOGIC_PROBLEM_UNANSWERED', 'LOGIC_NO_HOW',
+                         'LOGIC_EFFECT_VAGUE'} <= self.rules(logic), logic)
+        doc = self.dir / 'ai.hwpx'
+        self.run_ok('make_hwpx_blocks.py', draft, doc)
+        self.assertEqual(self.rules(self.lint_json('logic_lint.py', doc)), self.rules(logic))  # 문단 단계도 되살린다
+        draft.write_text('# 보고\n\n## 개선방안\n- 가\n\n## 세부 추진계획\n- 나\n\n## 추진일정\n- 2026. 3.\n',
+                         encoding='utf-8')
+        self.assertIn('LOGIC_NO_WHY', self.rules(self.lint_json('logic_lint.py', draft, 2)))
+        draft.write_text('# 보고\n\n## 서론\n- 가\n', encoding='utf-8')
+        self.assertIn('LOGIC_ESSAY_HEADING', self.rules(self.lint_json('logic_lint.py', draft, 2)))
+
+    def test_budget_and_number_lints(self):
+        draft = self.dir / 'budget.md'
+        draft.write_text('- 강사비: 200,000원 × 2명 × 3회 = 1,300,000원\n'
+                         '- 간식비: 5,000원 × 30명 = 150,000원\n'
+                         '- 400,000원 × 2명 + 200,000원 × 3명 = 1,400,000원\n'
+                         '- 장비 300달러\n\n'
+                         '| 구분 | 금액 | 비율(%) |\n|---|---|---|\n| 합계 | 1,600 | 50 |\n'
+                         '| 강사비 | 1,200 | 40 |\n| 간식비 | 300 | 10 |\n', encoding='utf-8')
+        report = self.lint_json('budget_lint.py', draft, 1)
+        calc = [f for f in report['findings'] if f['rule'] == 'BUDGET_CALC_MISMATCH']
+        self.assertEqual(len(calc), 1)
+        self.assertIn('= 1,200,000원', calc[0]['suggest'])
+        total = [f for f in report['findings'] if f['rule'] == 'BUDGET_TOTAL_MISMATCH']
+        self.assertEqual([f['suggest'] for f in total], ['1,600 → 1,500'])        # 비율 열은 더하지 않는다
+        self.assertTrue({'BUDGET_WON_FIRST', 'BUDGET_RATE_MISSING'} <= self.rules(report))
+        doc = self.dir / 'budget.hwpx'
+        self.run_ok('make_hwpx_blocks.py', draft, doc)
+        self.assertEqual(self.rules(self.lint_json('budget_lint.py', doc, 1)), self.rules(report))
+        draft.write_text('예산은 총 218억원, 목표 300억원 이상. 인원 1,250명.\n\n| 구분 | 2025 | 2026 |\n'
+                         '|---|---|---|\n| 예산 | 180억원 | 210억원 |\n| 인원 | 1,100명 | 1,250명 |\n'
+                         '| 사업 | 12건 | 15건 |\n', encoding='utf-8')
+        numbers = self.lint_json('number_lint.py', draft)
+        self.assertEqual([r['match'] for r in numbers['review']], ['218억원'])
+
+    def test_gonmun_lint_kordoc_rules(self):
+        text = ('일시: 2026. 12. 10.(수) 14:00-16:00\n금13,500원(금일만삼천원), 금5,000원\n'
+                '2026-07-18, 몇일, 금번, 컨텐츠, 학부형, 년도별 실적, 몇 년간, 2026년도\n'
+                '<개정 2012.2.14> 연혁\n배포 ········ \'26. 10.\n붙임 계획서 1부.\n')
+        source = self.dir / 'letter.txt'
+        source.write_text(text, encoding='utf-8')
+        result = run('gonmun_lint.py', '--file', source)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        found = {(f['rule'], f['match']) for f in json.loads(result.stdout)['findings']}
+        for expected in [('WEEKDAY_MISMATCH', '2026. 12. 10.(수)'), ('RANGE_DASH', '14:00-16:00'),
+                         ('MONEY_HANGUL_MISMATCH', '금13,500원(금일만삼천원)'), ('MONEY_NO_HANGUL', '금5,000원'),
+                         ('DATE_HYPHEN', '2026-07-18'), ('SPELLING_ERROR', '몇일'), ('PLAIN_LANGUAGE', '금번'),
+                         ('LOANWORD_ERROR', '컨텐츠'), ('DISCRIMINATORY_TERM', '학부형'),
+                         ('DUEUM_ERROR', '년도별'), ('BUNIM_SPACE', '붙임'), ('END_MARK_MISSING', '붙임')]:
+            self.assertIn(expected, found)
+        rules = {r for r, _ in found}
+        self.assertNotIn('DATE_NO_SPACE', rules)      # 법령 연혁 표기
+        self.assertNotIn('DATE_2DIGIT_YR', rules)     # 점선 뒤 일정 줄
+        self.assertEqual([m for r, m in found if r == 'DUEUM_ERROR'], ['년도별'])
+        spec = self.dir / 'letter.json'
+        spec.write_text(json.dumps({'blocks': ['회의: ○○:○○', '붙임  계획서 1부.  끝.']}, ensure_ascii=False),
+                        encoding='utf-8')
+        doc = self.dir / 'letter.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        report = json.loads(self.run_ok('gonmun_lint.py', '--hwpx', doc))
+        self.assertEqual(report['findings'], [])      # .hwpx 도 2타 공백을 그대로 읽는다
+
+    def test_generators_bind_date_spaces(self):
+        spec = self.dir / 'date.json'
+        spec.write_text(json.dumps({'blocks': ['회의 2026. 12. 10. 14:00 ~ 16:00 ○○실, 예산 3억 원']},
+                                   ensure_ascii=False), encoding='utf-8')
+        doc = self.dir / 'date.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        with zipfile.ZipFile(doc) as z:
+            xml = z.read('Contents/section0.xml').decode('utf-8')
+        self.assertIn('2026.<hp:nbSpace/>12.<hp:nbSpace/>10.', xml)
+        self.assertIn('14:00<hp:nbSpace/>~<hp:nbSpace/>16:00', xml)
+        self.assertIn('3억<hp:nbSpace/>원', xml)
+        checked = self.run_ok('check_hwpx.py', doc)
+        self.assertIn('2026. 12. 10. 14:00 ~ 16:00 ○○실', checked)    # 묶음 빈칸 뒤 ○○ 도 찾는다
+        self.assertIn('2026. 12. 10.', self.run_ok('verify_hwpx.py', doc))
+        report = json.loads(self.run_ok('qa_hwpx.py', doc, '--review', '--writing'))
+        self.assertEqual([e['name'] for e in report['advisory']], ['review', 'budget', 'numbers', 'slop', 'logic'])
+
+    def test_preview_normalized_labels(self):
+        spec = self.dir / 'form.json'
+        spec.write_text(json.dumps({'blocks': [{'table': {'rows': [['성   명 :', '        (인)'],
+                                                                     ['금 액', '        원']]}}]},
+                                   ensure_ascii=False), encoding='utf-8')
+        doc = self.dir / 'form.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        requests = self.dir / 'labels.json'
+        requests.write_text(json.dumps([{'label': '성명', 'direction': 'right'},
+                                        {'label': '금액', 'direction': 'right'}], ensure_ascii=False),
+                            encoding='utf-8')
+        labels = json.loads(self.run_ok('fill_cells_hwpx.py', 'preview', doc, requests))['labels']
+        self.assertEqual([e['status'] for e in labels], ['review', 'review'])
+        self.assertEqual(labels[0]['label_match'], 'normalized')
+        self.assertIn('(인)', labels[0]['candidates'][0]['notes'][0] + labels[0]['candidates'][0]['current_text'])
+        self.assertTrue(any('단위' in n for n in labels[1]['candidates'][0]['notes']))

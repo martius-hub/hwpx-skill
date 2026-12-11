@@ -238,6 +238,35 @@ def own_text(paragraph):
     )
 
 
+# 라벨 판별 패턴: kordoc(MIT) src/form/match.ts 에서 옮겼다.
+SEAL_TAIL = re.compile(r"[(（]\s*(?:인|서\s*명|날\s*인|서명\s*또는\s*인|인\s*또는\s*서명|서명\s*또는\s*날인)\s*[)）]\s*$")
+GENDER_TAIL = re.compile(r"[(（]\s*남\s*[ㆍ·・･,/]\s*여\s*[)）]\s*$")
+UNIT_TAIL = re.compile(r"(?:^|[\s_])(mm|cm|km|m|㎜|㎝|㎞|㎡|㎥|m²|m³|㎏|kg|g|t|톤|원|천원|만원|백만원|억원|%|％|명|개|대|건|"
+                       r"회|매|부|평|ha|cc|㏄|ℓ|kW|kWh|㎾|개월|년|일|시간|세|층)\s*$")
+
+
+def label_key(text):
+    """라벨 비교 키: 띄어 쓴 라벨(성   명)·쌍점·괄호·가운뎃점·첨자 태그와 끝의 (인)·(남·여) 표시를 걷는다."""
+    t = unicodedata.normalize("NFC", text).strip()
+    t = SEAL_TAIL.sub("", GENDER_TAIL.sub("", t))
+    return re.sub(r"</?su[bp]>|[:：\s()（）·ㆍ]", "", t)
+
+
+def cell_notes(text):
+    """채울 칸에 이미 있는 글자 가운데 지우면 안 되는 것. fill 은 칸 글자를 통째로 바꾸므로 값에 함께 적는다."""
+    notes = []
+    if SEAL_TAIL.search(text):
+        notes.append("서명·날인 표시가 있음: 칸을 통째로 바꾸므로 값에 함께 적음(예: 홍길동 (인))")
+    if GENDER_TAIL.search(text):
+        notes.append("(남·여) 고르기 칸: 글자를 지우지 말고 고른 쪽에 표시하는 칸일 수 있음")
+    unit = UNIT_TAIL.search(text)
+    if unit and text.strip() != unit.group(1):
+        notes.append(f"단위 글자({unit.group(1)})가 있음: 칸을 통째로 바꾸므로 값에 단위까지 적음")
+    elif unit:
+        notes.append(f"칸 글자가 단위({unit.group(1)})뿐: 칸을 통째로 바꾸므로 값에 단위까지 적음(예: 1,000{unit.group(1)})")
+    return notes
+
+
 def preview_labels(requests, index, geometry):
     """Return only candidates. Never use these matches during `fill`."""
     def key(text):
@@ -255,6 +284,11 @@ def preview_labels(requests, index, geometry):
             raise ValueError("각 요청에는 label과 direction(right 또는 below)이 필요합니다.")
         label, direction = item["label"], item["direction"]
         matches = [addr for addr in geometry if key(texts[addr]) == key(label)]
+        how = "exact"
+        if not matches and label_key(label):
+            # 띄어 쓴 라벨('성   명')·'주 소 :'·'성별(남·여)' 같은 꼴은 정규화한 키로 한 번 더 찾는다
+            matches = [addr for addr in geometry if label_key(texts[addr]) == label_key(label)]
+            how = "normalized"
         candidates = []
         for match in matches:
             table, row, col, height, width = geometry[match]
@@ -264,11 +298,18 @@ def preview_labels(requests, index, geometry):
                 right = c == col + width and r < row + height and row < r + h
                 below = r == row + height and c < col + width and col < c + w
                 if (right if direction == "right" else below):
-                    candidates.append({"label_address": match, "address": addr, "current_text": texts[addr]})
+                    cand = {"label_address": match, "address": addr, "current_text": texts[addr]}
+                    notes = cell_notes(texts[addr])
+                    if notes:
+                        cand["notes"] = notes
+                    candidates.append(cand)
         status = ("not_found" if not matches else "ambiguous" if len(matches) > 1 or len(candidates) > 1
                   else "no_target" if not candidates else "review")
         result = {"label": label, "direction": direction, "status": status,
                   "label_addresses": matches, "candidates": candidates}
+        if matches and how == "normalized":
+            result["label_match"] = "normalized"
+            result["label_text"] = texts[matches[0]]
         results.append(result)
     targets = [e["candidates"][0]["address"] for e in results if e["status"] == "review"]
     for entry in results:

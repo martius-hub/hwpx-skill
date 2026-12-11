@@ -3,9 +3,9 @@
 ## 라벨로 주소 찾기
 
 1. `python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx`로 문단과 칸을 확인한다.
-2. `labels.json`에 `[ {"label": "이름", "direction": "right"} ]`를 적고 `python3 scripts/fill_cells_hwpx.py preview 양식.hwpx labels.json`을 실행한다. `right`는 오른쪽, `below`는 아래의 맞닿은 표 칸이다. 띄어쓰기를 정리한 **표 칸 전체**가 라벨과 일치해야 한다.
+2. `labels.json`에 `[ {"label": "이름", "direction": "right"} ]`를 적고 `python3 scripts/fill_cells_hwpx.py preview 양식.hwpx labels.json`을 실행한다. `right`는 오른쪽, `below`는 아래의 맞닿은 표 칸이다. 띄어쓰기를 정리한 **표 칸 전체**가 라벨과 일치해야 한다. 그대로 맞는 칸이 없으면 띄어 쓴 라벨(`성   명`), 쌍점(`주 소 :`), 괄호·가운뎃점, 끝의 `(인)`·`(남·여)`를 걷어 한 번 더 찾고 `"label_match": "normalized"`와 실제 칸 글자(`label_text`)를 함께 낸다.
 3. 라벨마다 `status`가 나온다. `review`는 후보가 하나라 사람이 확인만 하면 되는 상태, `ambiguous`는 라벨이나 후보가 여럿, `duplicate_target`은 두 라벨이 같은 칸을 가리킴, `no_target`은 그 방향에 맞닿은 칸이 없음, `not_found`는 라벨이 없음이다. 모두 `review`일 때만 `"ok": true`.
-4. `candidates`에는 `inspect`와 같은 주소 및 대상 칸의 기존 글자가 나온다. `preview`는 읽기 전용이다. 동명 라벨, 합쳐진 칸 옆 복수 후보, 두 요청의 동일 목적지는 자동 선택하지 않는다. 사람이 후보를 보고 원할 때 `{"cells": {"S0.T0.R0.C1": "홍길동"}}`처럼 정확한 주소를 사용한다.
+4. `candidates`에는 `inspect`와 같은 주소 및 대상 칸의 기존 글자가 나온다. 대상 칸에 `(인)`·`(서명 또는 날인)`·단위(`원`, `명`, `㎡` 등)·`(남·여)`가 있으면 `notes`로 알린다. `fill`은 칸 글자를 통째로 바꾸므로 남길 글자는 값에 함께 적는다(예: `홍길동 (인)`, `1,000원`). `preview`는 읽기 전용이다. 동명 라벨, 합쳐진 칸 옆 복수 후보, 두 요청의 동일 목적지는 자동 선택하지 않는다. 사람이 후보를 보고 원할 때 `{"cells": {"S0.T0.R0.C1": "홍길동"}}`처럼 정확한 주소를 사용한다.
 5. `python3 scripts/fill_cells_hwpx.py fill 양식.hwpx 결과.hwpx map.json`으로 다른 파일에 저장하고 `python3 scripts/check_hwpx.py 결과.hwpx 양식.hwpx`로 구조를 비교한다.
 
 ## 단가 × 수량 × 기간
