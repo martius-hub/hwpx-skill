@@ -44,7 +44,7 @@ cd hwpx-skill
 ## 구조
 
 ```
-SKILL.md                  스킬 정의(언제 쓰는가, 규칙, 스크립트 사용법, 공문서 표기 규칙)
+SKILL.md                  스킬 정의(규칙, 요청→스크립트 라우팅, 도구 요약, 검증). 상세는 references/
 scripts/
   make_hwpx.py            새 문서 생성(고정 서식: 본문 12pt, 제목 16pt 굵게, doc_type 생략(기본)/formal/report)
   fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할·빈칸 컨트롤 무관, 치환 사전검증 게이트, 미리보기 갱신)
