@@ -12,8 +12,14 @@
       map.json:
       {
         "replace": {"○○○": "홍길동", "2026.  .  .": "2026. 12. 9."},   # 문서 전체에서 글자 바꾸기
-        "cells":   {"S0.T1.R2.C1": "3학년 2반", "S0.P5": "문단 전체를 이 글로"}  # 주소로 칸·문단 채우기
+        "cells":   {"S0.T1.R2.C1": "3학년 2반", "S0.P5": "문단 전체를 이 글로"},  # 주소로 칸·문단 채우기
+        "rows":    {"S0.T1": {"after": 2, "values": [["2", "김철수", "3-2"], ["3", "이영희", "3-1"]]}}
       }
+      rows는 표 S0.T1의 R2 행을 본떠 그 아래에 행을 더한다(명단·목록이 양식 행보다 많을 때).
+      values의 한 줄이 새 행 하나이고, 칸은 왼쪽부터 차례로 채운다(모자라면 빈칸). 새 행은 본뜬
+      행의 칸 너비·테두리·글자 모양을 그대로 쓰고, 표의 행 수·아래 행 주소·높이를 고친다.
+      세로로 합친 칸이 그 행에 걸치거나 그 행 칸에 표·그림·누름틀이 있으면 더하지 않는다.
+      replace·cells를 먼저 원래 주소로 채운 뒤 행을 더한다(더한 행 아래 주소는 그만큼 밀린다).
       원본은 건드리지 않고 새 파일로 저장한다.
       바꾸지 못한 항목(없는 주소, 찾지 못한 replace 키)이 하나라도 있으면 아무것도 저장하지 않고
       exit 2로 끝낸다. 그래도 저장하려면 맨 뒤에 --allow-unmatched 를 붙인다.
@@ -69,7 +75,7 @@ def serialize(root, nsmap):
     return XML_DECL + s
 
 
-def walk(container, prefix, out, geometry=None):
+def walk(container, prefix, out, geometry=None, tables=None):
     """container 안의 문단과 표에 주소를 붙인다."""
     seen_tbl = set()
     pi = ti = 0
@@ -83,6 +89,8 @@ def walk(container, prefix, out, geometry=None):
             seen_tbl.add(tbl)
             ti_addr = f"{prefix}.T{ti}"
             ti += 1
+            if tables is not None:
+                tables[ti_addr] = tbl
             for tc in (c for tr in tbl.findall(Q("tr")) for c in tr.findall(Q("tc"))):  # 이 표의 칸만
                 a = tc.find(Q("cellAddr"))
                 cell = f'{ti_addr}.R{a.get("rowAddr")}.C{a.get("colAddr")}'
@@ -218,6 +226,69 @@ def suggest(old, index):
     return None
 
 
+def add_rows(tbl, holder, spec):
+    """tbl의 행 하나(after)를 본떠 그 아래에 행을 더한다. 문제가 있으면 이유(str)를 돌려준다.
+    kordoc(MIT) src/roundtrip/table-rows.ts의 보수적 규칙을 따른다."""
+    import copy
+    try:
+        after = int(spec["after"])
+        values = spec["values"]
+        assert isinstance(values, list) and all(isinstance(v, list) for v in values)
+    except (KeyError, TypeError, ValueError, AssertionError):
+        return 'rows 항목은 {"after": 행 번호, "values": [[칸, 칸], ...]} 꼴이어야 합니다'
+    if not values:
+        return None
+    rows = tbl.findall(Q("tr"))
+    cells = [(tr, tc) for tr in rows for tc in tr.findall(Q("tc"))]
+    template = None
+    for tr, tc in cells:
+        a, span = tc.find(Q("cellAddr")), tc.find(Q("cellSpan"))
+        row, height = int(a.get("rowAddr")), int(span.get("rowSpan", "1")) if span is not None else 1
+        if row == after:
+            template = tr
+        if height > 1 and row <= after < row + height:
+            return f"R{after} 행에 세로로 합친 칸이 걸쳐 있어 행을 더할 수 없습니다"
+    if template is None:
+        return f"R{after} 행이 없습니다"
+    tcs = template.findall(Q("tc"))
+    for tc in tcs:
+        if any(local_name(e.tag) in ("tbl", "pic", "container", "ctrl", "rect", "ellipse", "line",
+                                     "equation", "fieldBegin") for e in tc.iter()):
+            return f"R{after} 행 칸에 표·그림·누름틀 같은 개체가 있어 행을 더할 수 없습니다"
+    width = len(tcs)
+    if any(len(v) > width for v in values):
+        return f"R{after} 행은 칸이 {width}개인데 그보다 많은 값이 있습니다"
+    n = len(values)
+    for _tr, tc in cells:
+        a = tc.find(Q("cellAddr"))
+        if int(a.get("rowAddr")) > after:
+            a.set("rowAddr", str(int(a.get("rowAddr")) + n))
+    row_h = max((int(tc.find(Q("cellSz")).get("height", "0")) for tc in tcs if tc.find(Q("cellSz")) is not None),
+                default=0)
+    pos = list(tbl).index(template)
+    for k, vals in enumerate(values):
+        tr = copy.deepcopy(template)
+        for c, tc in enumerate(tr.findall(Q("tc"))):
+            tc.find(Q("cellAddr")).set("rowAddr", str(after + 1 + k))
+            sub = tc.find(Q("subList"))
+            ps = sub.findall(Q("p")) if sub is not None else []
+            if ps:
+                fill_cell(ps, str(vals[c]) if c < len(vals) else "")
+        tbl.insert(pos + 1 + k, tr)
+    tbl.set("rowCnt", str(int(tbl.get("rowCnt", len(rows))) + n))
+    sz = tbl.find(Q("sz"))
+    if sz is not None and sz.get("height", "").isdigit():
+        sz.set("height", str(int(sz.get("height")) + n * row_h))
+    if holder is not None:
+        for ls in holder.findall(Q("linesegarray")):    # 표 높이가 바뀌어 바깥 문단 캐시도 버린다
+            holder.remove(ls)
+    return None
+
+
+def local_name(tag):
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+
+
 def drop_lineseg(p):
     """바꾼 문단 p 자신의 줄 배치 캐시만 지운다. 표·글상자를 품은 문단(안에 문단이 있는)은
     캐시가 개체 높이도 담고 있으므로 그대로 둔다(fill_hwpx.py와 같은 규칙)."""
@@ -334,11 +405,12 @@ def main():
     secs = section_names(names)
     trees = {}
     index = []
+    tables = {}
     geometry = {} if cmd == "preview" else None
     for si, name in enumerate(secs):
         root, nsmap = parse(z.read(name))
         trees[name] = (root, nsmap)
-        walk(root, f"S{si}", index, geometry)
+        walk(root, f"S{si}", index, geometry, tables)
 
     if cmd == "inspect":
         for addr, obj in index:
@@ -369,8 +441,8 @@ def main():
         sys.exit("원본과 다른 파일 이름으로 저장해 주세요.")
     with open(sys.argv[4], encoding="utf-8-sig") as stream:
         mp = json.load(stream)
-    if set(mp) - {"cells", "replace"}:
-        sys.exit("fill에는 검토한 cells 주소와 replace만 사용할 수 있습니다.")
+    if set(mp) - {"cells", "replace", "rows"}:
+        sys.exit("fill에는 검토한 cells 주소, replace, rows만 사용할 수 있습니다.")
     missed = []
     for old, new in mp.get("replace", {}).items():
         cnt = 0
@@ -399,6 +471,20 @@ def main():
             fill_cell(obj, text)
         else:
             set_para(obj, str(text))
+
+    for addr, spec in (mp.get("rows") or {}).items():
+        tbl = tables.get(addr)
+        if tbl is None:
+            missed.append(f"rows: 표 {addr} 없음")
+            continue
+        root = next(r for r, _ in trees.values() if any(e is tbl for e in r.iter(Q("tbl"))))
+        parents = {c: par for par in root.iter() for c in par}
+        holder = parents.get(tbl)
+        while holder is not None and holder.tag != Q("p"):
+            holder = parents.get(holder)
+        err = add_rows(tbl, holder, spec)
+        if err:
+            missed.append(f"rows: {addr} — {err}")
 
     if missed and not allow_unmatched:
         for m in missed:
