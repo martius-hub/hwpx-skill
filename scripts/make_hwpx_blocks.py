@@ -119,7 +119,10 @@ class Doc:
         body = self.runs_xml(text, size, b.get("bold", False), b.get("font", 0),
                              b.get("underline", False))
         if first:
-            body = self.sec_pr_run() + body
+            # 구역 정보 run 은 첫 글 run 과 같은 글자 모양을 쓴다. 다르면 rhwp 가
+            # 첫 줄 앞부분을 구역 run 의 모양(본문 크기)으로 그린다.
+            m = re.match(r'<hp:run charPrIDRef="(\d+)"', body)
+            body = self.sec_pr_run(m.group(1) if m else "0") + body
         if not in_cell:
             self.preview.append(plain)
         return (f'<hp:p id="0" paraPrIDRef="{pid}" styleIDRef="0"{pb} columnBreak="0" merged="0">'
@@ -197,7 +200,7 @@ class Doc:
         return (f'<hp:p id="0" paraPrIDRef="{pid}" styleIDRef="0" pageBreak="0" columnBreak="0" '
                 f'merged="0"><hp:run charPrIDRef="0">{tbl}<hp:t/></hp:run></hp:p>')
 
-    def sec_pr_run(self):
+    def sec_pr_run(self, char_pr="0"):
         m = self.m
         note = ('<hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/>'
                 '<hp:noteLine length="-1" type="SOLID" width="0.12 mm" color="#000000"/>'
@@ -207,7 +210,7 @@ class Doc:
             f'<hp:pageBorderFill type="{t}" borderFillIDRef="1" textBorder="PAPER" headerInside="0" '
             f'footerInside="0" fillArea="PAPER"><hp:offset left="1417" right="1417" top="1417" '
             f'bottom="1417"/></hp:pageBorderFill>' for t in ("BOTH", "EVEN", "ODD"))
-        return ('<hp:run charPrIDRef="0">'
+        return (f'<hp:run charPrIDRef="{char_pr}">'
                 '<hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" '
                 'tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" '
                 'textVerticalWidthHead="0" masterPageCnt="0">'
