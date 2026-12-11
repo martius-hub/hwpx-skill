@@ -20,6 +20,8 @@ import os
 import subprocess
 import sys
 
+from hwpx_common import utf8_stdio
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.join(HERE, "gosu", "tools")
 
@@ -65,7 +67,8 @@ def main():
         cmd = [sys.executable, os.path.join(TOOLS, script), src]
         if takes_letter and letter:
             cmd.append("--letter")
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        # 점검 도구는 UTF-8로 출력하므로(utf8io) 지역 코드 페이지가 아니라 UTF-8로 읽는다
+        r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
         out = (r.stdout + r.stderr).strip()
         ran.append(name)
         print(f"##### {name} ({script}) #####")
@@ -80,4 +83,5 @@ def main():
 
 
 if __name__ == "__main__":
+    utf8_stdio()
     main()

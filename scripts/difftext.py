@@ -7,6 +7,7 @@ import difflib
 from pathlib import Path
 import re
 
+from hwpx_common import utf8_stdio
 from review_text import read_text
 
 
@@ -83,4 +84,5 @@ def main():
 
 
 if __name__ == '__main__':
+    utf8_stdio()
     main()

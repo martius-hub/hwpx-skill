@@ -1,5 +1,6 @@
 """HWPX 공통 상수와 도우미 (표준 라이브러리만 사용)."""
 import re
+import sys
 import zipfile
 
 NS = {
@@ -23,6 +24,17 @@ NS = {
 NS_DECL = " ".join(f'xmlns:{k}="{v}"' for k, v in NS.items())
 XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>'
 MIMETYPE = "application/hwp+zip"
+
+
+def utf8_stdio():
+    """화면 출력(stdout·stderr)을 UTF-8로 바꾼다. Windows 기본 코드 페이지(cp949)에서
+    '❍' 같은 글자 때문에 UnicodeEncodeError 로 멈추지 않게 한다. 리눅스·맥은 원래 UTF-8이다."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
+                pass
 
 
 def esc(s):

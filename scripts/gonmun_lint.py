@@ -34,6 +34,8 @@ import re
 import sys
 import zipfile
 
+from hwpx_common import utf8_stdio
+
 # 월/일 한 토큰: 1~12 / 1~31, 0 패딩 검출용
 _RULES = []
 
@@ -135,4 +137,5 @@ def main():
 
 
 if __name__ == "__main__":
+    utf8_stdio()
     main()

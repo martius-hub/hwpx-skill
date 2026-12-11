@@ -17,6 +17,10 @@
 
 따라서 0.9.2를 기본 번들에 넣지 않았다. 다음 교체 시험에서는 0.7.x 표 보정을 버전별로 분리하고, 긴 표와 문제지/답안지의 쪽 나눔을 한컴에서 대조한다.
 
+## 알려진 렌더 문제 (0.7.12)
+
+- **글자 뒤에 오는 글자처럼 취급(treatAsChar) 표가 두 번 그려진다.** `yoyak.py --sample`의 첫 문단은 기관명 글자 뒤에 결재선 표를 글자처럼 붙여 배분 정렬(DISTRIBUTE)로 벌린다. rhwp 0.7.12는 이 표를 위아래로 두 번 그린다(`page-*.png` 왼쪽 위 결재 상자, SVG에서 결재자 이름이 두 번). `section0.xml`에는 표가 한 번만 있고, `render_hwpx.py`의 표 보정(0개 적용)을 거치지 않고 `rhwp_render.mjs`로 바로 그려도 같다. 같은 문단에서 앞 글자를 빼거나, 표를 글자처럼 취급하지 않거나, 표를 다음 문단으로 옮기면 한 번만 그려지고, 문단 정렬(배분·양쪽·왼쪽)과는 상관없다. 문서는 정상이므로 `yoyak.py`는 고치지 않는다. 렌더 PNG에서 결재 상자가 두 번 보여도 문서 오류로 보지 말고, 최종 모양은 한컴에서 확인한다. 0.9.2에서는 시험하지 않았다.
+
 ## 선택 네이티브 CLI
 
 [공식 v0.9.2 릴리스](https://github.com/edwardkim/rhwp/releases/tag/v0.9.2)의 Linux x86-64 배포 바이너리는 `GLIBC_2.39`가 필요하다. 릴리스 SHA-256과 대조한 바이너리도 glibc 2.35에서는 `--version`부터 실행되지 않았다. 호환 환경에서만 별도로 설치해 `rhwp --version`과 PDF 샘플을 확인한다. 이 저장소는 네이티브 CLI를 설치하거나 호출하지 않는다. `export-pdf`의 사용법은 [업스트림 PDF 안내](https://github.com/edwardkim/rhwp/blob/v0.9.2/mydocs/manual/pdf_developer_onboarding.md)를 본다.

@@ -24,6 +24,8 @@
 """
 import argparse, json, re, sys, zipfile, unicodedata
 
+from hwpx_common import utf8_stdio
+
 T_RE    = re.compile(r"<hp:t>(.*?)</hp:t>", re.S)
 INNER_RE = re.compile(r"<[^>]*>")   # fill_hwpx 의 _INNER_TAG_RE 와 동일
 ENT_RE  = re.compile(r"&(#x[0-9A-Fa-f]+|#\d+|\w+);")
@@ -256,4 +258,5 @@ def main():
 
 
 if __name__ == "__main__":
+    utf8_stdio()
     sys.exit(main())

@@ -21,6 +21,8 @@ from zipfile import ZIP_STORED, BadZipFile, ZipFile
 
 from lxml import etree
 
+from hwpx_common import utf8_stdio
+
 REQUIRED_FILES = [
     "mimetype",
     "Contents/content.hpf",
@@ -147,4 +149,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    utf8_stdio()
     main()

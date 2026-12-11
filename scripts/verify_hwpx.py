@@ -9,6 +9,8 @@ Usage:
 import sys, zipfile
 from lxml import etree
 
+from hwpx_common import utf8_stdio
+
 REQUIRED = ["mimetype", "Contents/content.hpf", "Contents/header.xml", "Contents/section0.xml"]
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 
@@ -65,4 +67,5 @@ def main():
 
 
 if __name__ == "__main__":
+    utf8_stdio()
     main()

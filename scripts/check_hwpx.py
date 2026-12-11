@@ -10,7 +10,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
-from hwpx_common import MIMETYPE, section_names
+from hwpx_common import MIMETYPE, section_names, utf8_stdio
 
 HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 HH = "{http://www.hancom.co.kr/hwpml/2011/head}"
@@ -158,4 +158,5 @@ def main():
 
 
 if __name__ == "__main__":
+    utf8_stdio()
     main()

@@ -25,7 +25,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
-from hwpx_common import XML_DECL, section_names, write_package
+from hwpx_common import XML_DECL, section_names, utf8_stdio, write_package
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 Q = lambda tag: f"{{{HP}}}{tag}"
@@ -350,4 +350,5 @@ def main():
 
 
 if __name__ == "__main__":
+    utf8_stdio()
     sys.exit(main())
