@@ -42,6 +42,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 |---|---|---|
 | 글만 있는 짧은 공문·보고(양식 없음) | `make_hwpx.py spec.json` | `qa_hwpx.py 결과.hwpx` |
 | 표·칸 합치기·항목 깊이·쪽 나누기가 있는 글 문서 | `make_hwpx_blocks.py spec.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
+| 긴 보고서·계획서 초안(표·항목이 많은 글) | Markdown으로 쓰고 `make_hwpx_blocks.py 원고.md 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 양식(.hwpx)의 `○○` 같은 자리 표시 글자 바꾸기 | `fill_hwpx.py 양식.hwpx pairs.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
@@ -92,6 +93,7 @@ python3 scripts/make_hwpx_blocks.py spec.json 문서이름.hwpx
 - 표는 `{"table": {"widths": [...], "header_row": true, "rows": [[...], ...]}}`. 칸 합치기는 `{"text":..., "colspan":2}` / `"rowspan"`. 쪽을 넘는 긴 표는 칸 단위로 나뉘고, `header_row`면 머리 행이 쪽마다 되풀이된다.
 - 빈 줄 `{"blank": 1}`, 쪽 나누기 `{"page_break": true}`. 전체 형식은 스크립트 맨 위 설명.
 - 기본값: A4, 본문 함초롬바탕 12pt, 제목용 글꼴(font 1) 함초롬돋움, 줄 간격 160%.
+- **Markdown 입력**: 긴 글은 JSON을 손으로 조립하기보다 Markdown으로 쓰고 `python3 scripts/make_hwpx_blocks.py 원고.md 결과.hwpx [--title 제목]`로 만든다. `# 제목`은 가운데 16pt 굵게, `##`·`###`은 굵은 문단, `1.` `가.` `1)` `가)` `(1)` `(가)` `①`은 기호 종류로 깊이를 정하고, `- 항목`은 앞 공백 2칸마다 한 단계, `**굵게**`, 파이프 표(`|---|` 아래가 머리 행, `:---:` 가운데, 칸 안 `\|`·`<br>`), `<!-- pagebreak -->` 쪽 나누기. 바꾼 명세는 `--print-spec`으로 미리 본다. 칸 합치기·열 너비가 필요하면 그 명세를 고쳐 JSON으로 만든다.
 
 ### 도식·그래프 문서: scripts/hwpx_diagrams.py (명시 요청 시에만)
 

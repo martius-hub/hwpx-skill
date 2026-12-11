@@ -504,6 +504,32 @@ class Regression(unittest.TestCase):
         self.assertFalse((home / '.cache').exists())      # 내려받지도 캐시하지도 않는다
         self.assertIn('확인 통과', self.run_ok('check_hwpx.py', out))
 
+    def test_blocks_from_markdown(self):
+        md = self.dir / '원고.md'
+        md.write_text('# 겨울방학 **운영** 계획\n\n## 1. 목적\n\n1. 목적: 안전 확보\n  가. **안전교육** 강화\n'
+                      '    1) 담임 지도\n- 글머리\n  - 하위\n\n'
+                      '| 구분 | 비고 \\| 참고 |\n|:---:|---:|\n| **방학식** | 강당<br>2층 |\n| 개학식 |\n\n'
+                      '<!-- pagebreak -->\n붙임 1. 일정표 1부.  끝.\n', encoding='utf-8')
+        spec = json.loads(self.run_ok('make_hwpx_blocks.py', md, '--print-spec'))
+        blocks = spec['blocks']
+        self.assertEqual(spec['title'], '겨울방학 운영 계획')
+        self.assertEqual(blocks[0]['align'], 'center')
+        self.assertEqual(blocks[0]['text'][1], {'text': '운영', 'bold': True})
+        levels = {b['text'] if isinstance(b['text'], str) else ''.join(r['text'] for r in b['text']): b['level']
+                  for b in blocks if isinstance(b, dict) and 'level' in b}
+        self.assertEqual(levels, {'1. 목적: 안전 확보': 0, '가. 안전교육 강화': 1, '1) 담임 지도': 2,
+                                  '- 글머리': 0, '- 하위': 1})
+        table = next(b['table'] for b in blocks if isinstance(b, dict) and 'table' in b)
+        self.assertEqual(table['align'], ['center', 'right'])
+        self.assertEqual(table['rows'], [['구분', '비고 | 참고'], [{'text': '방학식', 'bold': True}, '강당\n2층'],
+                                         ['개학식', '']])
+        self.assertIn({'page_break': True}, blocks)
+        out = self.dir / 'md.hwpx'
+        self.run_ok('make_hwpx_blocks.py', md, out)
+        self.assertTrue(json.loads(self.run_ok('qa_hwpx.py', out))['ok'])
+        listing = self.run_ok('fill_cells_hwpx.py', 'inspect', out)
+        self.assertIn('[칸] 강당 / 2층', listing)
+
     def test_verify_rejects_compressed_mimetype(self):
         doc, bad = self.make_example(), self.dir / 'deflated.hwpx'
         with zipfile.ZipFile(doc) as zin, zipfile.ZipFile(bad, 'w') as zout:
