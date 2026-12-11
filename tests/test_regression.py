@@ -65,6 +65,21 @@ class Regression(unittest.TestCase):
         self.run_ok('check_hwpx.py', filled, doc)
         self.assertEqual(doc.read_bytes(), source)
 
+    def test_blocks_section_run_matches_title(self):
+        spec = self.dir / 'title.json'
+        spec.write_text(json.dumps({'blocks': [
+            {'text': '운영 계획', 'align': 'center', 'size': 16, 'bold': True, 'font': 1}, '본문']}),
+            encoding='utf-8')
+        doc = self.dir / 'title.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        with zipfile.ZipFile(doc) as z:
+            xml = z.read('Contents/section0.xml').decode('utf-8')
+        first = re.search(r'<hp:p [^>]*>(.*?)</hp:p>', xml, re.S).group(1)
+        refs = re.findall(r'<hp:run charPrIDRef="(\d+)">', first)
+        self.assertIn('<hp:secPr', first)
+        self.assertEqual(len(set(refs)), 1, refs)
+        self.assertNotEqual(refs[0], '0')
+
     @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
     def test_render_keeps_svg_when_chrome_times_out(self):
         doc = self.make_example()

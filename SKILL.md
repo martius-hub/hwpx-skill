@@ -144,7 +144,7 @@ spec 형식·블록 종류·옵션은 스크립트 맨 위 docstring에 전부 �
 - 표지(cover)를 쓰면 뒤에 `page_break`를 넣어 본문을 새 쪽에서 시작한다. 쪽이 많이 비거나 넘치면 `page_break` 위치를 조정한다.
 - 수치는 받은 자료의 숫자만 쓴다. 없는 값은 `○○`.
 - 저장 뒤 구조 점검(lint)이 자동으로 돌고 결과가 JSON으로 나온다. `lint`가 FAIL이면 출력의 `lint_output`을 보고 고친다. 옆에 생기는 `.heads.json`, `.marks.json`은 쪽 채움용 부산물이니 지워도 된다.
-- **도식 요청이 아니면 이 스크립트를 쓰지 않는다.** 글만 있는 문서는 `make_hwpx.py`.
+- **도식 요청이 아니면 이 스크립트를 쓰지 않는다.** 글만 있는 문서는 `make_hwpx_blocks.py`(표·단계가 있으면) 또는 `make_hwpx.py`.
 
 ### 문서 점검: scripts/hwpx_check.py
 
