@@ -39,6 +39,7 @@ cd hwpx-skill
 | [fill.md](references/fill.md) | 양식 채우기(`fill_hwpx.py`, `fill_cells_hwpx.py`) 상세 동작 |
 | [official-rules.md](references/official-rules.md) | 공문서 작성 규칙 전체, 보도자료 구조 |
 | [gongmun.md](references/gongmun.md) | 기안문·가정통신문·계획서·보고서·회의록 뼈대와 명세 예시 |
+| [forms.md](references/forms.md) | 서식 문서(회의록·이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서) 명세와 작성 규칙 |
 | [make-hwpx-spec.md](references/make-hwpx-spec.md) | `make_hwpx.py`의 정식 공문·내부 보고(`doc_type`) 명세 |
 | [diagrams.md](references/diagrams.md) | 도식·그래프 종류와 명세 뼈대 |
 
@@ -79,7 +80,7 @@ scripts/
   check_locked.py         확정 문구 누락·변경 점검
   difftext.py             두 판의 글 수정 전후 비교표
   check_refs.py           본문 인용과 참고문헌 대조
-  budget_basis.py         예산 산출근거 검산(단가 × 수량 × 기간)
+  budget_basis.py         예산 산출근거 검산(단가 × 수량 × 기간, 공급가액·부가세·총액)
   convert_hwp.py          .hwp → .hwpx 변환(rhwp WASM, node 필요)
   gonmun_lint.py          공문서 작성법 자동 검수(2025 행정업무운영 편람 기준)
   munche_lint.py          개조식 보고서 원고 문체 검수
@@ -99,8 +100,9 @@ templates/
   press-release.hwpx      보도자료 샘플(채우기 방식으로 사용)
 assets/
   problem-answer-reference.hwpx   문제-답안지 참조 문서
-references/               도구 상세·양식 채우기·공문서 규칙·명세 예시·사전점검·글 점검·조판·rhwp 호환성
+references/               도구 상세·양식 채우기·공문서 규칙·서식 문서·명세 예시·사전점검·글 점검·조판·rhwp 호환성
 examples/                 활동지·형성평가지 JSON 예제
+  forms/                  서식 문서 명세(회의록·이력서·견적서·청구서·재직/경력증명서·품의서)와 견적 검산 예시
 tests/                    회귀 테스트(python -m unittest discover -s tests)
 licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 ```
@@ -113,6 +115,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 양식 채우기 | `python3 scripts/fill_hwpx.py 양식.hwpx replacements.json 결과.hwpx` |
 | 치환 사전검증만 | `python3 scripts/map_preflight.py check --map replacements.json 양식.hwpx` |
 | 표·단계 문서 | `python3 scripts/make_hwpx_blocks.py spec.json 결과.hwpx` (예시는 `references/gongmun.md`) |
+| 서식 문서 | `python3 scripts/make_hwpx_blocks.py examples/forms/quote.json 견적서.hwpx` (유형·규칙은 `references/forms.md`) |
 | Markdown 원고로 | `python3 scripts/make_hwpx_blocks.py 원고.md 결과.hwpx` (`--print-spec`으로 바꾼 명세 미리 보기) |
 | 주소로 칸 채우기 | `python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx map.json` |
 | 검증(한 번에) | `python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official] [--review] [--render out/]` |
@@ -126,7 +129,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 도식 문서 | `python3 scripts/hwpx_diagrams.py spec.json` (spec 형식은 스크립트 docstring) |
 | 점검 | `python3 scripts/hwpx_check.py 결과.hwpx [--letter] [--only structure,numbers,privacy,official]` |
 | 확정 문구·전후 비교·참고문헌 | `python3 scripts/check_locked.py 수정본.hwpx locked.txt` / `python3 scripts/difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md` / `python3 scripts/check_refs.py 수정본.hwpx` |
-| 예산 산출근거 검산 | `python3 scripts/budget_basis.py budget.json` (형식은 `references/form-preflight.md`) |
+| 예산·견적 검산 | `python3 scripts/budget_basis.py budget.json` (단가×수량, 공급가액·부가세·총액. 형식은 `references/form-preflight.md`) |
 | 자동 조판(새 문서만) | `python3 scripts/typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` |
 | 예시 모양 복제 | `python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 

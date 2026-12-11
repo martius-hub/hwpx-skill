@@ -35,6 +35,8 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
         "widths": [25, 75],                # 비율(합이 100일 필요 없음)
         "header_row": true,                # 첫 줄 회색 바탕·굵게·가운데, 쪽이 넘어가면 다음 쪽에 되풀이
         "size": 11, "align": ["center", "left"],
+        "width_mm": 80, "position": "right",   # 선택: 표 전체 너비(mm, 본문 폭까지)와 놓을 자리(left/center/right)
+        "heights_mm": [null, 40, null],        # 선택: 행마다 최소 높이(mm). null은 글자 높이대로
         "rows": [["구분", "내용"], ["일시", "2026. 12. 9.(수) 14:00"],
                  [{"text": "합친 칸", "colspan": 2, "align": "center", "bold": true, "fill": true}]]
     }}
@@ -271,9 +273,19 @@ class Doc:
         if len(widths) != ncol:
             raise SystemExit(f"표 widths 개수({len(widths)})가 열 수({ncol})와 다릅니다")
         total = sum(widths)
-        colw = [int(self.body_w * w / total) for w in widths]
-        colw[-1] += self.body_w - sum(colw)
+        tbl_w = self.body_w
+        if t.get("width_mm"):
+            tbl_w = min(self.body_w, int(float(t["width_mm"]) * MM))
+        colw = [int(tbl_w * w / total) for w in widths]
+        colw[-1] += tbl_w - sum(colw)
         row_h = int(size * 100 * 1.6 + 282)
+        heights = t.get("heights_mm") or []
+        if heights and len(heights) != len(rows):
+            raise SystemExit(f"표 heights_mm 개수({len(heights)})가 행 수({len(rows)})와 다릅니다")
+        row_hs = [max(row_h, int(float(h) * MM)) if h else row_h for h in heights] or [row_h] * len(rows)
+        horz = {"left": "LEFT", "center": "CENTER", "right": "RIGHT"}.get(t.get("position", "left"))
+        if horz is None:
+            raise SystemExit("표 position은 left, center, right 가운데 하나입니다")
         occupied = set()
         trs = []
         for ri, r in enumerate(rows):
@@ -307,7 +319,7 @@ class Doc:
                     f'hasTextRef="0" hasNumRef="0">{ps}</hp:subList>'
                     f'<hp:cellAddr colAddr="{ci}" rowAddr="{ri}"/>'
                     f'<hp:cellSpan colSpan="{cs}" rowSpan="{rs}"/>'
-                    f'<hp:cellSz width="{w}" height="{row_h * rs}"/>'
+                    f'<hp:cellSz width="{w}" height="{sum(row_hs[ri:ri + rs])}"/>'
                     f'<hp:cellMargin left="510" right="510" top="141" bottom="141"/></hp:tc>')
                 ci += cs
             trs.append("<hp:tr>" + "".join(tcs) + "</hp:tr>")
@@ -318,13 +330,13 @@ class Doc:
         tbl = (f'<hp:tbl id="{self.tbl_id}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" '
                f'textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" '
                f'rowCnt="{nrow}" colCnt="{ncol}" cellSpacing="0" borderFillIDRef="3" noAdjust="0">'
-               f'<hp:sz width="{self.body_w}" widthRelTo="ABSOLUTE" height="{row_h * nrow}" '
+               f'<hp:sz width="{tbl_w}" widthRelTo="ABSOLUTE" height="{sum(row_hs)}" '
                f'heightRelTo="ABSOLUTE" protect="0"/>'
                # 글자처럼 취급하지 않는 흐름 표라야 쪽 경계에서 칸 단위로 나뉘고 머리 행이
                # 되풀이된다(한컴이 쪽을 넘는 표를 저장하는 꼴). 글자처럼 취급 표는 나뉘지 않는다.
                f'<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="0" '
                f'holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" '
-               f'horzAlign="LEFT" vertOffset="0" horzOffset="0"/>'
+               f'horzAlign="{horz}" vertOffset="0" horzOffset="0"/>'
                # 흐름 표는 앞뒤 글과 붙지 않게 위아래 바깥 여백(1mm)을 둔다
                f'<hp:outMargin left="0" right="0" top="283" bottom="283"/>'
                f'<hp:inMargin left="510" right="510" top="141" bottom="141"/>'

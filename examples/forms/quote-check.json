@@ -1,0 +1,35 @@
+{
+ "rows": [
+  {
+   "unit_price": "120,000",
+   "unit_price_unit": "원",
+   "factors": [
+    3
+   ],
+   "amount": "360,000",
+   "amount_unit": "원"
+  },
+  {
+   "unit_price": "45,500",
+   "unit_price_unit": "원",
+   "factors": [
+    7
+   ],
+   "amount": "318,500",
+   "amount_unit": "원"
+  },
+  {
+   "unit_price": "8,000",
+   "unit_price_unit": "원",
+   "factors": [
+    12
+   ],
+   "amount": "96,000",
+   "amount_unit": "원"
+  }
+ ],
+ "subtotal": "774,500",
+ "vat_rate": 10,
+ "vat": "77,450",
+ "total": "851,950"
+}

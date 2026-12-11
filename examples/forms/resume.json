@@ -1,0 +1,284 @@
+{
+ "title": "이력서",
+ "blocks": [
+  {
+   "text": "이 력 서",
+   "align": "center",
+   "size": 22,
+   "bold": true,
+   "font": 1,
+   "space_after": 8
+  },
+  {
+   "table": {
+    "widths": [
+     27,
+     22,
+     54,
+     22,
+     45
+    ],
+    "size": 11,
+    "heights_mm": [
+     10,
+     10,
+     10,
+     10
+    ],
+    "align": [
+     "center",
+     "center",
+     "left",
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "text": "사진\n(3×4cm)",
+       "rowspan": 4,
+       "align": "center"
+      },
+      {
+       "text": "성명",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○○",
+      {
+       "text": "생년월일",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○○○. ○○. ○○."
+     ],
+     [
+      {
+       "text": "연락처",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○○-○○○○-○○○○",
+      {
+       "text": "전자우편",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○"
+     ],
+     [
+      {
+       "text": "주소",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      {
+       "text": "○○",
+       "colspan": 3
+      }
+     ],
+     [
+      {
+       "text": "지원 분야",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      {
+       "text": "○○",
+       "colspan": 3
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "학력",
+   "bold": true
+  },
+  {
+   "table": {
+    "widths": [
+     38,
+     30,
+     22,
+     10
+    ],
+    "size": 11,
+    "header_row": true,
+    "align": [
+     "center",
+     "left",
+     "left",
+     "center"
+    ],
+    "rows": [
+     [
+      "기간",
+      "학교명",
+      "전공",
+      "구분"
+     ],
+     [
+      "○○○○. ○○.~○○○○. ○○.",
+      "○○",
+      "○○",
+      "졸업"
+     ],
+     [
+      "○○○○. ○○.~○○○○. ○○.",
+      "○○",
+      "○○",
+      "졸업"
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "경력",
+   "bold": true
+  },
+  {
+   "table": {
+    "widths": [
+     38,
+     22,
+     14,
+     26
+    ],
+    "size": 11,
+    "header_row": true,
+    "align": [
+     "center",
+     "left",
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      "기간",
+      "근무처",
+      "직위",
+      "담당 업무"
+     ],
+     [
+      "○○○○. ○○.~○○○○. ○○.",
+      "○○",
+      "○○",
+      "○○"
+     ],
+     [
+      "○○○○. ○○.~○○○○. ○○.",
+      "○○",
+      "○○",
+      "○○"
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "자격·면허",
+   "bold": true
+  },
+  {
+   "table": {
+    "widths": [
+     25,
+     45,
+     30
+    ],
+    "size": 11,
+    "header_row": true,
+    "align": [
+     "center",
+     "left",
+     "left"
+    ],
+    "rows": [
+     [
+      "취득일",
+      "자격·면허",
+      "발행처"
+     ],
+     [
+      "○○○○. ○○. ○○.",
+      "○○",
+      "○○"
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "위에 적은 사항은 사실과 다름없습니다.",
+   "align": "center"
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "2026. ○○. ○○.",
+   "align": "center"
+  },
+  {
+   "text": "작성자  ○○○  (서명)",
+   "align": "right"
+  },
+  {
+   "page_break": true
+  },
+  {
+   "text": "자 기 소 개 서",
+   "align": "center",
+   "size": 22,
+   "bold": true,
+   "font": 1,
+   "space_after": 8
+  },
+  {
+   "text": "성장 과정",
+   "bold": true
+  },
+  "○○",
+  {
+   "blank": 1
+  },
+  {
+   "text": "지원 동기",
+   "bold": true
+  },
+  "○○",
+  {
+   "blank": 1
+  },
+  {
+   "text": "직무 역량과 경험",
+   "bold": true
+  },
+  "○○",
+  {
+   "blank": 1
+  },
+  {
+   "text": "입사 후 계획",
+   "bold": true
+  },
+  "○○"
+ ]
+}

@@ -1,6 +1,6 @@
 ---
 name: hwpx
-description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한글로 만들어 줘", hwp, hwpx, 기안문·가정통신문·계획서·보고서·회의록 작성 요청, 한글 양식 파일의 빈칸 채우기 요청, 한글 문서 점검 요청, SWOT·조직도·로드맵·그래프 같은 도식이 들어간 한글 문서 요청에 사용.
+description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한글로 만들어 줘", hwp, hwpx, 기안문·가정통신문·계획서·보고서·회의록 작성 요청, 이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서 같은 서식 문서 요청, 한글 양식 파일의 빈칸 채우기 요청, 한글 문서 점검 요청, SWOT·조직도·로드맵·그래프 같은 도식이 들어간 한글 문서 요청에 사용.
 ---
 
 # 한글(HWPX) 문서 만들기
@@ -11,6 +11,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 - "한글로 만들어 줘", "hwp로", "hwpx로"
 - 기안문, 가정통신문, 계획서, 보고서, 회의록 등 공문 요청
+- 이력서·자기소개서, 견적서·청구서, 재직·경력증명서, 품의서 같은 서식 문서 요청
 - 한글 양식 파일을 받고 빈칸 채우기 요청
 - "이 문서 점검해 줘", "공문서 표기 맞는지 봐 줘" 같은 검토 요청
 - SWOT, 조직도, 로드맵, 일정표, 막대·꺾은선 그래프처럼 **도식·그래프를 명시적으로 요청**받았을 때
@@ -42,6 +43,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 글만 있는 짧은 공문·보고(양식 없음) | `make_hwpx.py spec.json` | `qa_hwpx.py 결과.hwpx` |
 | 표·칸 합치기·항목 깊이·쪽 나누기가 있는 글 문서 | `make_hwpx_blocks.py spec.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 긴 보고서·계획서 초안(표·항목이 많은 글) | Markdown으로 쓰고 `make_hwpx_blocks.py 원고.md 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
+| 서식 문서(회의록·이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py` ([서식 문서](references/forms.md)) | `qa_hwpx.py 결과.hwpx --render out/` |
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 양식(.hwpx)의 `○○` 같은 자리 표시 글자 바꾸기 | `fill_hwpx.py 양식.hwpx pairs.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
@@ -64,7 +66,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 ### 새 문서
 
 - `make_hwpx.py spec.json`: `{"output": "기안문.hwpx", "title": "기안문", "paragraphs": ["기안문", "", "1. 목적: ...", "  가. ...", "", "끝."]}`. 한 줄이 한 문단, `""`는 빈 줄, 공백 두 칸이 한 단계. 대항목(`1.`)은 자동으로 굵게+앞 빈 줄. 제목 문단은 `{"text": "...", "style": "title"}`(그 밖에 `bold`, `center`). 정식 공문 `"doc_type": "formal"`, 내부 보고 `"doc_type": "report"`는 [make_hwpx 명세](references/make-hwpx-spec.md). 네트워크 없이 돈다(`assets/Skeleton.hwpx`).
-- `make_hwpx_blocks.py spec.json 결과.hwpx`: `{"blocks": [...]}`. 문자열은 본문 한 문단, 제목 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`, 항목 깊이 `"level"`, 표 `{"table": {"widths": [...], "header_row": true, "rows": [[...]]}}`(칸 합치기 `colspan`·`rowspan`, 긴 표는 쪽마다 나뉨), `{"blank": 1}`, `{"page_break": true}`. 전체 형식은 `--help`, 문서 유형별 예시는 [gongmun.md](references/gongmun.md).
+- `make_hwpx_blocks.py spec.json 결과.hwpx`: `{"blocks": [...]}`. 문자열은 본문 한 문단, 제목 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`, 항목 깊이 `"level"`, 표 `{"table": {"widths": [...], "header_row": true, "rows": [[...]]}}`(칸 합치기 `colspan`·`rowspan`, 긴 표는 쪽마다 나뉨, 표 너비·자리·행 높이 `width_mm`·`position`·`heights_mm`), `{"blank": 1}`, `{"page_break": true}`. 전체 형식은 `--help`, 문서 유형별 예시는 [gongmun.md](references/gongmun.md).
 - Markdown 원고: `make_hwpx_blocks.py 원고.md 결과.hwpx [--title 제목]`. `#` 제목, `##`·`###` 굵은 문단, `1.` `가.` `1)` `가)` `(1)` `(가)` `①`로 깊이, `- 항목`(공백 2칸마다 한 단계), `**굵게**`, 파이프 표(칸 안 `\|`·`<br>`), `<!-- pagebreak -->`. `--print-spec`으로 바꾼 명세를 보고 칸 합치기·열 너비가 필요하면 JSON으로 다듬는다.
 - `hwpx_diagrams.py spec.json`: **도식·그래프를 명시적으로 요청할 때만.** 한글 표·도형으로 그려 받는 사람이 고칠 수 있다. 형식은 스크립트 docstring과 [도식 명세](references/diagrams.md). 출력 JSON의 `lint`가 FAIL이면 `lint_output`을 보고 고친다.
 - 공문서 유형별 생성기(`gonmun.py` 표준 기안문, `yoyak.py` 요약보고, `geomto.py` 기본계획, `build_problem_answer_sheet.py` 문제지, `build_hwpx.py --template ...`)는 [도구 상세](references/tools.md). 템플릿 주의: `proposal`에는 실제 사업 제안서 본문이, `press-release.hwpx`에는 실제 행안부 보도자료와 상징·로고가 들어 있다. 모양 참고로만 쓰고 글·로고를 모두 바꾼다.

@@ -599,3 +599,61 @@ class Regression(unittest.TestCase):
         self.assertEqual(changed, 2)
         self.assertIn('VALID HWPX', self.run_ok('verify_hwpx.py', out))
         self.assertIn('확인 통과', self.run_ok('check_hwpx.py', out, doc))
+
+    def test_form_examples_pass_qa(self):
+        forms = SCRIPTS.parent / 'examples' / 'forms'
+        names = sorted(p.stem for p in forms.glob('*.json') if p.stem != 'quote-check')
+        self.assertEqual(names, ['career-cert', 'employment-cert', 'invoice', 'minutes',
+                                 'poomui', 'quote', 'resume'])
+        for name in names:
+            doc = self.dir / f'{name}.hwpx'
+            self.run_ok('make_hwpx_blocks.py', forms / f'{name}.json', doc)
+            report = json.loads(self.run_ok('qa_hwpx.py', doc))
+            self.assertTrue(report['ok'], (name, report['errors']))
+            self.assertTrue(report['placeholders'], name)       # 모르는 값은 ○○ 자리로 남는다
+        with zipfile.ZipFile(self.dir / 'quote.hwpx') as z:
+            section = z.read('Contents/section0.xml').decode('utf-8')
+        self.assertIn('일금 ○○원정', section)
+        self.run_ok('budget_basis.py', forms / 'quote-check.json')
+
+    def test_blocks_table_width_position_heights(self):
+        spec = self.dir / 'box.json'
+        spec.write_text(json.dumps({'blocks': [
+            {'table': {'width_mm': 78, 'position': 'right', 'widths': [8, 23, 23, 23],
+                       'heights_mm': [None, 16],
+                       'rows': [[{'text': '결\n재', 'rowspan': 2}, '담당', '검토', '승인'], ['', '', '']]}},
+            {'table': {'rows': [['기본', '표']]}}]}, ensure_ascii=False), encoding='utf-8')
+        doc = self.dir / 'box.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        with zipfile.ZipFile(doc) as z:
+            root = ET.fromstring(z.read('Contents/section0.xml'))
+        hp = '{http://www.hancom.co.kr/hwpml/2011/paragraph}'
+        box, plain = root.iter(hp + 'tbl')
+        self.assertEqual(box.find(hp + 'pos').get('horzAlign'), 'RIGHT')
+        self.assertEqual(plain.find(hp + 'pos').get('horzAlign'), 'LEFT')
+        mm = 7200 / 25.4
+        self.assertAlmostEqual(int(box.find(hp + 'sz').get('width')) / mm, 78, delta=0.5)
+        self.assertGreater(int(plain.find(hp + 'sz').get('width')), int(box.find(hp + 'sz').get('width')))
+        heights = [int(tc.find(hp + 'cellSz').get('height')) for tc in box.iter(hp + 'tc')]
+        self.assertAlmostEqual(heights[-1] / mm, 16, delta=0.5)   # 서명 행은 16mm
+        self.assertGreater(heights[0], heights[-1])                # 두 행을 합친 '결재' 칸
+
+    def test_budget_totals(self):
+        rows = [{'item': 'A', 'unit_price': 120000, 'unit_price_unit': '원', 'factors': [3],
+                 'amount': 360000, 'amount_unit': '원'},
+                {'item': 'B', 'unit_price': 45501, 'unit_price_unit': '원', 'factors': [7],
+                 'amount': 318507, 'amount_unit': '원'}]
+        budget = self.dir / 'totals.json'
+        def check(**totals):
+            budget.write_text(json.dumps({'rows': rows, **totals}), encoding='utf-8')
+            return run('budget_basis.py', budget)
+        good = check(subtotal=678507, vat_rate=10, vat=67850, total=746357)   # 부가세 67,850.7 → 원 미만 버림
+        self.assertEqual(good.returncode, 0, good.stdout + good.stderr)
+        report = json.loads(good.stdout)
+        self.assertTrue(report['ok'])
+        self.assertEqual([(t['name'], t['status']) for t in report['totals']],
+                         [('subtotal', 'passed'), ('vat', 'passed'), ('total', 'passed')])
+        self.assertEqual(check(subtotal=678507, vat_rate=10, vat=67851, total=746358).returncode, 1)
+        self.assertEqual(check(subtotal=678000, vat_rate=10, vat=67800, total=745800).returncode, 1)
+        rows[1]['amount'], rows[1]['amount_unit'] = 318.507, '천원'
+        self.assertEqual(check(subtotal=678507, vat_rate=10, vat=67850, total=746357).returncode, 2)

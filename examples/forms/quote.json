@@ -1,0 +1,326 @@
+{
+ "title": "견적서",
+ "blocks": [
+  {
+   "text": "견 적 서",
+   "align": "center",
+   "size": 22,
+   "bold": true,
+   "font": 1,
+   "space_after": 8
+  },
+  {
+   "table": {
+    "widths": [
+     18,
+     32,
+     18,
+     32
+    ],
+    "size": 11,
+    "align": [
+     "center",
+     "left",
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "text": "일자",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "2026. ○○. ○○.",
+      {
+       "text": "번호",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○"
+     ],
+     [
+      {
+       "text": "수신",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      {
+       "text": "○○○○ 귀하",
+       "colspan": 3
+      }
+     ],
+     [
+      {
+       "text": "유효 기간",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      {
+       "text": "견적일로부터 ○○일",
+       "colspan": 3
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "table": {
+    "widths": [
+     6,
+     14,
+     30,
+     14,
+     36
+    ],
+    "size": 10,
+    "align": [
+     "center",
+     "center",
+     "left",
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "text": "공\n급\n자",
+       "rowspan": 5,
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      {
+       "text": "등록번호",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      {
+       "text": "○○○-○○-○○○○○",
+       "colspan": 3
+      }
+     ],
+     [
+      {
+       "text": "상호",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○",
+      {
+       "text": "대표자",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○○  (인)"
+     ],
+     [
+      {
+       "text": "주소",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      {
+       "text": "○○",
+       "colspan": 3
+      }
+     ],
+     [
+      {
+       "text": "업태",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○",
+      {
+       "text": "종목",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○"
+     ],
+     [
+      {
+       "text": "전화",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○",
+      {
+       "text": "담당자",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○○"
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  "아래와 같이 견적합니다.",
+  {
+   "table": {
+    "widths": [
+     30,
+     70
+    ],
+    "size": 12,
+    "rows": [
+     [
+      {
+       "text": "합계 금액\n(부가세 포함)",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      {
+       "text": "일금 ○○원정 (₩○○)",
+       "bold": true,
+       "align": "center"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "table": {
+    "widths": [
+     7,
+     27,
+     16,
+     9,
+     14,
+     15,
+     12
+    ],
+    "size": 10,
+    "header_row": true,
+    "align": [
+     "center",
+     "left",
+     "left",
+     "right",
+     "right",
+     "right",
+     "left"
+    ],
+    "rows": [
+     [
+      "번호",
+      "품목",
+      "규격",
+      "수량",
+      "단가",
+      "금액",
+      "비고"
+     ],
+     [
+      "1",
+      "○○",
+      "○○",
+      "○○",
+      "○○",
+      "○○",
+      ""
+     ],
+     [
+      "2",
+      "○○",
+      "○○",
+      "○○",
+      "○○",
+      "○○",
+      ""
+     ],
+     [
+      "3",
+      "○○",
+      "○○",
+      "○○",
+      "○○",
+      "○○",
+      ""
+     ],
+     [
+      {
+       "text": "공급가액",
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "colspan": 5
+      },
+      {
+       "text": "○○",
+       "align": "right"
+      },
+      ""
+     ],
+     [
+      {
+       "text": "부가세(10%)",
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "colspan": 5
+      },
+      {
+       "text": "○○",
+       "align": "right"
+      },
+      ""
+     ],
+     [
+      {
+       "text": "총액",
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "colspan": 5
+      },
+      {
+       "text": "○○",
+       "align": "right",
+       "bold": true
+      },
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "특기 사항",
+   "bold": true
+  },
+  {
+   "text": "- 납기: ○○",
+   "level": 0
+  },
+  {
+   "text": "- 결제 조건: ○○",
+   "level": 0
+  }
+ ]
+}
