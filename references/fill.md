@@ -1,4 +1,4 @@
-# 양식 채우기 상세: fill_hwpx.py, fill_cells_hwpx.py
+# 양식 채우기 상세: fill_hwpx.py, fill_cells_hwpx.py, fill_fields_hwpx.py
 
 SKILL.md의 요약을 넘는 동작·옵션을 정리한다.
 
@@ -35,3 +35,27 @@ map.json: `{"cells": {"S0.T0.R1.C1": "3학년 2반", "S0.P5": "문단 전체를 
 - **게이트**: 없는 주소나 찾지 못한 `replace` 키가 하나라도 있으면 아무것도 저장하지 않고 exit 2(혼동 문자 때문이면 실제 글자를 알려 준다). 그래도 저장하려면 맨 뒤에 `--allow-unmatched`.
 - 미리보기를 채운 글로 다시 만든다(`PrvText.txt`는 새 글, `PrvImage.png`는 같은 크기 흰 쪽). 원본 양식의 썸네일이 결과에 남지 않는다.
 - 바꾼 문단의 줄 배치 캐시만 지우고, 표·글상자를 품은 문단의 캐시는 둔다.
+
+## 누름틀을 이름으로 채우기: scripts/fill_fields_hwpx.py
+
+한글의 누름틀(클릭하여 입력, `CLICK_HERE` 필드)이 있는 양식을 채운다. 표준 라이브러리만 쓴다.
+
+```bash
+python3 scripts/fill_fields_hwpx.py inspect 양식.hwpx                       # 누름틀 이름·안내문·현재 값
+python3 scripts/fill_fields_hwpx.py fill 양식.hwpx 양식_작성.hwpx values.json [--allow-unmatched]
+```
+
+- values.json은 `{"이름": "값"}`. 같은 이름의 누름틀이 여럿이면 문자열은 모두에, 목록(`["첫째", "둘째"]`)은 차례대로 넣는다. 값 안 `\n`은 줄바꿈(`hp:lineBreak`)이 된다. 빈 문자열은 그 누름틀을 비워 안내문이 다시 보이게 둔다.
+- 값은 누름틀 시작과 끝 사이에 들어가고, 누름틀 자체·안내문(Direction)·글자 모양은 그대로다. 값을 넣은 누름틀에는 한글이 쓰는 수정 표시(`dirty="1"`)를 달아 인쇄에 값이 나오게 한다. `check_hwpx.py`의 원본 대조는 이 표시를 서식 변경으로 치지 않는다.
+- 없는 이름이 하나라도 있으면 아무것도 저장하지 않고 exit 2(`--allow-unmatched`로 무시). 결과 JSON의 `unfilled`는 값을 받지 못한 누름틀이다.
+- 바꾼 문단의 줄 배치 캐시를 지우고 미리보기(`PrvText.txt`, `PrvImage.png`)를 새로 만든다. 고친 뒤 XML이 깨지면 저장하지 않는다.
+- 동작은 kordoc `src/form/click-here.ts`(MIT)의 누름틀 읽기·채우기 규칙을 Python으로 옮겼다.
+
+### 표준 기안문 서식: templates/standard-forms/
+
+| 파일 | 서식 | 누름틀 | 예시 값 |
+|---|---|---|---|
+| `gian.hwpx` | 일반기안문(별지 제1호서식) | 행정기관명·수신자·경유·제목·본문·붙임·발신명의·수신자명단·기안자·검토자·결재권자·협조자·시행번호·시행일·접수번호·접수일·우편번호·주소·홈페이지·전화번호·팩스번호·전자우편·공개구분 | `examples/forms/gian-fields.json` |
+| `gian-simple.hwpx` | 간이기안문(별지 제2호서식) | 생산등록번호·등록일·결재일·공개구분·결재직위1~4·협조자·제목·요약설명·작성일·작성기관 | `examples/forms/gian-simple-fields.json` |
+
+예시 값 파일을 복사해 고친 뒤 `fill`로 채우고 `qa_hwpx.py 결과.hwpx --origin templates/standard-forms/gian.hwpx --official`로 확인한다. 모르는 번호·이름은 `○○`로 남긴다. 서식 파일은 rhwp(MIT, Copyright 2025-2026 Edward Kim)의 표준 기안문 자산을 kordoc을 거쳐 가져왔다.

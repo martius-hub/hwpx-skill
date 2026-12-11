@@ -84,6 +84,14 @@ cross-platform fallback when Hancom Office is unavailable. First vendored
 the WASM, starting at `notices/THIRD_PARTY_LICENSES.md`) is kept unchanged at
 `scripts/vendor/rhwp/notices/`.
 
+`templates/standard-forms/gian.hwpx` and `gian-simple.hwpx` (일반기안문·간이기안문, 「행정 효율과
+협업 촉진에 관한 규정 시행규칙」 별지 제1·2호서식 with click-here fields) and their example values
+`examples/forms/gian-fields.json` and `gian-simple-fields.json` are rhwp's standard form assets
+(Copyright 2025-2026 Edward Kim, MIT), taken from chrisryugj/kordoc `templates/` (v4.25.79), where they
+are redistributed under `THIRD_PARTY/rhwp-forms.txt`. The `.hwpx` files are unchanged; the example
+values are copied with the date range written as `∼` without spaces and the contact details
+replaced by `○○` placeholders. Retained license text: [`licenses/rhwp-forms-LICENSE.txt`](licenses/rhwp-forms-LICENSE.txt)
+
 ## chrisryugj/kordoc
 
 - Source: https://github.com/chrisryugj/kordoc (v4.25.79, commit b3ec2973e5c2)
@@ -109,6 +117,10 @@ thresholds and word lists:
 - `scripts/fill_cells_hwpx.py` `label_key`/`cell_notes` — label normalization and the seal,
   gender and unit tail patterns of `src/form/match.ts`.
 - `references/gongmun.md` 「보고서·계획서 구성」 — summarized from `docs/gongmun-logic.md`.
+- `scripts/fill_fields_hwpx.py` — click-here (누름틀) field reading and filling from `src/form/click-here.ts`.
+- `scripts/gosu/tools/check_privacy.py` — the resident-number birthdate check, partly masked and
+  unseparated resident numbers, card (Luhn), account, passport, driver's license, business-number
+  checksum and +82 phone patterns, simplified from `src/redact-rules.ts`.
 
 ## yoorrard/hangeul-gosu
 
