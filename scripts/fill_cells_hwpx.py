@@ -14,7 +14,14 @@
         "replace": {"○○○": "홍길동", "2026.  .  .": "2026. 12. 9."},   # 문서 전체에서 글자 바꾸기
         "cells":   {"S0.T1.R2.C1": "3학년 2반", "S0.P5": "문단 전체를 이 글로"}  # 주소로 칸·문단 채우기
       }
-      원본은 건드리지 않고 새 파일로 저장한다. 바꾸지 못한 항목은 마지막에 알려 준다.
+      원본은 건드리지 않고 새 파일로 저장한다.
+      바꾸지 못한 항목(없는 주소, 찾지 못한 replace 키)이 하나라도 있으면 아무것도 저장하지 않고
+      exit 2로 끝낸다. 그래도 저장하려면 맨 뒤에 --allow-unmatched 를 붙인다.
+      글자의 줄바꿈(\n)은 칸 문단에 한 줄씩 넣고, 문단보다 줄이 많으면 남는 줄을 마지막 문단 안에
+      줄 나눔(hp:lineBreak)으로 넣는다(문단을 새로 만들지 않아 표 구조가 그대로다).
+      미리보기는 채운 글로 다시 만든다: Preview/PrvText.txt는 새 글, Preview/PrvImage.png는
+      같은 크기의 흰 쪽(원본 양식의 썸네일이 남지 않게). 한컴에서 다시 저장하면 그림이 새로 그려진다.
+      바꾼 문단만 줄 배치 캐시(hp:linesegarray)를 지우고, 표·글상자를 품은 문단의 캐시는 둔다.
 """
 import io
 import os
@@ -25,7 +32,8 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
-from hwpx_common import XML_DECL, section_names, utf8_stdio, write_package
+from hwpx_common import (XML_DECL, blank_png, png_size, preview_text, section_names,
+                         utf8_stdio, write_package)
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 Q = lambda tag: f"{{{HP}}}{tag}"
@@ -149,15 +157,17 @@ def replace_in(ts, old, new):
 
 
 def set_para(p, text):
+    """문단 p의 글자를 text로 바꾼다. text 안의 \n은 줄 나눔(hp:lineBreak)으로 넣는다."""
+    lines = text.split("\n")
     ts = own_paras(p)
     if ts:
-        ts[0].text = text
-        for ch in list(ts[0]):
-            ts[0].remove(ch)
-        for t in ts[1:]:
-            t.text = ""
-            for ch in list(t):
-                t.remove(ch)
+        t = ts[0]
+        for ch in list(t):
+            t.remove(ch)
+        for other in ts[1:]:
+            other.text = ""
+            for ch in list(other):
+                other.remove(ch)
     else:
         run = p.find(Q("run"))
         if run is None:
@@ -165,8 +175,20 @@ def set_para(p, text):
             p.remove(run)
             p.insert(0, run)
         t = ET.SubElement(run, Q("t"))
-        t.text = text
+    t.text = lines[0]
+    for line in lines[1:]:
+        ET.SubElement(t, Q("lineBreak")).tail = line
     drop_lineseg(p)
+
+
+def fill_cell(ps, text):
+    """칸 문단 ps를 줄마다 하나씩 채운다. 줄이 문단보다 많으면 남는 줄은 마지막 문단 안에
+    줄 나눔(hp:lineBreak)으로 넣는다. 문단을 새로 만들지 않으므로 표 구조는 그대로다
+    (예전에는 공백으로 이어 붙여 줄바꿈이 사라졌다)."""
+    lines = str(text).split("\n")
+    n = len(ps)
+    for i, p in enumerate(ps):
+        set_para(p, "\n".join(lines[i:]) if i == n - 1 else (lines[i] if i < len(lines) else ""))
 
 
 # 눈으로 구별이 안 되는 문자들(·/‧, 따옴표, 물결, 대시, 전각 공백)을 접어서 비교한다.
@@ -197,8 +219,14 @@ def suggest(old, index):
 
 
 def drop_lineseg(p):
-    for ls in p.findall(Q("linesegarray")):
+    """바꾼 문단 p 자신의 줄 배치 캐시만 지운다. 표·글상자를 품은 문단(안에 문단이 있는)은
+    캐시가 개체 높이도 담고 있으므로 그대로 둔다(fill_hwpx.py와 같은 규칙)."""
+    if any(q is not p for q in p.iter(Q("p"))):
+        return 0
+    segs = p.findall(Q("linesegarray"))
+    for ls in segs:
         p.remove(ls)
+    return len(segs)
 
 
 def own_text(paragraph):
@@ -253,8 +281,13 @@ def main():
     if sys.argv[1:] in (["-h"], ["--help"]):
         print(__doc__.strip())
         return
-    if len(sys.argv) < 2 or len(sys.argv) != {"inspect": 3, "preview": 4, "fill": 5}.get(sys.argv[1]):
+    argv = sys.argv[1:]
+    allow_unmatched = argv[:1] == ["fill"] and argv[-1:] == ["--allow-unmatched"]
+    if allow_unmatched:
+        argv = argv[:-1]
+    if not argv or len(argv) + 1 != {"inspect": 3, "preview": 4, "fill": 5}.get(argv[0]):
         sys.exit(__doc__)
+    sys.argv[1:] = argv
     cmd, src = sys.argv[1], sys.argv[2]
     z, names = load(src)
     secs = section_names(names)
@@ -321,32 +354,36 @@ def main():
         if obj is None:
             missed.append(f"cells: 주소 {addr} 없음")
             continue
-        ps = obj if isinstance(obj, list) else [obj]
-        lines = str(text).split("\n")
-        for i, p in enumerate(ps):
-            set_para(p, lines[i] if i < len(lines) else "")
-        if len(lines) > len(ps):
-            set_para(ps[-1], " ".join(lines[len(ps) - 1:]))
+        if isinstance(obj, list):
+            fill_cell(obj, text)
+        else:
+            set_para(obj, str(text))
+
+    if missed and not allow_unmatched:
+        for m in missed:
+            print("[채우기 실패]", m, file=sys.stderr)
+        print("아무것도 저장하지 않았습니다. 주소·키를 고친 뒤 다시 실행하세요"
+              " (그래도 저장하려면 --allow-unmatched).", file=sys.stderr)
+        return 2
 
     files = []
-    preview = []
     for name in names:
         if name in trees:
             root, nsmap = trees[name]
             files.append((name, serialize(root, nsmap)))
-            preview += [para_text(p) for p in root.findall(Q("p"))]
-        elif name == "Preview/PrvText.txt":
-            files.append((name, "\r\n".join(preview)[:1024] if preview else z.read(name)))
         else:
             files.append((name, z.read(name)))
-    # PrvText는 섹션 뒤에 처리되도록 다시 맞춘다
-    files = [(n, ("\r\n".join(preview)[:1024] if n == "Preview/PrvText.txt" else d)) for n, d in files]
+    sections = [data.encode("utf-8") if isinstance(data, str) else data
+                for name, data in files if name in trees]
+    for i, (name, data) in enumerate(files):
+        if name == "Preview/PrvText.txt":
+            files[i] = (name, preview_text(sections))
+        elif name.startswith("Preview/PrvImage") and name.lower().endswith(".png"):
+            files[i] = (name, blank_png(*(png_size(data) or (724, 1024))))
     write_package(out, files)
     print(f"저장했습니다: {out}")
     for m in missed:
         print("주의:", m)
-    if missed:
-        sys.exit(2)
 
 
 if __name__ == "__main__":

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """verify_hwpx.py - confirm a .hwpx is a valid package and dump its text.
 
-Runs in the workspace box (python3 + lxml). Exit 0 when valid, 1 otherwise.
+Standard library only (no lxml needed). Exit 0 when valid, 1 otherwise.
 
 Usage:
   python3 verify_hwpx.py FILE.hwpx
 """
 import sys, zipfile
-from lxml import etree
+import xml.etree.ElementTree as ET
 
 from hwpx_common import utf8_stdio
 
@@ -37,6 +37,8 @@ def main():
     if names and names[0] == "mimetype":
         if z.read("mimetype") != b"application/hwp+zip":
             errors.append("mimetype content is wrong")
+        if z.infolist()[0].compress_type != zipfile.ZIP_STORED:
+            errors.append("mimetype must be stored uncompressed (ZIP_STORED)")
     else:
         errors.append("mimetype must be the first zip entry")
     text_count = 0
@@ -44,7 +46,7 @@ def main():
     for name in names:
         if name.endswith(".xml") or name.endswith(".hpf"):
             try:
-                root = etree.fromstring(z.read(name))
+                root = ET.fromstring(z.read(name))
             except Exception as e:
                 errors.append(f"unparseable XML in {name}: {e}")
                 continue

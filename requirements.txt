@@ -1,0 +1,12 @@
+# 코어 도구 대부분(fill_hwpx, make_hwpx, validate, finalize, hwpx_check …)
+lxml>=5
+# 도식·그래프(hwpx_diagrams.py), 그림 크기 확인
+Pillow>=10
+# 도식 안 아이콘·SVG 그림 래스터화
+resvg-py
+# hwp2hwpx.py(구형 .hwp 변환), make_hwpx.py 뼈대 대체 경로
+python-hwpx==7.3.1  # make_hwpx.py의 서식 ID가 이 버전 Skeleton으로 검증됨
+#
+# 표준 라이브러리만 쓰는 도구(설치 없이 동작):
+#   make_hwpx_blocks.py, fill_cells_hwpx.py, check_hwpx.py, verify_hwpx.py, qa_hwpx.py
+# Node.js 18+ 가 필요한 도구: render_hwpx.py(rhwp), convert_hwp.py

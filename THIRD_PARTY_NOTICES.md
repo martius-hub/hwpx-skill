@@ -12,9 +12,7 @@ The following files are copies or adaptations of that project's files:
 **Copied unmodified** (kept byte-identical with upstream):
 
 - `scripts/atomic_io.py`
-- `scripts/finalize_hwpx.py` — 최종화/레이아웃 위험 점검
 - `scripts/gonmun_lint.py` — 공문서 작성법 검수 (2025 행정업무운영 편람)
-- `scripts/munche_lint.py` — 문체 검수
 - `scripts/document_model.py`
 - `scripts/hancom_worker.py` — Windows 한컴 COM 워커
 - `scripts/convert_hwp_hancom.ps1` — HWP → HWPX 변환
@@ -22,10 +20,6 @@ The following files are copies or adaptations of that project's files:
 - `scripts/validate.py` — 구조 검사
 - `scripts/package_inspection.py`, `scripts/typeset_checks.py` — 패키지·조판 점검
 - `scripts/hwpx_helpers.py`
-- `scripts/build_hwpx.py` — 템플릿 기반 HWPX 조립
-- `scripts/gonmun.py` — 행정안전부 표준 기안문(별지 제1호서식) 생성
-- `scripts/yoyak.py` — 요약보고 생성
-- `scripts/geomto.py` — 기본계획·검토보고 생성
 - `templates/base/Preview/PrvImage.png` — restored from upstream (commit cb0caea)
 - `templates/` 전체 (base, geomto, gonmun, gonmun2025, minutes, proposal, report, yoyak)
 - `assets/problem-answer-reference.hwpx` — 문제지/답안지 생성기의 복제 원본
@@ -36,6 +30,10 @@ The following files are copies or adaptations of that project's files:
 - `scripts/render_hwpx.py`, `scripts/page_review.py`, `scripts/rhwp_render.mjs`
   include local changes to page rendering, diagnostics, or version guidance.
 - `scripts/fix_namespaces.py` and `scripts/rhwp_convert.mjs` include local CLI help.
+- `scripts/finalize_hwpx.py`, `scripts/munche_lint.py`, `scripts/build_hwpx.py`, `scripts/gonmun.py`,
+  `scripts/yoyak.py` and `scripts/geomto.py` add only a `utf8_stdio()` call at the start of the
+  `__main__` block, so Korean output does not stop with UnicodeEncodeError under a Windows code page.
+  The rest of each file is unchanged from upstream.
 
 - `scripts/typeset.py` from `cb0caea` is opt-in for new documents and writes only to a new path. It includes the upstream glyph-width and table rules adapted from hangeul-gosu (MIT notice below).
 
@@ -94,3 +92,17 @@ existed. See `scripts/gosu/README.md` for details.
 
 `scripts/check_locked.py`, `scripts/difftext.py`, and `scripts/check_refs.py`
 are adapted from that project's `tools/` at commit `58ba120` (MIT).
+
+## airmang/python-hwpx
+
+- Source: https://github.com/airmang/python-hwpx (PyPI `python-hwpx` 7.3.1)
+- License: Apache-2.0
+- Copyright notice: Copyright 2025-2026 airmang
+- Retained license text: [`licenses/python-hwpx-LICENSE.txt`](licenses/python-hwpx-LICENSE.txt), NOTICE: [`licenses/python-hwpx-NOTICE.txt`](licenses/python-hwpx-NOTICE.txt)
+
+**Copied unmodified**:
+
+- `assets/Skeleton.hwpx` — `hwpx/data/Skeleton.hwpx` from python-hwpx 7.3.1 (byte-identical with
+  commit `302e91e6` `src/hwpx/data/Skeleton.hwpx`, sha256
+  `c91fb77a9933a3e5645a25778e2d2b99e98137ed99572a5d1dd29ef0c0fd4c98`). `scripts/make_hwpx.py`
+  uses it as the document skeleton so that no network access is needed.

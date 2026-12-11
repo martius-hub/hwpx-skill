@@ -216,11 +216,15 @@ def main():
     report = {"output": out, "lint": "skipped" if spec.get("lint") is False else "OK", "lint_output": ""}
     if spec.get("lint") is not False:
         lint = os.path.join(HERE, "gosu", "tools", "lint_hwpx.py")
-        r = subprocess.run([sys.executable, lint, out], capture_output=True, text=True)
-        report["lint_output"] = (r.stdout + r.stderr).strip()
+        # lint 도구는 UTF-8로 쓴다(utf8io). 지역 코드 페이지가 아니라 UTF-8로 읽어야 Windows에서 깨지지 않는다.
+        r = subprocess.run([sys.executable, lint, out], capture_output=True, encoding="utf-8",
+                           errors="replace", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+        report["lint_output"] = ((r.stdout or "") + (r.stderr or "")).strip()
         report["lint"] = "OK" if report["lint_output"].rstrip().endswith("OK") else "FAIL"
     print(json.dumps(report, ensure_ascii=False))
 
 
 if __name__ == "__main__":
+    from hwpx_common import utf8_stdio  # Windows 코드 페이지에서도 한글 출력이 멈추지 않게
+    utf8_stdio()
     main()

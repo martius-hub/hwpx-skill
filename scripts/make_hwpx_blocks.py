@@ -1,7 +1,20 @@
 #!/usr/bin/env python3
-"""JSON 명세로 새 .hwpx 파일을 만든다 (표준 라이브러리만 사용).
+r"""JSON 명세로 새 .hwpx 파일을 만든다 (표준 라이브러리만 사용).
 
 사용: python3 make_hwpx_blocks.py spec.json out.hwpx
+      python3 make_hwpx_blocks.py 원고.md out.hwpx [--title 제목] [--print-spec]
+
+Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-spec 은 바꾼 명세(JSON)만 출력한다.
+  # 제목            가운데 16pt 굵게(제목 글꼴), 문서 속성 제목으로도 쓴다(--title 이 우선)
+  ## / ### 머리     굵은 문단(## 앞에는 빈 줄 하나)
+  1. 가. 1) 가) (1) (가) ①   공문 항목 기호. 기호 종류로 깊이(0~6)를 정하고, 기호 뒤 줄바꿈은 내어쓰기
+  - 항목 / * 항목   글머리 '-' 항목. 앞 공백 2칸마다 한 단계 깊게
+  **굵게**          굵은 글자(문단 안 일부만)
+  | 표 | 머리 |      파이프 표. 둘째 줄이 |---| 이면 첫 줄은 머리 행, :---: 은 가운데, ---: 은 오른쪽
+                    칸 안의 | 는 \| 로, 칸 안 줄바꿈은 <br> 로 쓴다(칸 전체를 **…** 로 감싸면 굵게)
+  <!-- pagebreak --> 또는 \newpage    쪽 나누기
+  빈 줄은 문단 구분일 뿐이고, 빈 줄을 두 번 이상 연달아 두면 빈 문단 하나가 들어간다.
+  ``` 코드 ``` 안의 줄은 그대로 본문 문단. 수평선(---)은 무시한다.
 
 명세 형식 (모든 키는 생략 가능, blocks만 필수):
 {
@@ -42,6 +55,123 @@ MM = 283.465  # HWPUNIT per mm
 
 MARKER_RE = re.compile(
     r"^\s*(\d+\.|[가-하]\.|\d+\)|[가-하]\)|\(\d+\)|\([가-하]\)|[①-⑳]|[㉮-㉻]|[ㅇ○□■◦•※\-]|붙임(?:\s*\d+\.)?)\s+")
+
+
+LEVEL_OF = [(re.compile(r"^\d+\.\s"), 0), (re.compile(r"^[가-하]\.\s"), 1), (re.compile(r"^\d+\)\s"), 2),
+            (re.compile(r"^[가-하]\)\s"), 3), (re.compile(r"^\(\d+\)\s"), 4), (re.compile(r"^\([가-하]\)\s"), 5),
+            (re.compile(r"^[①-⑳]\s"), 6)]
+MD_TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
+
+
+def md_inline(text):
+    r"""**굵게** 를 run 목록으로. 굵은 곳이 없으면 문자열 그대로. \* \| \\ 는 글자로."""
+    parts = []
+    for i, piece in enumerate(re.split(r"(?<!\\)\*\*", text)):
+        piece = re.sub(r"\\([*|\\_`#])", r"\1", piece)
+        if piece:
+            parts.append({"text": piece, "bold": True} if i % 2 else {"text": piece})
+    if len(re.findall(r"(?<!\\)\*\*", text)) % 2:      # 짝이 안 맞는 ** 는 글자 그대로
+        return re.sub(r"\\([*|\\_`#])", r"\1", text)
+    if not any(p.get("bold") for p in parts):
+        return "".join(p["text"] for p in parts)
+    return parts
+
+
+def md_cells(line):
+    line = line.strip()
+    if line.startswith("|"):
+        line = line[1:]
+    if line.endswith("|") and not line.endswith("\\|"):
+        line = line[:-1]
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line)]
+
+
+def md_cell(c):
+    """표 칸: 글자만(표 칸은 run 목록을 받지 않는다). 칸 전체가 **…** 면 굵게, <br> 은 칸 안 줄바꿈."""
+    c = re.sub(r"<br\s*/?>", "\n", c, flags=re.I)
+    whole = re.fullmatch(r"\*\*(.+)\*\*", c, re.S)
+    inline = md_inline(whole.group(1) if whole else c)
+    text = inline if isinstance(inline, str) else "".join(r["text"] for r in inline)
+    return {"text": text, "bold": True} if whole else text
+
+
+def markdown_to_spec(md, title=None):
+    """Markdown 원고를 make_hwpx_blocks 명세(dict)로 바꾼다."""
+    blocks, lines, i, blank_run, in_code = [], md.replace("\r\n", "\n").split("\n"), 0, 0, False
+    doc_title = title
+    while i < len(lines):
+        raw = lines[i]
+        line = raw.rstrip()
+        i += 1
+        if line.strip().startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code:
+            blocks.append(line if line else {"blank": 1})
+            continue
+        if not line.strip():
+            blank_run += 1
+            if blank_run == 2 and blocks:
+                blocks.append({"blank": 1})
+            continue
+        blank_run = 0
+        stripped = line.strip()
+        if stripped in ("<!-- pagebreak -->", "<!-- page break -->", "\\newpage", "\\pagebreak"):
+            blocks.append({"page_break": True})
+            continue
+        if re.fullmatch(r"(-{3,}|\*{3,}|_{3,})", stripped):
+            continue
+        if stripped.startswith("|") and i < len(lines) and MD_TABLE_SEP.match(lines[i]):
+            head, seps = md_cells(stripped), md_cells(lines[i])
+            i += 1
+            align = ["center" if s.startswith(":") and s.endswith(":") else
+                     "right" if s.endswith(":") else "left" for s in seps]
+            rows = [head]
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                rows.append(md_cells(lines[i]))
+                i += 1
+            n = max(len(r) for r in rows)
+            rows = [[md_cell(c) for c in r] + [""] * (n - len(r)) for r in rows]
+            align = (align + ["left"] * n)[:n]
+            blocks.append({"table": {"header_row": True, "align": align, "rows": rows}})
+            continue
+        if stripped.startswith("|"):                       # 머리 구분선 없는 표
+            rows = [md_cells(stripped)]
+            while i < len(lines) and lines[i].strip().startswith("|"):
+                rows.append(md_cells(lines[i]))
+                i += 1
+            n = max(len(r) for r in rows)
+            rows = [[md_cell(c) for c in r] + [""] * (n - len(r)) for r in rows]
+            blocks.append({"table": {"rows": rows}})
+            continue
+        heading = re.match(r"^(#{1,6})\s+(.*?)\s*#*\s*$", stripped)
+        if heading:
+            depth, text = len(heading.group(1)), heading.group(2)
+            if depth == 1:
+                doc_title = doc_title or re.sub(r"\*\*", "", text)
+                blocks.append({"text": md_inline(text), "align": "center", "size": 16, "bold": True,
+                               "font": 1, "space_after": 6})
+            else:
+                if depth == 2 and blocks and blocks[-1] != {"blank": 1}:
+                    blocks.append({"blank": 1})
+                blocks.append({"text": md_inline(text), "bold": True})
+            continue
+        indent = len(line.expandtabs(2)) - len(line.expandtabs(2).lstrip(" "))
+        bullet = re.match(r"^[-*+]\s+(.*)$", stripped)
+        if bullet:
+            blocks.append({"text": md_inline("- " + bullet.group(1)), "level": indent // 2})
+            continue
+        level = next((lv for rx, lv in LEVEL_OF if rx.match(stripped)), None)
+        if level is not None:
+            blocks.append({"text": md_inline(stripped), "level": level})
+            continue
+        blocks.append(md_inline(stripped) if not indent else {"text": md_inline(stripped), "level": indent // 2})
+    while blocks and blocks[-1] == {"blank": 1}:
+        blocks.pop()
+    spec = {"blocks": blocks}
+    if doc_title:
+        spec["title"] = doc_title
+    return spec
 
 
 def mk_lang_attrs(val):
@@ -382,13 +512,29 @@ def main():
     if sys.argv[1:] in (["-h"], ["--help"]):
         print(__doc__.strip())
         return
-    if len(sys.argv) != 3:
+    args = sys.argv[1:]
+    print_spec = "--print-spec" in args
+    args = [a for a in args if a != "--print-spec"]
+    title = None
+    if "--title" in args:
+        k = args.index("--title")
+        if k + 1 >= len(args):
+            sys.exit("--title 뒤에 제목이 필요합니다.")
+        title = args[k + 1]
+        del args[k:k + 2]
+    is_md = bool(args) and args[0].lower().endswith((".md", ".markdown"))
+    if len(args) != (1 if print_spec else 2) or ((print_spec or title) and not is_md):
         sys.exit(__doc__)
-    with open(sys.argv[1], encoding="utf-8") as f:
-        spec = json.load(f)
-    Doc(spec).build(sys.argv[2])
-    print(f"만들었습니다: {sys.argv[2]}")
+    with open(args[0], encoding="utf-8-sig") as f:
+        spec = markdown_to_spec(f.read(), title) if is_md else json.load(f)
+    if print_spec:
+        print(json.dumps(spec, ensure_ascii=False, indent=2))
+        return
+    Doc(spec).build(args[1])
+    print(f"만들었습니다: {args[1]}")
 
 
 if __name__ == "__main__":
+    from hwpx_common import utf8_stdio  # Windows 코드 페이지에서도 한글 출력이 멈추지 않게
+    utf8_stdio()
     main()

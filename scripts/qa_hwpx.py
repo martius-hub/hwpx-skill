@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""qa_hwpx.py - 만든·채운 .hwpx를 한 번에 검증하고 JSON 보고서 하나로 알려 준다.
+
+사용:
+  python3 qa_hwpx.py FILE.hwpx [--origin 원본.hwpx] [--official] [--letter] [--review]
+                     [--render 출력폴더] [--expected-pages N]
+
+필수 검증(실패하면 ok=false, exit 1):
+  verify   verify_hwpx.py   zip·mimetype(맨 앞, 무압축)·필수 파트·XML 파싱
+  check    check_hwpx.py    서식 번호 참조·표 칸 수, --origin 을 주면 글자 말고 바뀐 구조가 없는지
+
+선택 점검(참고용, ok 에 영향 없음 — 사람이 판단할 힌트):
+  --official  gonmun_lint.py 공문서 표기 검수(2025 편람)
+  --letter    --official 과 함께: 시행문(기안문) 전용 규칙도 본다(hwpx_check official --letter)
+  --review    hwpx_check.py 구조·수치·개인정보·공문 표기 점검(lxml 필요)
+  --render D  render_hwpx.py 쪽별 그림을 D 에 만든다(Node.js 18+ 필요). 그림은 직접 눈으로 본다.
+
+표준 라이브러리만 쓴다(선택 점검이 부르는 도구는 각자의 의존성이 필요하다).
+출력: {"file", "ok", "errors": [check 오류], "placeholders": [채울 ○○ 문단],
+       "required": [...], "advisory": [...]}
+각 항목: {"name", "ok", "exit", "output"}; 도구가 없거나 실행하지 못하면 "error".
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+from hwpx_common import utf8_stdio
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+OUTPUT_LIMIT = 4000
+
+
+def run_tool(name, script, *args):
+    cmd = [sys.executable, os.path.join(TOOLS, script), *map(str, args)]
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+    try:
+        r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace",
+                           env=env, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"name": name, "ok": False, "exit": None, "error": f"{e.__class__.__name__}: {e}"}
+    out = (r.stdout + ("\n" + r.stderr if r.stderr.strip() else "")).strip()
+    entry = {"name": name, "ok": r.returncode == 0, "exit": r.returncode}
+    if r.stdout.lstrip().startswith(("{", "[")):
+        try:
+            entry["report"] = json.loads(r.stdout)
+        except ValueError:
+            pass
+    if "report" not in entry:
+        entry["output"] = out if len(out) <= OUTPUT_LIMIT else out[:OUTPUT_LIMIT] + "\n…(생략)"
+    missing = re.search(r"No module named '?([\w.]+)", out)
+    if missing:
+        entry["error"] = f"필요한 패키지가 없습니다: {missing.group(1)}"
+    return entry
+
+
+def parse_args(argv):
+    opts = {"origin": None, "official": False, "letter": False, "review": False,
+            "render": None, "expected_pages": None}
+    files = []
+    it = iter(argv)
+    for a in it:
+        if a in ("--origin", "--render", "--expected-pages"):
+            value = next(it, None)
+            if value is None:
+                sys.exit(f"{a} 뒤에 값이 필요합니다.\n\n" + __doc__)
+            opts[a[2:].replace("-", "_")] = value
+        elif a in ("--official", "--letter", "--review"):
+            opts[a[2:]] = True
+        elif a.startswith("--"):
+            sys.exit(f"알 수 없는 옵션: {a}\n\n" + __doc__)
+        else:
+            files.append(a)
+    if len(files) != 1:
+        sys.exit(__doc__)
+    return files[0], opts
+
+
+def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        return 0
+    path, o = parse_args(sys.argv[1:])
+    if not os.path.isfile(path):
+        sys.exit(f"파일이 없습니다: {path}")
+    if o["origin"] and not os.path.isfile(o["origin"]):
+        sys.exit(f"원본 파일이 없습니다: {o['origin']}")
+
+    required = [run_tool("verify", "verify_hwpx.py", path),
+                run_tool("check", "check_hwpx.py", path, *([o["origin"]] if o["origin"] else []))]
+    advisory = []
+    if o["official"]:
+        advisory.append(run_tool("official", "gonmun_lint.py", "--hwpx", path, "--format", "json"))
+        if o["letter"]:
+            advisory.append(run_tool("official-letter", "hwpx_check.py", path, "--only", "official",
+                                     "--letter"))
+    if o["review"]:
+        advisory.append(run_tool("review", "hwpx_check.py", path))
+    if o["render"]:
+        extra = ["--expected-pages", o["expected_pages"]] if o["expected_pages"] else []
+        advisory.append(run_tool("render", "render_hwpx.py", path, "--output-dir", o["render"], *extra))
+
+    lines = required[1].get("output", "").splitlines()
+    start = next((i + 1 for i, line in enumerate(lines) if line.startswith("채울 곳(○○)")), len(lines))
+    placeholders = [line.strip()[2:] for line in lines[start:] if line.startswith("  - ")]
+    errors = [line[len("오류:"):].strip() for line in lines if line.startswith("오류:")]
+    ok = all(e["ok"] for e in required)
+    report = {"file": path, "ok": ok, "errors": errors, "placeholders": placeholders,
+              "required": required, "advisory": advisory}
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    utf8_stdio()
+    sys.exit(main())
