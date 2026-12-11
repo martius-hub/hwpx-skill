@@ -98,8 +98,17 @@ _FLOW_TABLE = re.compile(
 )
 
 
+def _vendored_rhwp_version() -> str:
+    """Version of the bundled rhwp, from scripts/vendor/rhwp/package.json ("" if unknown)."""
+    package = Path(__file__).resolve().parent / "vendor" / "rhwp" / "package.json"
+    try:
+        return str(json.loads(package.read_text(encoding="utf-8")).get("version", ""))
+    except (OSError, ValueError):
+        return ""
+
+
 def _rhwp_preview_copy(source: Path, target: Path) -> int:
-    """Copy for the vendored rhwp 0.7.12 only; the source file is not changed.
+    """Copy for rhwp 0.7.x only (see _render_rhwp); the source file is not changed.
 
     rhwp 0.7.12 splits a table that is treated as a character and repeats its
     header, but after a split table that is NOT treated as a character it places
@@ -139,7 +148,10 @@ def _render_rhwp(source: Path, output: Path) -> dict:
     output.mkdir(parents=True, exist_ok=True)
     script = Path(__file__).resolve().with_name("rhwp_render.mjs")
     preview = output / ".rhwp-preview.hwpx"
-    adjusted = _rhwp_preview_copy(source, preview)
+    # 0.9.x places content after a split flow table correctly; the 0.7.x
+    # workaround there would turn those tables into unsplittable inline ones.
+    adjusted = (_rhwp_preview_copy(source, preview)
+                if _vendored_rhwp_version().startswith("0.7.") else 0)
     try:
         run = subprocess.run(
             [node, str(script), str(preview if adjusted else source), str(output)],

@@ -30,7 +30,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 - 스크립트 경로 `scripts/...` 는 이 저장소 루트 기준이다. 작업 폴더가 다르면 절대 경로로 쓴다.
 - 대부분의 도구는 처음 한 번 `pip install lxml Pillow resvg-py python-hwpx` 가 필요하다(시스템 Python이면 `--break-system-packages`). `make_hwpx_blocks.py`, `fill_cells_hwpx.py`, `check_hwpx.py` 는 표준 라이브러리만 쓴다.
-- 렌더링(`render_hwpx.py`)과 HWP 변환(`convert_hwp.py`)은 Node.js 18+ 가 필요하다. rhwp 렌더에서 쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 있어야 한다.
+- 렌더링(`render_hwpx.py`)과 HWP 변환(`convert_hwp.py`)은 Node.js 18+ 가 필요하다. rhwp 렌더에서 쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 있어야 한다. 한국어 글꼴이 없는 리눅스에서는 PNG의 숫자·기호가 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다([rhwp 호환성](references/rhwp-compatibility.md)).
 - `convert_hwp_hancom.ps1`, `hancom_worker.py` 는 Windows + 한컴 설치 환경 전용이다.
 - Windows에서 깊은 폴더(전체 경로 약 180자 이상)에 받으면 git 내부 파일(`.git/objects/pack/pack-<해시>.keep`, 저장소 폴더 기준 약 80자) 경로가 260자를 넘어 `Filename too long`으로 clone이 실패한다. `C:\work`처럼 짧은 경로에 받거나 `git -c core.longpaths=true clone --depth 1 ...`로 받는다(저장소 안 파일 경로는 가장 긴 것이 44자다).
 

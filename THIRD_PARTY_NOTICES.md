@@ -70,15 +70,18 @@ yoorrard/hangeul-gosu (MIT), the same project vendored under `scripts/gosu/`.
 ## edwardkim/rhwp
 
 - Source: https://github.com/edwardkim/rhwp
-- Version: 0.7.12 (vendored)
+- Version: 0.9.2 (vendored from the official npm package `@rhwp/core@0.9.2`)
 - License: MIT
 - Copyright notice: Copyright (c) 2025-2026 Edward Kim
 - Retained license text: [`scripts/vendor/rhwp/LICENSE`](scripts/vendor/rhwp/LICENSE)
 
 `scripts/vendor/rhwp/` (rhwp.js, rhwp_bg.wasm) is the vendored rhwp WASM
 runtime used by `scripts/convert_hwp.py` and `scripts/render_hwpx.py` as the
-cross-platform fallback when Hancom Office is unavailable. Vendored via
-jkf87/hwpx-skill.
+cross-platform fallback when Hancom Office is unavailable. First vendored
+(0.7.12) via jkf87/hwpx-skill; replaced with 0.9.2 from npm. The package's
+`notices/` folder (third-party code and font licenses for what is built into
+the WASM, starting at `notices/THIRD_PARTY_LICENSES.md`) is kept unchanged at
+`scripts/vendor/rhwp/notices/`.
 
 ## yoorrard/hangeul-gosu
 

@@ -1,3 +1,5 @@
 {
+  "name": "@rhwp/core",
+  "version": "0.9.2",
   "type": "module"
 }

@@ -288,6 +288,15 @@ class Regression(unittest.TestCase):
         self.assertIn('DA_ENDING', result.stdout)
 
     @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
+    def test_vendored_rhwp_version_matches_package(self):
+        # render_hwpx.py turns the 0.7.x table workaround on or off from package.json
+        from render_hwpx import _vendored_rhwp_version
+        doc = self.make_example()
+        out = self.dir / 'svg'
+        report = json.loads(self.run_ok('rhwp_render.mjs', doc, out))
+        self.assertEqual(report['rhwp_version'], _vendored_rhwp_version())
+
+    @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
     def test_convert_hwp_with_rhwp(self):
         source = Path(__file__).with_name('fixtures') / 'labor_template.hwp'
         before = source.read_bytes()

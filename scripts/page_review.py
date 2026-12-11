@@ -3,10 +3,11 @@
 Measurement only. A renderer is not Hancom: line height and glyph width differ
 by a few millimetres, so findings here are advisory and leave a safety margin.
 
-Known limit of the vendored rhwp 0.7.12: a generated paragraph of five lines or
-more is followed by a page break, and it does not apply the Korean line-break
-unit. A "page_underfull" finding right after a long paragraph is therefore a
-renderer effect until Hancom confirms it.
+Known limit of rhwp 0.7.12 (bundled before 0.9.2): a generated paragraph of
+five lines or more is followed by a page break, and it does not apply the Korean
+line-break unit. With 0.7.12 a "page_underfull" finding right after a long
+paragraph is therefore a renderer effect until Hancom confirms it. The bundled
+0.9.2 keeps the following paragraphs on the same page.
 
 The SVG text reader, the content-bottom rule and the tail-line rule are adapted
 from yoorrard/hangeul-gosu (MIT): tools/svgtext.py, tools/pagetext.py and
