@@ -288,6 +288,26 @@ class Regression(unittest.TestCase):
         self.assertIn('DA_ENDING', result.stdout)
 
     @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
+    def test_blocks_long_table_splits_across_pages(self):
+        rows = [['번호', '내용']] + [[str(i), f'세부 {i}'] for i in range(1, 96)]
+        spec = self.dir / 'long.json'
+        spec.write_text(json.dumps({'blocks': ['앞 문단', {'table': {
+            'widths': [20, 80], 'header_row': True, 'rows': rows}}, '뒤 문단']}), encoding='utf-8')
+        doc = self.dir / 'long.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        with zipfile.ZipFile(doc) as z:
+            xml = z.read('Contents/section0.xml').decode('utf-8')
+        self.assertIn('treatAsChar="0"', xml)  # 글자처럼 취급 표는 쪽에서 나뉘지 않는다
+        self.assertIn('repeatHeader="1"', xml)
+        out = self.dir / 'svg'
+        report = json.loads(self.run_ok('rhwp_render.mjs', doc, out))
+        self.assertGreaterEqual(len(report['svgs']), 3)
+        texts = [(out / name).read_text(encoding='utf-8') for name in report['svgs']]
+        self.assertEqual(sum(t.count('>세<') for t in texts), 95)
+        for name, text in zip(report['svgs'], texts):
+            self.assertIn('>번<', text, name)  # 머리 행이 쪽마다 되풀이된다
+
+    @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
     def test_vendored_rhwp_version_matches_package(self):
         # render_hwpx.py turns the 0.7.x table workaround on or off from package.json
         from render_hwpx import _vendored_rhwp_version

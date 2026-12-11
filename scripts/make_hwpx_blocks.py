@@ -20,7 +20,7 @@
     {"page_break": true},
     {"table": {
         "widths": [25, 75],                # 비율(합이 100일 필요 없음)
-        "header_row": true,                # 첫 줄 회색 바탕·굵게·가운데
+        "header_row": true,                # 첫 줄 회색 바탕·굵게·가운데, 쪽이 넘어가면 다음 쪽에 되풀이
         "size": 11, "align": ["center", "left"],
         "rows": [["구분", "내용"], ["일시", "2026. 12. 9.(수) 14:00"],
                  [{"text": "합친 칸", "colspan": 2, "align": "center", "bold": true, "fill": true}]]
@@ -190,10 +190,13 @@ class Doc:
                f'rowCnt="{nrow}" colCnt="{ncol}" cellSpacing="0" borderFillIDRef="3" noAdjust="0">'
                f'<hp:sz width="{self.body_w}" widthRelTo="ABSOLUTE" height="{row_h * nrow}" '
                f'heightRelTo="ABSOLUTE" protect="0"/>'
-               f'<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" '
+               # 글자처럼 취급하지 않는 흐름 표라야 쪽 경계에서 칸 단위로 나뉘고 머리 행이
+               # 되풀이된다(한컴이 쪽을 넘는 표를 저장하는 꼴). 글자처럼 취급 표는 나뉘지 않는다.
+               f'<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="0" '
                f'holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" '
                f'horzAlign="LEFT" vertOffset="0" horzOffset="0"/>'
-               f'<hp:outMargin left="0" right="0" top="0" bottom="0"/>'
+               # 흐름 표는 앞뒤 글과 붙지 않게 위아래 바깥 여백(1mm)을 둔다
+               f'<hp:outMargin left="0" right="0" top="283" bottom="283"/>'
                f'<hp:inMargin left="510" right="510" top="141" bottom="141"/>'
                + "".join(trs) + "</hp:tbl>")
         pid = self.para_pr("left", 0, 0, 0, 0)

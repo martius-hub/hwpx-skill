@@ -101,7 +101,7 @@ python3 scripts/make_hwpx_blocks.py spec.json 문서이름.hwpx
 
 - 맨 바깥은 `{"blocks": [...]}`. 문자열 하나가 본문 한 문단. 제목은 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`.
 - 하위 항목은 `"level": 1, 2, 3…`. 줄 앞 기호(1. 가. 1) 가) …) 뒤에서 줄이 넘어가면 자동으로 내어쓰기된다.
-- 표는 `{"table": {"widths": [...], "header_row": true, "rows": [[...], ...]}}`. 칸 합치기는 `{"text":..., "colspan":2}` / `"rowspan"`.
+- 표는 `{"table": {"widths": [...], "header_row": true, "rows": [[...], ...]}}`. 칸 합치기는 `{"text":..., "colspan":2}` / `"rowspan"`. 쪽을 넘는 긴 표는 칸 단위로 나뉘고, `header_row`면 머리 행이 쪽마다 되풀이된다.
 - 빈 줄 `{"blank": 1}`, 쪽 나누기 `{"page_break": true}`. 전체 형식은 스크립트 맨 위 설명.
 - 기본값: A4, 본문 함초롬바탕 12pt, 제목용 글꼴(font 1) 함초롬돋움, 줄 간격 160%.
 
