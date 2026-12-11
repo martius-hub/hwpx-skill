@@ -12,7 +12,6 @@ The following files are copies or adaptations of that project's files:
 **Copied unmodified** (kept byte-identical with upstream):
 
 - `scripts/atomic_io.py`
-- `scripts/gonmun_lint.py` — 공문서 작성법 검수 (2025 행정업무운영 편람)
 - `scripts/document_model.py`
 - `scripts/hancom_worker.py` — Windows 한컴 COM 워커
 - `scripts/convert_hwp_hancom.ps1` — HWP → HWPX 변환
@@ -26,6 +25,10 @@ The following files are copies or adaptations of that project's files:
 - `tests/fixtures/labor_template.hwp` — HWP 변환 회귀 테스트용 표준근로계약서 샘플 (upstream `tests/fixtures/labor_template.hwp`, commit cb0caea)
 
 **Adapted** (changed from upstream):
+
+- `scripts/gonmun_lint.py` — 공문서 작성법 검수 (2025 행정업무운영 편람). Local changes: a
+  `utf8_stdio()` call, `.hwpx` text is read per paragraph (tables as `| cell |` rows, spaces kept)
+  through `scripts/doc_lines.py`, and rules/word lists adapted from chrisryugj/kordoc (MIT, below).
 
 - `scripts/render_hwpx.py`, `scripts/page_review.py`, `scripts/rhwp_render.mjs`
   include local changes to page rendering, diagnostics, or version guidance.
@@ -80,6 +83,32 @@ cross-platform fallback when Hancom Office is unavailable. First vendored
 `notices/` folder (third-party code and font licenses for what is built into
 the WASM, starting at `notices/THIRD_PARTY_LICENSES.md`) is kept unchanged at
 `scripts/vendor/rhwp/notices/`.
+
+## chrisryugj/kordoc
+
+- Source: https://github.com/chrisryugj/kordoc (v4.25.79, commit b3ec2973e5c2)
+- License: MIT
+- Copyright notice: Copyright (c) 2026 chrisryugj
+- Retained license text: [`licenses/kordoc-LICENSE.txt`](licenses/kordoc-LICENSE.txt)
+
+kordoc is TypeScript; nothing is copied byte for byte. The following are Python ports of its rules,
+thresholds and word lists:
+
+- `scripts/slop_lint.py` — from `src/hwpx/slop-lint.ts` (윤문 검수).
+- `scripts/logic_lint.py` — from `src/hwpx/logic-lint.ts` (구성 검수).
+- `scripts/budget_lint.py` — from `src/hwpx/budget-lint.ts` (산출근거·표 합계). The total-row
+  position rule is reported as `info` here, since quotes and invoices put the total at the bottom.
+- `scripts/number_lint.py` — from `src/hwpx/number-lint.ts` (본문 ↔ 표 수치 대조).
+- `scripts/gonmun_lint.py` — rules DATE_HYPHEN, MONEY_HANGUL_MISMATCH, MONEY_NO_HANGUL, RANGE_DASH,
+  WEEKDAY_MISMATCH, TILDE_SPACE, DUEUM_ERROR, LOANWORD_ERROR, PLAIN_LANGUAGE, SPELLING_ERROR,
+  DISCRIMINATORY_TERM, END_MARK_SPACE, BUNIM_SPACE, END_MARK_MISSING, AI_EM_DASH, AI_BOLD_OVERUSE,
+  their word lists, and the law-history / schedule-line / budget-unit exceptions of existing rules,
+  from `src/hwpx/gongmun-lint.ts`; `hangul_amount` from `src/shared/numbering.ts`.
+- `scripts/hwpx_common.py` `bind_spaces` — the date/time-range/amount rules of
+  `src/hwpx/gongmun-typo.ts` (묶음 빈칸), used by `make_hwpx.py` and `make_hwpx_blocks.py`.
+- `scripts/fill_cells_hwpx.py` `label_key`/`cell_notes` — label normalization and the seal,
+  gender and unit tail patterns of `src/form/match.ts`.
+- `references/gongmun.md` 「보고서·계획서 구성」 — summarized from `docs/gongmun-logic.md`.
 
 ## yoorrard/hangeul-gosu
 

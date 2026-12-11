@@ -48,10 +48,29 @@ python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx     # 예시 모
 | 고친 곳 전후 비교표 | `python3 scripts/difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md` | [글 점검](text-review.md) |
 | 본문 인용과 참고문헌 대조 | `python3 scripts/check_refs.py 수정본.hwpx` | [글 점검](text-review.md) |
 | 예산 산출근거(단가 × 수량 × 기간) 검산 | `python3 scripts/budget_basis.py budget.json` | [양식 사전점검](form-preflight.md) |
+| 완성 원고·문서 안의 산출근거 식·표 합계 재계산 | `python3 scripts/budget_lint.py 문서.hwpx` | 아래 [보고서 검수](#보고서-검수-윤문구성예산수치) |
+| AI 문체 상투어(윤문)·보고서 구성 검수 | `python3 scripts/slop_lint.py 원고.md` / `python3 scripts/logic_lint.py 원고.md` | 아래 [보고서 검수](#보고서-검수-윤문구성예산수치) |
+| 본문 수치가 표와 맞는지 | `python3 scripts/number_lint.py 문서.hwpx` | 아래 [보고서 검수](#보고서-검수-윤문구성예산수치) |
 | 활동지·형성평가지 | `python3 scripts/hwpx_diagrams.py examples/school-worksheet.json` | [수업 자료](school-worksheets.md) |
 | 새로 만든 문서 자동 조판 | `python3 scripts/typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` | [자동 조판](typesetting.md) |
 
 자동 조판은 새로 만든 문서에만 쓴다. 받은 양식이나 편집 제한이 있는 문서에 쓰면 서식·위치가 바뀌어 양식 보존 원칙(규칙 1)을 어긴다.
+
+## 보고서 검수 (윤문·구성·예산·수치)
+
+[kordoc](https://github.com/chrisryugj/kordoc)(MIT)의 검수 규칙을 Python으로 옮겼다. 네 도구 모두 표준 라이브러리만 쓰고, `.md`/`.txt` 원고와 `.hwpx`를 받는다(.hwpx 는 문단 단계를 들여쓰기로, 표를 `| 칸 |` 줄로 읽는다). `--json` 으로 기계용 출력. 한 번에 돌리려면 `qa_hwpx.py 문서.hwpx --review --writing`.
+
+| 도구 | 보는 것 | 종료 코드 |
+|---|---|---|
+| `slop_lint.py` | 결론적으로·요컨대(error), 시사하는 바가·게임체인저(error), 획기적·극대화, 급변하는·중요성이 날로, 만족도 향상·체감도 높은, 번역투 반복, "A, B, 그리고 C", 줄 첫머리 이는·이를 통해 반복, 이모지, 숫자 없이 강화·제고로 끝나는 줄이 15% 이상 | error 있으면 2 |
+| `logic_lint.py` | 장 이름에 역할(배경·현황·문제·방안·실행·효과)을 매겨 왜 → 무엇을 → 어떻게 흐름을 본다. 서론·본론·결론 장 이름(error), 방안만 있고 배경·근거가 없음(error), 일정·예산 장 없음, 배경에 수치·법령·날짜·○○ 없음, 짝 없는 문제점, 기대효과에 목표치 없음 | error 있으면 2 |
+| `budget_lint.py` | `단가 × 수량 × 기간 = 금액` 식 검산, 표 합계 행 = 항목(또는 소계) 합(비율·단가 열 제외), $·USD 표기, 원화 없는 달러, 환율 기준 누락, 증감 기준(본예산·추경) 누락 | error 있으면 1 |
+| `number_lint.py` | 표 앞뒤 본문의 수치("218억원", "1,250명")가 근처 표에 있는지. 기준·목표값("이상", "목표")은 뺀다. 오류가 아니라 확인 목록 | 늘 0 |
+
+- 구성 검수는 장이 셋 이상인 보고서·계획서만 판정한다. 기안문·통지문은 거의 걸리지 않는다.
+- 문제점과 방안의 짝은 낱말 대조라 같은 뜻 다른 낱말은 놓친다. 방안 첫머리에 `(○○ 공백 해소)`처럼 어느 문제에 답하는지 적으면 검수기와 결재권자 모두에게 짝이 보인다.
+- 사용자가 준 문장에서 나온 지적은 고치지 말고 알리기만 한다(SKILL.md 검증 절).
+- 수치·이름·일자는 지어내지 않는다. 배경·기대효과에 사실이 없다는 지적은 `○○` 자리표시로 두고 채울 곳으로 안내해도 통과한다.
 
 ## jkf87/hwpx-skill 이식 도구 (MIT, THIRD_PARTY_NOTICES.md 참조)
 
@@ -109,6 +128,8 @@ Windows에 한컴이 설치되어 있으면 `powershell -File scripts/convert_hw
 
 ```bash
 python3 scripts/gonmun_lint.py --hwpx 문서.hwpx     # 날짜·시간·금액·붙임 표기 (2025 행정업무운영 편람)
+                                                    # + 요일 대조, 금액 한글 병기 대조, 기간 대시·물결표 띄움, 두음법칙,
+                                                    #   외래어·맞춤법·차별 표현·공공언어, '끝.'·붙임 2타 (kordoc 이식)
 python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·피동 등) 검문
 ```
 

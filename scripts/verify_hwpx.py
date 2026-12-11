@@ -9,7 +9,7 @@ Usage:
 import sys, zipfile
 import xml.etree.ElementTree as ET
 
-from hwpx_common import utf8_stdio
+from hwpx_common import t_preview_text, utf8_stdio
 
 REQUIRED = ["mimetype", "Contents/content.hpf", "Contents/header.xml", "Contents/section0.xml"]
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
@@ -52,11 +52,12 @@ def main():
                 continue
             if name.startswith("Contents/section"):
                 for t in root.iter(f"{{{HP}}}t"):
-                    if t.text:
+                    text = t_preview_text(t)      # 묶음 빈칸·탭 뒤 글까지
+                    if text.strip():
                         text_count += 1
                         if len(first_lines) < 3:
-                            first_lines.append(t.text)
-                        last_lines = (last_lines + [t.text])[-3:]
+                            first_lines.append(text)
+                        last_lines = (last_lines + [text])[-3:]
     if errors:
         print("NOT A VALID HWPX:")
         for e in errors:

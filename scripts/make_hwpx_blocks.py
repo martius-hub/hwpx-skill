@@ -47,7 +47,7 @@ import json
 import re
 import sys
 
-from hwpx_common import NS_DECL, XML_DECL, esc, write_package
+from hwpx_common import NS_DECL, XML_DECL, esc, t_xml, write_package
 
 LANGS = ["HANGUL", "LATIN", "HANJA", "JAPANESE", "OTHER", "SYMBOL", "USER"]
 LANG_ATTRS = ["hangul", "latin", "hanja", "japanese", "other", "symbol", "user"]
@@ -224,7 +224,7 @@ class Doc:
         for r in text:
             cid = self.char_pr(r.get("size", size), r.get("bold", bold), r.get("font", font),
                                r.get("underline", underline))
-            out.append(f'<hp:run charPrIDRef="{cid}"><hp:t>{esc(r.get("text", ""))}</hp:t></hp:run>')
+            out.append(f'<hp:run charPrIDRef="{cid}"><hp:t>{t_xml(r.get("text", ""))}</hp:t></hp:run>')
         return "".join(out)
 
     def para(self, b, first=False, in_cell=False, width=None):
