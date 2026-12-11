@@ -1,0 +1,201 @@
+{
+ "title": "회의록",
+ "blocks": [
+  {
+   "text": "○○○○ 회의록",
+   "align": "center",
+   "size": 18,
+   "bold": true,
+   "font": 1,
+   "space_after": 8
+  },
+  {
+   "table": {
+    "widths": [
+     18,
+     32,
+     18,
+     32
+    ],
+    "size": 11,
+    "align": [
+     "center",
+     "left",
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "text": "일시",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      {
+       "text": "2026. ○○. ○○.(○) ○○:○○~○○:○○",
+       "colspan": 3
+      }
+     ],
+     [
+      {
+       "text": "장소",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○",
+      {
+       "text": "작성자",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      "○○○"
+     ],
+     [
+      {
+       "text": "참석자",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      {
+       "text": "○○○, ○○○, ○○○ (○명)",
+       "colspan": 3
+      }
+     ],
+     [
+      {
+       "text": "불참자",
+       "fill": true,
+       "bold": true,
+       "align": "center"
+      },
+      {
+       "text": "○○○",
+       "colspan": 3
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "1. 안건",
+   "bold": true
+  },
+  {
+   "text": "가. ○○",
+   "level": 1
+  },
+  {
+   "text": "나. ○○",
+   "level": 1
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "2. 협의 내용",
+   "bold": true
+  },
+  {
+   "text": "가. (안건 1) ○○",
+   "level": 1
+  },
+  {
+   "text": "1) ○○",
+   "level": 2
+  },
+  {
+   "text": "나. (안건 2) ○○",
+   "level": 1
+  },
+  {
+   "text": "1) ○○",
+   "level": 2
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "3. 결정 사항",
+   "bold": true
+  },
+  {
+   "text": "가. ○○",
+   "level": 1
+  },
+  {
+   "text": "나. ○○",
+   "level": 1
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "4. 할 일",
+   "bold": true
+  },
+  {
+   "table": {
+    "widths": [
+     7,
+     42,
+     13,
+     23,
+     15
+    ],
+    "size": 11,
+    "header_row": true,
+    "align": [
+     "center",
+     "left",
+     "center",
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      "번호",
+      "할 일",
+      "담당",
+      "기한",
+      "비고"
+     ],
+     [
+      "1",
+      "○○",
+      "○○○",
+      "2026. ○○. ○○.",
+      ""
+     ],
+     [
+      "2",
+      "○○",
+      "○○○",
+      "2026. ○○. ○○.",
+      ""
+     ],
+     [
+      "3",
+      "○○",
+      "○○○",
+      "2026. ○○. ○○.",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "5. 다음 회의: 2026. ○○. ○○.(○) ○○:○○, ○○",
+   "bold": true
+  }
+ ]
+}
