@@ -98,7 +98,8 @@ class InfoResult(TypedDict):
 
 
 def _run_checked(command: list[str]) -> str:
-    completed = subprocess.run(command, capture_output=True, text=True)
+    # node·python 도구는 UTF-8로 쓴다. 지역 코드 페이지(cp949·cp1252)로 읽으면 Windows에서 깨진다.
+    completed = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace")
     if completed.returncode != 0:
         message = completed.stderr.strip() or completed.stdout.strip()
         raise ConversionError(message)
@@ -308,4 +309,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    from hwpx_common import utf8_stdio  # Windows 코드 페이지에서도 한글 출력이 멈추지 않게
+    utf8_stdio()
     sys.exit(main())

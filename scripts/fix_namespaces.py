@@ -102,6 +102,8 @@ def fix_hwpx_namespaces(hwpx_path, *, strip_cached_lines=False):
 
 
 if __name__ == "__main__":
+    from hwpx_common import utf8_stdio  # Windows 코드 페이지에서도 한글 출력이 멈추지 않게
+    utf8_stdio()
     if sys.argv[1:] in (["-h"], ["--help"]):
         print(__doc__.strip())
         sys.exit(0)
