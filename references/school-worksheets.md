@@ -18,4 +18,4 @@ python3 scripts/render_hwpx.py school-worksheet.hwpx --output-dir worksheet-prev
 - `work_table`은 `header`와 빈 줄 수 `n` 또는 셀 배열 `rows`를 받고, `row_h`로 높이(mm)를 정한다.
 - `passage`는 지문을 넣는다. `question`은 `choices` 목록이나 `lines`/`ruled` 답란을 받는다. 정답은 학생 배포본 예제에 들어 있지 않다.
 
-엔진 전체 부품·매개변수는 [hangeul-gosu 3.8.0 사양](https://github.com/yoorrard/hangeul-gosu/blob/v3.8.0/docs/spec.md)을 참고한다. 이 어댑터는 화면별 자동 맞춤(`autofit`/`flowfit`)을 연결하지 않는다. 배포 전 한컴에서 페이지 수, 쓰는 칸 높이, 잘린 줄이 없는지 확인한다(`rhwp` 미리보기는 참고).
+엔진 전체 부품·매개변수는 [hangeul-gosu 3.9.0 사양](https://github.com/yoorrard/hangeul-gosu/blob/v3.9.0/docs/spec.md)을 참고한다. 이 어댑터는 화면별 자동 맞춤(`autofit`/`flowfit`)을 연결하지 않는다. 배포 전 한컴에서 페이지 수, 쓰는 칸 높이, 잘린 줄이 없는지 확인한다(`rhwp` 미리보기는 참고).

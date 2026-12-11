@@ -87,8 +87,9 @@ the WASM, starting at `notices/THIRD_PARTY_LICENSES.md`) is kept unchanged at
 - License: MIT
 - Retained license text: [`scripts/gosu/LICENSE`](scripts/gosu/LICENSE)
 
-`scripts/gosu/` is the hangeul-gosu engine, vendored before this notice file
-existed. See `scripts/gosu/README.md` for details.
+`scripts/gosu/` is the hangeul-gosu engine, vendored from v3.8.0 before this notice file
+existed and identical to v3.9.0 (which changed only renderer setup, not vendored here) apart
+from the local changes listed in `scripts/gosu/README.md`.
 
 `scripts/check_locked.py`, `scripts/difftext.py`, and `scripts/check_refs.py`
 are adapted from that project's `tools/` at commit `58ba120` (MIT).
