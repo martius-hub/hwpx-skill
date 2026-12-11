@@ -341,6 +341,38 @@ class Regression(unittest.TestCase):
         self.assertNotEqual(run('hwp2hwpx.py', source, source).returncode, 0)
         self.assertEqual(source.read_bytes(), before)
 
+    def test_hwp_converters_never_overwrite_existing_hwpx(self):
+        fixture = Path(__file__).with_name('fixtures') / 'labor_template.hwp'
+        source = self.dir / '양식.hwp'
+        shutil.copyfile(fixture, source)
+        default = self.dir / '양식.hwpx'
+        explicit = self.dir / 'explicit.hwpx'
+        user = b'USER FILE\n'
+        cases = [('hwp2hwpx.py', (), ('--force',)), ('hwp2hwpx.py', (explicit,), (explicit, '--force'))]
+        if shutil.which('node'):
+            cases += [('convert_hwp.py', (), ('--force',)),
+                      ('convert_hwp.py', ('-o', explicit), ('-o', explicit, '--force'))]
+        try:
+            import hwpx  # noqa: F401  (python-hwpx)
+            have_hwpx = True
+        except ImportError:
+            have_hwpx = False
+        for script, plain, forced in cases:
+            target = explicit if explicit in plain else default
+            with self.subTest(script=script, args=plain):
+                target.write_bytes(user)
+                result = run(script, source, *plain)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn('이미 있습니다', result.stderr)
+                self.assertIn('--force', result.stderr)
+                self.assertEqual(target.read_bytes(), user)
+                if script == 'hwp2hwpx.py' and not have_hwpx:
+                    continue
+                self.run_ok(script, source, *forced)
+                self.assertTrue(zipfile.is_zipfile(target))
+                self.assertIn('근로', self.run_ok('verify_hwpx.py', target))
+                target.unlink()
+
     def test_fill_hwpx_keeps_table_cells_apart(self):
         spec = self.dir / 'table.json'
         spec.write_text(json.dumps({'blocks': ['본문', {'table': {'rows': [['이름', '빈칸'], ['학년', '○학년']]}}]},

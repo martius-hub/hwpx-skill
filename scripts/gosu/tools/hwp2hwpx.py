@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
 """HWP(5.0) 파일을 HWPX로 바꾼다. 받은 양식·예시가 .hwp일 때 채우기(fill_form.py)·따라 쓰기(like.py) 전에 쓴다.
 
-    python3 tools/hwp2hwpx.py 양식.hwp [양식.hwpx]
+    python3 tools/hwp2hwpx.py 양식.hwp [양식.hwpx] [--force]
+
+- 출력 .hwpx가 이미 있으면 덮어쓰지 않고 멈춘다. 덮어쓰려면 --force를 붙인다.
 
 - python-hwpx(Apache-2.0)의 HWP 5.0 읽기를 쓴다(pip install python-hwpx, requirements.txt에 있다). 꾸러미 이름이 이 스킬의
   engine/hwpx.py와 같아서 이 도구는 엔진 폴더를 경로에 넣지 않고 따로 돈다.
@@ -37,8 +39,19 @@ def ensure_hwpx(path, workdir=None):
 
 if __name__ == '__main__':
     utf8io.stdio()
-    if len(sys.argv) < 2: sys.exit(__doc__)
+    args = sys.argv[1:]
+    force = '--force' in args
+    args = [a for a in args if a != '--force']
+    if not args or len(args) > 2: sys.exit(__doc__)
+    src = args[0]
+    dst = args[1] if len(args) > 1 else os.path.splitext(src)[0] + '.hwpx'
+    if os.path.exists(dst):
+        if os.path.exists(src) and os.path.samefile(src, dst):
+            sys.exit(f'출력 경로가 입력 HWP와 같습니다: {dst}\n  다른 출력 경로를 주세요.')
+        if not force:
+            sys.exit(f'출력 파일이 이미 있습니다: {dst}\n'
+                     '  덮어쓰지 않았습니다. 다른 출력 경로를 주거나, 덮어쓰려면 --force를 붙이세요.')
     try:
-        print('바꿈 →', convert(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None))
+        print('바꿈 →', convert(src, dst))
     except RuntimeError as e:
         sys.exit(str(e))

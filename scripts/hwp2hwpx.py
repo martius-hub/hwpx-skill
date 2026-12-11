@@ -4,8 +4,10 @@
 Runs in the workspace box. Needs: pip install python-hwpx
 
 Usage:
-  python3 hwp2hwpx.py INPUT.hwp [OUTPUT.hwpx]
+  python3 hwp2hwpx.py INPUT.hwp [OUTPUT.hwpx] [--force]
 
+- If the output .hwpx already exists, it stops without overwriting;
+  pass --force to overwrite it.
 - Distribution-locked or password-protected .hwp files cannot be converted;
   ask the user to save as HWPX from Hangul instead.
 - Open the converted file in Hangul once to confirm it looks the same.
