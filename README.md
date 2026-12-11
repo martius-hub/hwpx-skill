@@ -10,7 +10,7 @@
 
 ### Windows 환경 (Antigravity 등)
 
-`render_hwpx.py`는 `pywin32`와 한컴 한글이 있으면 한컴 COM으로 실제 렌더링하고, 없으면 `rhwp` WASM으로 폴백한다. 구형 `.hwp`는 `scripts/convert_hwp_hancom.ps1`로 한컴 COM 변환을 할 수 있다.
+`render_hwpx.py`는 `pywin32`와 한컴 한글이 있으면 한컴 COM으로 실제 렌더링하고, 없으면 `rhwp` WASM으로 폴백한다. 구형 `.hwp`는 `scripts/convert_hwp_hancom.ps1`로 한컴 COM 변환을 할 수 있다. 검증·점검 도구(`verify_hwpx.py`, `check_hwpx.py`, `hwpx_check.py`, `validate.py`, `gonmun_lint.py`, `map_preflight.py`, `fill_cells_hwpx.py`, `difftext.py`)는 화면 출력을 UTF-8로 바꾸므로 콘솔이 cp949여도 `PYTHONUTF8=1` 없이 돈다.
 
 Windows에서 깊은 폴더(전체 경로 약 180자 이상)에 받으면 git 내부 파일(`.git/objects/pack/pack-<해시>.keep`, 저장소 폴더 기준 약 80자) 경로가 260자를 넘어 `Filename too long`으로 clone이 실패한다. `C:\work`처럼 짧은 경로에 받거나 `git -c core.longpaths=true clone --depth 1 ...`로 받는다(저장소 안 파일 경로는 가장 긴 것이 44자다).
 
@@ -61,7 +61,7 @@ scripts/
   validate.py             HWPX 구조 검증(선택: 레이아웃·한컴 검사)
   finalize_hwpx.py        생성·치환 후 최종 품질 점검(구조/레이아웃/표기)
   fix_namespaces.py       템플릿 XML 네임스페이스 접두어 정규화(ns0 → hp 등)
-  render_hwpx.py          페이지 렌더링(한컴 있으면 한컴 PDF·PNG, 없으면 rhwp SVG, Chromium 있으면 PDF·PNG까지)
+  render_hwpx.py          페이지 렌더링(한컴 있으면 한컴 PDF, pdftoppm 있으면 PNG까지; 없으면 rhwp SVG, Chromium 있으면 PDF·PNG까지)
   page_review.py          렌더된 페이지 사실 추출(채움률·하단 여백·꼬리 줄; render_hwpx.py가 호출)
   typeset.py              새로 만든 문서의 선택 자동 조판
   check_locked.py         확정 문구 누락·변경 점검
