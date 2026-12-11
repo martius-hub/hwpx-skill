@@ -118,7 +118,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 자동 조판(새 문서만) | `python3 scripts/typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` |
 | 예시 모양 복제 | `python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 
-의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더에서 PDF·쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 필요하다(없으면 SVG만 나온다). 한국어 글꼴이 없는 리눅스에서는 PNG의 숫자·기호가 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다. 한 번에 설치하려면 `pip install -r requirements.txt`. `make_hwpx.py`는 첫 실행 때 뼈대 파일을 받아 `~/.cache/hwpx-skill/`에 캐시하므로 네트워크(GitHub 또는 PyPI)가 한 번 필요하다.
+의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더에서 PDF·쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 필요하다(없으면 SVG만 나온다). 한국어 글꼴이 없는 리눅스에서는 PNG의 숫자·기호가 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다. 한 번에 설치하려면 `pip install -r requirements.txt`. `make_hwpx.py`는 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 뼈대로 쓰므로 네트워크가 필요 없다.
 
 도식(SWOT, 조직도, 로드맵, 간트, 순환, 피라미드, 막대·꺾은선 그래프 등)은 그림이 아니라 한글 표·도형 개체라서 받는 사람이 한글에서 글자·값·색을 고칠 수 있다. 막대 길이는 값에 비례한다.
 

@@ -94,3 +94,17 @@ existed. See `scripts/gosu/README.md` for details.
 
 `scripts/check_locked.py`, `scripts/difftext.py`, and `scripts/check_refs.py`
 are adapted from that project's `tools/` at commit `58ba120` (MIT).
+
+## airmang/python-hwpx
+
+- Source: https://github.com/airmang/python-hwpx (PyPI `python-hwpx` 7.3.1)
+- License: Apache-2.0
+- Copyright notice: Copyright 2025-2026 airmang
+- Retained license text: [`licenses/python-hwpx-LICENSE.txt`](licenses/python-hwpx-LICENSE.txt), NOTICE: [`licenses/python-hwpx-NOTICE.txt`](licenses/python-hwpx-NOTICE.txt)
+
+**Copied unmodified**:
+
+- `assets/Skeleton.hwpx` — `hwpx/data/Skeleton.hwpx` from python-hwpx 7.3.1 (byte-identical with
+  commit `302e91e6` `src/hwpx/data/Skeleton.hwpx`, sha256
+  `c91fb77a9933a3e5645a25778e2d2b99e98137ed99572a5d1dd29ef0c0fd4c98`). `scripts/make_hwpx.py`
+  uses it as the document skeleton so that no network access is needed.

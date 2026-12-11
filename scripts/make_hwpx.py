@@ -53,6 +53,9 @@ from lxml import etree
 
 SKELETON_URL = "https://github.com/airmang/python-hwpx/raw/302e91e6/src/hwpx/data/Skeleton.hwpx"
 SKELETON_CACHE = os.path.expanduser("~/.cache/hwpx-skill/Skeleton.hwpx")
+# 저장소에 함께 넣은 뼈대(python-hwpx 7.3.1, Apache-2.0; THIRD_PARTY_NOTICES.md). 네트워크 없이 쓴다.
+SKELETON_BUNDLED = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "assets", "Skeleton.hwpx")
+SKELETON_SHA256 = "c91fb77a9933a3e5645a25778e2d2b99e98137ed99572a5d1dd29ef0c0fd4c98"
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 HH = "http://www.hancom.co.kr/hwpml/2011/head"
 
@@ -108,9 +111,21 @@ def _from_pip_wheel(dest):
     return False
 
 
+def _bundled_ok():
+    import hashlib
+    try:
+        with open(SKELETON_BUNDLED, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest() == SKELETON_SHA256
+    except OSError:
+        return False
+
+
 def get_skeleton():
-    """캐시 → GitHub 고정 커밋(curl) → 설치된 python-hwpx → PyPI wheel(고정 버전) 순서로 뼈대를 구한다.
-    GitHub이 열린 환경에서는 예전과 같은 고정 커밋 파일을 쓰므로 결과가 바뀌지 않는다."""
+    """저장소의 assets/Skeleton.hwpx(sha256 확인)를 먼저 쓴다. 없거나 바뀌었으면
+    캐시 → GitHub 고정 커밋(curl) → 설치된 python-hwpx → PyPI wheel(고정 버전) 순서로 구한다.
+    모두 같은 파일(python-hwpx 7.3.1의 Skeleton.hwpx)이므로 결과는 바뀌지 않는다."""
+    if _bundled_ok():
+        return os.path.normpath(SKELETON_BUNDLED)
     if _valid_skeleton(SKELETON_CACHE):
         return SKELETON_CACHE
     os.makedirs(os.path.dirname(SKELETON_CACHE), exist_ok=True)

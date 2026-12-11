@@ -63,7 +63,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 ### 새 문서 만들기: scripts/make_hwpx.py
 
-첫 실행 때 한/글 호환 뼈대 파일(Skeleton.hwpx)을 한 번 구해 `~/.cache/hwpx-skill/`에 캐시한다. GitHub 고정 커밋 → 설치된 python-hwpx → PyPI wheel(python-hwpx 7.3.1) 순서로 시도하므로 GitHub이 막힌 작업 공간에서도 pip만 되면 동작한다.
+한/글 호환 뼈대 파일은 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 쓰므로 네트워크가 필요 없다. 이 파일이 없거나 바뀌었을 때만 예전처럼 GitHub 고정 커밋 → 설치된 python-hwpx → PyPI wheel 순서로 구해 `~/.cache/hwpx-skill/`에 캐시한다.
 
 ```json
 {

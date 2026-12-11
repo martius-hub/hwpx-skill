@@ -488,6 +488,22 @@ class Regression(unittest.TestCase):
         self.assertIn('<hp:t>가<hp:lineBreak />나</hp:t>', section.replace('<hp:lineBreak/>', '<hp:lineBreak />'))
         self.run_ok('check_hwpx.py', out, doc)
 
+    def test_make_hwpx_uses_bundled_skeleton_offline(self):
+        import os
+        home = self.dir / 'home'
+        home.mkdir()
+        spec, out = self.dir / 'make.json', self.dir / 'made.hwpx'
+        spec.write_text(json.dumps({'output': str(out), 'title': '안내',
+                                    'paragraphs': [{'text': '안내', 'style': 'title'}, '1. 목적']},
+                                   ensure_ascii=False), encoding='utf-8')
+        env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), PATH='',
+                   HTTPS_PROXY='http://127.0.0.1:9', HTTP_PROXY='http://127.0.0.1:9')
+        result = subprocess.run([sys.executable, str(SCRIPTS / 'make_hwpx.py'), str(spec)],
+                                capture_output=True, encoding='utf-8', timeout=60, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertFalse((home / '.cache').exists())      # 내려받지도 캐시하지도 않는다
+        self.assertIn('확인 통과', self.run_ok('check_hwpx.py', out))
+
     def test_verify_rejects_compressed_mimetype(self):
         doc, bad = self.make_example(), self.dir / 'deflated.hwpx'
         with zipfile.ZipFile(doc) as zin, zipfile.ZipFile(bad, 'w') as zout:
