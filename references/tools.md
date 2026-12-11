@@ -1,0 +1,115 @@
+# 도구 상세
+
+SKILL.md의 라우팅 표와 요약에서 고른 도구의 자세한 사용법이다.
+
+## 문서 점검: scripts/hwpx_check.py
+
+만들거나 채운 문서, 또는 받은 문서를 점검한다. 결과는 '다시 볼 곳' 목록이며 최종 판단은 사람이 한다.
+
+```bash
+python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,numbers,privacy,official]
+```
+
+- `structure`: 표 안의 표, 좁은 칸, 칸보다 넓은 그림, 도형 밖으로 넘치는 글, 겹친 도형(.hwpx만)
+- `numbers`: 인원·비율 짝 대조, 표 합계 대조, 채우지 않은 자리(○○, [확인])
+- `privacy`: 주민등록번호 꼴, 전화번호, 전자우편, 학년·반과 함께 적힌 이름, 생년월일, 주소, 사진의 GPS 정보
+- `official`: 항목 기호 차례, 날짜·시간 표기. `--letter`를 붙이면 공문 꼴 문서의 금액 한글 병기·붙임·끝. 표시도 본다
+
+사용자가 넣으라고 준 문장이나 양식 원래의 표기에서 나온 것은 고치지 않고 목록으로만 알린다.
+
+## 구형 .hwp 양식 변환: scripts/hwp2hwpx.py
+
+```bash
+python3 scripts/hwp2hwpx.py 양식.hwp [양식.hwpx]   # 첫 실행: pip install python-hwpx
+```
+
+받은 `.hwp` 양식을 HWPX로 바꾼 뒤 `fill_hwpx.py`로 채운다. 같은 이름의 `.hwpx`(출력 경로)가 이미 있으면 덮어쓰지 않고 멈춘다. 다른 출력 경로를 주고, 정말 바꿀 때만 `--force`를 붙인다. 배포용·암호 문서는 변환할 수 없으니 한글에서 "다른 이름으로 저장 → HWPX"를 부탁한다. 변환한 파일은 한글에서 한 번 열어 모양이 같은지 확인한다.
+
+## 예시 문서 모양 그대로: scripts/like_hwpx.py
+
+```bash
+python3 scripts/like_hwpx.py 예시.hwpx --show                 # 예시의 문단 종류·글꼴 보기
+python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx     # 예시 모양으로 새 문서
+```
+
+"작년 보고서 모양으로", "이 양식처럼" 요청에 쓴다. 글꼴·크기·문단 모양·기호·표 모양·여백은 예시의 것을 쓰고 글만 새로 넣는다. 내용.txt는 한 줄이 한 문단이고 줄머리 기호(`#` 제목, `>` 오른쪽 줄, `Ⅰ.` `1.` `가.` `1)`, `□` `ㅇ` `-` `·` `※`, `| 표 |`, `붙임`)로 예시의 같은 종류 문단 모양을 고른다. 예시에 없는 종류는 가까운 종류로 대신하고 알려 준다. 원본 예시는 바뀌지 않는다.
+
+## 검증 도구를 따로 돌릴 때
+
+따로 돌릴 때는 `python3 scripts/verify_hwpx.py FILE.hwpx`(표준 라이브러리만)에서 `VALID HWPX`가 나와야 한다. zip 구조, mimetype(맨 앞·무압축), 필수 파트, XML 파싱, 본문 텍스트를 확인한다. 도식 문서는 `hwpx_diagrams.py`의 lint 결과도 함께 본다.
+
+이어서 `python3 scripts/check_hwpx.py FILE.hwpx [원본.hwpx]` 로 서식 번호(charPr·paraPr·borderFill·style) 참조가 header.xml 에 모두 있는지, 표 칸 수가 맞는지 본다. `확인 통과` 가 나와야 한다. 남은 `○○` 자리도 목록으로 나온다. 양식을 채웠으면 원본을 함께 주어 서식·표 구조가 바뀌지 않았는지 비교한다. (verify·validate 로는 잡히지 않는 서식 번호 오류를 잡는다.)
+
+## 필요할 때만 쓰는 도구
+
+| 상황 | 명령 | 자세히 |
+|---|---|---|
+| 확정 문구가 빠지거나 바뀌지 않았는지 | `python3 scripts/check_locked.py 수정본.hwpx locked.txt` | [글 점검](text-review.md) |
+| 고친 곳 전후 비교표 | `python3 scripts/difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md` | [글 점검](text-review.md) |
+| 본문 인용과 참고문헌 대조 | `python3 scripts/check_refs.py 수정본.hwpx` | [글 점검](text-review.md) |
+| 예산 산출근거(단가 × 수량 × 기간) 검산 | `python3 scripts/budget_basis.py budget.json` | [양식 사전점검](form-preflight.md) |
+| 활동지·형성평가지 | `python3 scripts/hwpx_diagrams.py examples/school-worksheet.json` | [수업 자료](school-worksheets.md) |
+| 새로 만든 문서 자동 조판 | `python3 scripts/typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` | [자동 조판](typesetting.md) |
+
+자동 조판은 새로 만든 문서에만 쓴다. 받은 양식이나 편집 제한이 있는 문서에 쓰면 서식·위치가 바뀌어 양식 보존 원칙(규칙 1)을 어긴다.
+
+## jkf87/hwpx-skill 이식 도구 (MIT, THIRD_PARTY_NOTICES.md 참조)
+
+아래 도구들은 jkf87/hwpx-skill(github.com/jkf87/hwpx-skill, MIT)에서 가져왔다.
+
+### 문서 유형별 생성기 (templates/ 사용)
+
+```bash
+python3 scripts/gonmun.py --sample --output 기안문.hwpx        # 행안부 표준 기안문(별지 제1호서식)
+python3 scripts/yoyak.py --sample -o 요약보고.hwpx              # 요약보고(결재선 포함)
+python3 scripts/geomto.py --sample -o 기본계획.hwpx             # 기본계획·검토보고(장 배너형)
+python3 scripts/build_problem_answer_sheet.py --input-json 문제.json --output 문제지.hwpx  # 문제지 1장 + 답안지 1장
+python3 scripts/build_hwpx.py --template minutes --output 회의록.hwpx  # 템플릿 직접 조립
+```
+
+`--sample` 없이 쓰려면 각 스크립트의 `--help`와 입력 형식을 본다. 샘플의 가상 기관·사업 내용은 사용자 문서에 남기지 않는다. 문제지 생성기는 scenes 가 3개 이상이어야 하고, 빠진 항목을 기본 문장으로 채우므로 입력 항목을 모두 채운다. build_hwpx.py의 `--template`에는 templates/ 아래 폴더명(gonmun, gonmun2025, minutes, proposal, report, yoyak, geomto)을 쓴다. make_hwpx.py/gosu는 일반 문서·도식용이고, 이 생성기들은 공문서 유형에 특화되어 있다.
+
+템플릿별 주의:
+- `gonmun`, `gonmun2025`, `minutes`, `report`: 본문이 `{{제목}}` 같은 자리 표시다. 조립한 뒤 `fill_hwpx.py`로 `{{…}}`를 모두 바꾸고, `check_hwpx.py`로 남은 자리가 없는지 본다. `minutes`·`report`의 `{{YYYY년 MM월 DD일}}` 꼴 자리에도 날짜는 `2026. 12. 10.` 꼴로 넣는다.
+- `yoyak`, `geomto`: 서식(header.xml)만 있어 `build_hwpx.py`로 조립하면 본문이 빈 문서가 된다. `yoyak.py`, `geomto.py`로 만든다.
+- `proposal`: 자리 표시가 아니라 실제 사업 제안서(2021년 서울특별시교육청 협력종합예술활동 위탁 용역) 본문이 들어 있다. 모양 참고용으로만 쓰고, 쓸 때는 사업명·기간·예산·근거 문서를 포함한 모든 글을 바꾼다.
+- `press-release.hwpx`: 실제 행정안전부 보도자료(공공누리 제1유형)다. 담당자 이름·연락처는 `○○○`로 비워 두었다. 머리의 행정안전부 상징과 정부 슬로건 로고는 공공누리 대상이 아니므로, 행정안전부 문서가 아니면 반드시 지우거나 사용자 기관 것으로 바꾼다. 본문·표도 모두 바꾸고, 전달 전에 `python3 scripts/hwpx_check.py 결과.hwpx --only privacy,numbers`로 원래 글이 남지 않았는지 본다.
+
+### 최종화·네임스페이스·구조 검사
+
+```bash
+python3 scripts/fix_namespaces.py 결과.hwpx                          # ns0 프리픽스 → hh/hp 표준 프리픽스
+python3 scripts/finalize_hwpx.py 결과.hwpx --strip-linesegarray --layout  # 줄배치 캐시 제거 + 레이아웃 위험 점검
+python3 scripts/validate.py 결과.hwpx                                # 구조 검사(verify_hwpx보다 상세)
+```
+
+python-hwpx로 만든 파일은 한글 뷰어에서 빈 페이지로 보일 수 있으니 fix_namespaces.py를 거친다. XML을 직접 고친 뒤에는 finalize_hwpx.py로 줄 배치 캐시(hp:linesegarray)를 지워 한컴 손상 경고를 피한다. `fill_hwpx.py`·`fill_cells_hwpx.py`는 바꾼 문단의 캐시를 스스로 지우므로 그 결과에는 따로 할 필요가 없다.
+
+### 페이지 렌더링 검증: scripts/render_hwpx.py
+
+기본 rhwp 버전과 업그레이드 시험은 [rhwp 호환성](rhwp-compatibility.md)을 참고한다.
+
+```bash
+python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/
+```
+
+기본(engine=auto)은 Windows에서 pywin32가 있으면 실제 한글 엔진(Hancom COM)으로 PDF를 만들고, pywin32가 없거나 그 외 환경에서는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다(PDF·PNG는 Chromium과 pdftoppm 또는 PyMuPDF가 있을 때만; 없으면 SVG와 page_review만 나오고 render.json의 status가 `partial`). `--engine hancom|rhwp`로 엔진을 직접 고를 수도 있다. 쪽별 PNG를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. PNG 이름은 엔진이 아니라 PDF를 그림으로 바꾸는 도구에 따라 다르다: `pdftoppm`이면 `page-1.png`(10쪽 이상이면 `page-01.png`, 쪽 수 자릿수에 맞춰 앞에 0), `pdftoppm`이 없어 PyMuPDF로 바꾸면(rhwp 엔진만) `page-001.png`. rhwp의 SVG는 언제나 `page-001.svg`. 실제 파일 목록은 render.json의 `page_images`에 있다. render.json의 page_review에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다.
+
+### HWP → HWPX 변환: scripts/convert_hwp.py
+
+```bash
+python3 scripts/convert_hwp.py 입력.hwp -o 출력.hwpx    # Node.js 18+ (내장 rhwp WASM)
+```
+
+출력 `.hwpx`(기본: 입력과 같은 이름)가 이미 있으면 덮어쓰지 않고 멈춘다. 덮어쓰려면 `--force`를 붙인다.
+
+Windows에 한컴이 설치되어 있으면 `powershell -File scripts/convert_hwp_hancom.ps1 입력.hwp -OutputDirectory 출력폴더`가 한컴 COM으로 더 정확하게 변환한다. 기존 hwp2hwpx.py(python-hwpx 사용)도 그대로 쓸 수 있다.
+
+### 공문서 표기·문체 검수: scripts/gonmun_lint.py, scripts/munche_lint.py
+
+```bash
+python3 scripts/gonmun_lint.py --hwpx 문서.hwpx     # 날짜·시간·금액·붙임 표기 (2025 행정업무운영 편람)
+python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·피동 등) 검문
+```
+
+공문서를 만들거나 채운 뒤 돌려서 표기법 오류를 잡는다.

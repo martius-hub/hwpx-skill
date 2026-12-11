@@ -31,6 +31,17 @@ cd hwpx-skill
 
 ## 참고 문서
 
+`SKILL.md`는 꼭 필요한 것만 담고, 세부 내용은 `references/`에 있다.
+
+| 문서 | 내용 |
+|---|---|
+| [tools.md](references/tools.md) | 점검·변환·예시 복제·렌더·린트, 공문서 유형별 생성기와 템플릿별 주의 |
+| [fill.md](references/fill.md) | 양식 채우기(`fill_hwpx.py`, `fill_cells_hwpx.py`) 상세 동작 |
+| [official-rules.md](references/official-rules.md) | 공문서 작성 규칙 전체, 보도자료 구조 |
+| [gongmun.md](references/gongmun.md) | 기안문·가정통신문·계획서·보고서·회의록 뼈대와 명세 예시 |
+| [make-hwpx-spec.md](references/make-hwpx-spec.md) | `make_hwpx.py`의 정식 공문·내부 보고(`doc_type`) 명세 |
+| [diagrams.md](references/diagrams.md) | 도식·그래프 종류와 명세 뼈대 |
+
 선택 점검: [확정 문구·수정 전후 비교·참고문헌](references/text-review.md).
 
 양식 작성 전에 [라벨로 주소 찾기·예산 산출근거 검산](references/form-preflight.md).
@@ -44,7 +55,7 @@ cd hwpx-skill
 ## 구조
 
 ```
-SKILL.md                  스킬 정의(언제 쓰는가, 규칙, 스크립트 사용법, 공문서 표기 규칙)
+SKILL.md                  스킬 정의(규칙, 요청→스크립트 라우팅, 도구 요약, 검증). 상세는 references/
 scripts/
   make_hwpx.py            새 문서 생성(고정 서식: 본문 12pt, 제목 16pt 굵게, doc_type 생략(기본)/formal/report)
   fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할·빈칸 컨트롤 무관, 치환 사전검증 게이트, 미리보기 갱신)
@@ -88,7 +99,7 @@ templates/
   press-release.hwpx      보도자료 샘플(채우기 방식으로 사용)
 assets/
   problem-answer-reference.hwpx   문제-답안지 참조 문서
-references/               공문서 표기·양식 사전점검·글 점검·조판·rhwp 호환성 등 세부 안내
+references/               도구 상세·양식 채우기·공문서 규칙·명세 예시·사전점검·글 점검·조판·rhwp 호환성
 examples/                 활동지·형성평가지 JSON 예제
 tests/                    회귀 테스트(python -m unittest discover -s tests)
 licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
