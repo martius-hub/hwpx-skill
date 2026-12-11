@@ -188,6 +188,7 @@ replacements.json: `[["○○기관", "oo초등학교"], ...]`
 - 원본은 절대 덮어쓰지 않는다(INPUT ≠ OUTPUT).
 - 문단 전체 텍스트를 이어 붙여 치환하므로 한/글이 텍스트를 여러 run으로 쪼개 둔 경우에도 동작한다. `<hp:fwSpace/>`(고정폭 빈칸)·`<hp:tab/>`·`<hp:lineBreak/>` 같은 인라인 컨트롤 뒤의 글도 찾는다. 컨트롤은 글자 수 0으로 치므로 키는 `map_preflight.py dump`에 보이는 그대로 쓴다.
 - 바뀐 부분만 고친다. 새 글은 일치가 시작된 run의 서식을 따르고, 다른 run의 글·서식과 일치 밖의 컨트롤은 그대로 남는다(일치 안에 낀 컨트롤은 바뀐 글과 함께 빠진다).
+- 바꾼 문단의 줄 배치 캐시(`hp:linesegarray`)를 지운다. 바꾸지 않은 문단과 표를 담은 문단의 캐시는 그대로 두고, 칸 안 문단은 그 문단만 지운다. 지운 개수는 결과 JSON의 `lineseg_removed`로 알려 준다. 그래서 `fill_hwpx.py` 결과에는 `finalize_hwpx.py --strip-linesegarray`를 따로 돌릴 필요가 없다.
 - 무언가 바뀌면 미리보기도 새로 만든다. `Preview/PrvText.txt`는 채운 본문으로(한컴과 같은 꼴, 앞 1024자), `Preview/PrvImage.png`는 같은 크기의 흰 쪽으로 바꿔 원래 글·그림이 남지 않게 한다. 실제 미리보기 그림은 한글에서 한 번 저장하면 다시 그려진다.
 - **치환 게이트**: 키가 하나라도 문서에 없으면 아무것도 쓰지 않고 exit 2로 실패한다. `·/‧`, 따옴표, 대시처럼 눈에 띄지 않는 문자 차이가 원인이면 실제 원문을 제안해 준다. 무시하고 진행하려면 `--allow-unmatched`. 쓰기 뒤에는 출력에 원본 문구 잔재가 없는지도 검사한다(잔재가 있으면 exit 2).
 - 키를 뽑을 때는 `python3 scripts/map_preflight.py dump 양식.hwpx`로 문단 텍스트를 그대로 본다. 키가 맞는지 미리 검증하려면 `map_preflight.py check 양식.hwpx --map map.json`.
@@ -258,7 +259,7 @@ python3 scripts/finalize_hwpx.py 결과.hwpx --strip-linesegarray --layout  # �
 python3 scripts/validate.py 결과.hwpx                                # 구조 검사(verify_hwpx보다 상세)
 ```
 
-python-hwpx로 만든 파일은 한글 뷰어에서 빈 페이지로 보일 수 있으니 fix_namespaces.py를 거친다. 편집·치환 뒤에는 finalize_hwpx.py로 줄 배치 캐시(hp:linesegarray)를 지워 한컴 손상 경고를 피한다.
+python-hwpx로 만든 파일은 한글 뷰어에서 빈 페이지로 보일 수 있으니 fix_namespaces.py를 거친다. XML을 직접 고친 뒤에는 finalize_hwpx.py로 줄 배치 캐시(hp:linesegarray)를 지워 한컴 손상 경고를 피한다. `fill_hwpx.py`·`fill_cells_hwpx.py`는 바꾼 문단의 캐시를 스스로 지우므로 그 결과에는 따로 할 필요가 없다.
 
 ### 페이지 렌더링 검증: scripts/render_hwpx.py
 

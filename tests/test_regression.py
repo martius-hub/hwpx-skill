@@ -414,3 +414,45 @@ class Regression(unittest.TestCase):
         self.assertNotIn('○○', preview)
         self.assertEqual(image, blank_png(*png_size(old_png)))   # 옛 그림 대신 같은 크기 흰 쪽
         self.run_ok('check_hwpx.py', out, doc)
+
+    def test_fill_hwpx_drops_lineseg_of_changed_paragraphs_only(self):
+        from lxml import etree
+        hp = '{http://www.hancom.co.kr/hwpml/2011/paragraph}'
+        long_text = (' 이번 공모는 행정서비스를 이용하기 위해 여러 기관을 방문해야 했던 국민 불편을 줄이고, '
+                     '한 번의 신청으로 행정서비스를 이용할 수 있도록 노력한 지방정부의 우수사례를 발굴해 '
+                     '전국으로 확산하기 위해 마련됐다. ')
+        cell_text = '원스톱행정서비스추진단 과제발굴과'
+        doc, out = self.dir / 'press.hwpx', self.dir / 'filled.hwpx'
+        shutil.copy(SCRIPTS.parent / 'templates' / 'press-release.hwpx', doc)
+        pairs = self.dir / 'pairs.json'
+        pairs.write_text(json.dumps([[long_text, ' ○○'], [cell_text, '○○과']], ensure_ascii=False),
+                         encoding='utf-8')
+        report = json.loads(self.run_ok('fill_hwpx.py', doc, pairs, out))
+        self.assertEqual(report['lineseg_removed'], 2)
+
+        def paragraphs(path):
+            with zipfile.ZipFile(path) as z:
+                root = etree.fromstring(z.read('Contents/section0.xml'))
+            result = []
+            for p in root.iter(hp + 'p'):
+                text = ''.join((t.text or '') + ''.join(c.tail or '' for c in t)
+                               for t in p.iter(hp + 't')
+                               if next(t.iterancestors(hp + 'p'), None) is p)
+                nested = next(p.iterdescendants(hp + 'p'), None) is not None
+                result.append((text, nested, p.find(hp + 'linesegarray')))
+            return result
+
+        before, after = paragraphs(doc), paragraphs(out)
+        self.assertEqual(len(before), len(after))
+        changed = 0
+        for (old, nested, old_ls), (new, _, new_ls) in zip(before, after):
+            if old in (long_text, cell_text):
+                self.assertIsNotNone(old_ls)
+                self.assertIsNone(new_ls, new)               # 바꾼 문단(본문·칸)은 캐시가 없다
+                changed += 1
+            elif old_ls is not None:                         # 바꾸지 않은 문단·표를 담은 문단은 그대로
+                self.assertIsNotNone(new_ls, old)
+                self.assertEqual(etree.tostring(old_ls), etree.tostring(new_ls))
+        self.assertEqual(changed, 2)
+        self.assertIn('VALID HWPX', self.run_ok('verify_hwpx.py', out))
+        self.assertIn('확인 통과', self.run_ok('check_hwpx.py', out, doc))

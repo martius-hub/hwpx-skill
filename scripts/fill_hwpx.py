@@ -23,6 +23,14 @@ Preview/PrvImage.png becomes a blank white page of the same size, so neither
 shows the template's original text. Hancom draws a real thumbnail again the
 next time the file is saved.
 
+Every paragraph whose text was replaced loses its line-layout cache
+(<hp:linesegarray>), which still describes the old text; viewers then lay the
+new text out afresh. Paragraphs that did not change keep their cache, a cell
+paragraph is handled on its own (the paragraph anchoring the table is left
+alone), and a paragraph that anchors a table or text box keeps its cache.
+The count is reported as "lineseg_removed". No finalize_hwpx.py
+--strip-linesegarray pass is needed after this script.
+
 Substitution gate (adapted from jkf87/hwpx-skill, see the notice below):
 
   1. Preflight: before anything is written, every key must match at least
@@ -34,7 +42,7 @@ Substitution gate (adapted from jkf87/hwpx-skill, see the notice below):
      key strings. Any key still present is reported and the run fails with
      exit 2, so a partially-filled file is never reported as success.
 
-Prints a JSON report: {"output", "ok", "matches", ...}. Exit 0 on success,
+Prints a JSON report: {"output", "ok", "matches", "lineseg_removed", ...}. Exit 0 on success,
 exit 2 when the gate rejects the run.
 
 ----------------------------------------------------------------------
@@ -207,7 +215,24 @@ def find_residue(texts, replacements):
     return residue
 
 
-def fill_section(data, replacements, counts):
+def drop_lineseg(p):
+    """Remove the line-layout cache (<hp:linesegarray>) of paragraph p only,
+    as fill_cells_hwpx.py does for the paragraphs it rewrites. The cache still
+    describes the old text, so rhwp spreads shortened text over the old lines
+    (and adds pages) and Hancom may warn about damage; without it the line
+    layout is computed afresh. Only p's own direct child is removed: a cell
+    paragraph never touches the paragraph that anchors its table, and a
+    paragraph that anchors a table or text box (it contains nested paragraphs)
+    keeps its cache, which also carries the object's height."""
+    if next(p.iterdescendants(f"{{{HP}}}p"), None) is not None:
+        return 0
+    segs = p.findall(f"{{{HP}}}linesegarray")
+    for ls in segs:
+        p.remove(ls)
+    return len(segs)
+
+
+def fill_section(data, replacements, counts, stats=None):
     root = etree.fromstring(data)
     changed = False
     for p in root.iter(f"{{{HP}}}p"):
@@ -222,6 +247,9 @@ def fill_section(data, replacements, counts):
                 counts[i] += 1
         if new is not toks:
             write_tokens(ts, new)
+            removed = drop_lineseg(p)
+            if stats is not None:
+                stats["lineseg_removed"] = stats.get("lineseg_removed", 0) + removed
             changed = True
     if not changed:
         return data
@@ -277,13 +305,14 @@ def main():
         sys.exit(2)
 
     counts = [0] * len(replacements)
+    stats = {"lineseg_removed": 0}
     changed = False
     with zipfile.ZipFile(inp) as zin:
         entries = []
         for item in zin.infolist():
             data = zin.read(item.filename)
             if item.filename.startswith("Contents/section") and item.filename.endswith(".xml"):
-                filled = fill_section(data, replacements, counts)
+                filled = fill_section(data, replacements, counts, stats)
                 changed = changed or filled is not data
                 data = filled
             entries.append([item, data])
@@ -298,7 +327,8 @@ def main():
         residue = find_residue(collect_texts(z), replacements)
 
     report = {"output": out, "ok": not residue,
-              "matches": {r[0]: c for r, c in zip(replacements, counts)}}
+              "matches": {r[0]: c for r, c in zip(replacements, counts)},
+              "lineseg_removed": stats["lineseg_removed"]}
     if preview:
         report["preview"] = preview
     if allow_unmatched and unmatched:
