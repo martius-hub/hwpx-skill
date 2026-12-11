@@ -17,17 +17,46 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,numbers,pri
 
 사용자가 넣으라고 준 문장이나 양식 원래의 표기에서 나온 것은 고치지 않고 목록으로만 알린다.
 
-## 개인정보 번호 가리기: scripts/redact_hwpx.py
+## 개인정보 가리기: scripts/redact_hwpx.py
 
 ```bash
-python3 scripts/redact_hwpx.py 문서.hwpx --dry-run                 # 가릴 곳만 보기
-python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--rules rrn,phone,email,card,account,passport,driver,brn] [--mask ●]
+python3 scripts/redact_hwpx.py 문서.hwpx --dry-run [--names]       # 가릴 곳만 보기
+python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--rules rrn,phone,email,card,account,passport,driver,brn,name,address] [--mask ●]
 ```
 
 - 서식을 그대로 두고 번호의 숫자·글자만 같은 수의 `●`로 바꾼다. 주민·외국인등록번호는 뒤 7자리, 전화는 가운데 자리, 전자우편은 첫 글자 뒤 로컬 부분, 카드는 가운데 8자리, 계좌는 끝 묶음 앞, 사업자번호는 뒤 5자리.
 - 본문·표·글상자·머리말·꼬리말·각주·메모, 문단 밖 글(문서 정보), 모든 속성값(누름틀 안내문, 하이퍼링크)을 본다. run이 갈라 놓은 번호도 문단 글을 이어서 찾는다. 미리보기 글·그림은 새로 만든다.
-- 저장한 뒤 다시 읽어 검사하고, 남은 번호가 있으면 결과를 지우고 exit 2. 이름·주소와 그림 속 글자는 가리지 않는다(결과의 `images` 수를 보고 사람이 본다). `privacy` 점검(위)은 찾기만 하고, 이 도구는 가린 사본을 만든다.
-- 규칙은 kordoc(MIT) `src/redact-rules.ts`, 동작은 `src/redact-hwpx.ts`를 간추려 옮겼다(`scripts/pii_rules.py`).
+- `--names`(또는 `--rules`에 `name`·`address`)를 주면 사람 이름과 주소도 가린다. 기본은 꺼져 있다. 모양만으로는 사람 이름과 낱말이 갈리지 않아서, 문맥이 있을 때만 잡는다.
+  - 이름: 아래 문맥이 있을 때만 잡고 성은 남긴다(`홍●●`, 겹성 `남궁●●`).
+    - 이름표: `성명:`, `이름:`
+    - 표 문맥: 머리칸이 `성명`·`담당자`·`예금주`인 열, `성명 | 홍길동`처럼 옆 칸 이름표, 결재란 `주무관 | 김서준`
+    - 당사자 역할어: 신청인·보호자·피해자·예금주 …
+    - 직함: `과장 홍길동`, `홍길동 과장`
+    - 호칭: `씨`, `님`
+    - 연락처·나이 괄호: `유다온(010-…)`, `박도현(만 52세)`
+    - 이름 나열과 회의록 화자 표지: `○위원장 한도윤`
+  - 걸러 내는 것: `교장 공모제`, `안전성 검사`, `김해김씨`처럼 이름이 아닌 것은 낱말 사전과 꼴 규칙으로 걸러 낸다. 문맥 없는 맨 이름(`이수아는 …`)은 못 잡는다.
+  - 주소: 시·도·시·군·구 사전으로 시작해 도로명+건물번호, 동·리+번지, `N동 N호`로 끝날 때만 잡는다.
+    - 시·도·시·군·구는 남기고 그 뒤를 가린다: `서울특별시 강남구 ●●●● ●●●, ●●`.
+    - `주소:`·`소재지` 이름표 뒤나 `도봉로 1234(쌍문동)`처럼 참고 항목 괄호가 있으면 행정구역 없이도 잡는다.
+    - `창녕군 길곡면 전역`처럼 행정구역만 있는 글과 `자양로 000` 같은 자리 표시 번호는 주소가 아니다.
+  - 먼저 `--dry-run --names`로 잡힌 것과 빠진 것을 확인한다. 빠진 이름은 사람이 따로 알린다.
+- 저장한 뒤 다시 읽어 검사하고, 남은 것이 있으면 결과를 지우고 exit 2. 그림 속 글자는 가리지 않는다(결과의 `images` 수를 보고 사람이 본다). 글자만 바꾸므로 저장할 때 구역의 태그 순서와 다른 파일이 원본 그대로인지도 확인한다(무결성 검사, 아래). `privacy` 점검(위)은 찾기만 하고, 이 도구는 가린 사본을 만든다.
+- 규칙은 kordoc(MIT) `src/redact-rules.ts`·`src/redact-name-address.ts`, 동작은 `src/redact-hwpx.ts`를 간추려 옮겼다(`scripts/pii_rules.py`, `scripts/pii_names.py`).
+
+## 저장할 때 무결성 검사: scripts/integrity.py
+
+고쳐서 새 파일로 저장하는 도구들은 저장 직후 결과를 원본과 바이트·구조로 견준다. 이런 도구들이다.
+- 채우기: `fill_hwpx.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`
+- 편집: `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`
+
+견주는 것은 네 가지다.
+- 원본 파일 목록과 순서가 그대로인가(도구가 일부러 더하거나 뺀 것만 다르다)
+- 손대지 않은 파일이 바이트까지 같은가(미리보기는 새로 만드니 뺀다)
+- 바꾼 XML이 엄격하게 읽히는가
+- 글만 고치는 도구(`fill_hwpx.py`, `redact_hwpx.py`)는 구역의 태그 순서가 원본과 같은가
+
+어긋나면 결과를 지우고 exit 2 한다. 도구 버그이니 메시지를 그대로 알린다. 따로 확인할 때는 `python3 scripts/integrity.py 원본.hwpx 결과.hwpx`를 쓴다. 이때는 바뀐·더해진·없어진 파일 목록도 보여 준다. `check_hwpx.py 결과.hwpx 원본.hwpx`(`qa_hwpx.py --origin`)도 원본에 있던 파일이 없어지면 오류로, 본문·서식 밖에서 달라진 파일은 목록으로 알린다. kordoc(MIT) `src/roundtrip/integrity.ts`를 옮겼다.
 
 ## 점검 지적을 한글 메모로: scripts/memo_hwpx.py
 
@@ -57,6 +86,30 @@ python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx     # 예시 모
 ```
 
 "작년 보고서 모양으로", "이 양식처럼" 요청에 쓴다. 글꼴·크기·문단 모양·기호·표 모양·여백은 예시의 것을 쓰고 글만 새로 넣는다. 내용.txt는 한 줄이 한 문단이고 줄머리 기호(`#` 제목, `>` 오른쪽 줄, `Ⅰ.` `1.` `가.` `1)`, `□` `ㅇ` `-` `·` `※`, `| 표 |`, `붙임`)로 예시의 같은 종류 문단 모양을 고른다. 예시에 없는 종류는 가까운 종류로 대신하고 알려 준다. 원본 예시는 바뀌지 않는다.
+
+## 있는 문서에 문단 더하기·지우기: scripts/para_hwpx.py
+
+```bash
+python3 scripts/para_hwpx.py 문서.hwpx --list                  # 본문 문단 주소(S0.P5)·기호·글
+python3 scripts/para_hwpx.py 문서.hwpx 결과.hwpx ops.json
+```
+
+ops.json은 위에서부터 차례로 하고, 주소는 모두 원본 기준이다.
+
+```json
+[{"after": {"find": "1차: 3월"}, "text": ["○ 2차: 5월", "- 결과 보고: 6월"]},
+ {"before": "S0.P3", "text": "□ 추진 배경"},
+ {"delete": "S0.P20"}]
+```
+
+- 다 채운 문서에서 "○ 하나 더", "이 줄 빼 줘"를 부탁받을 때 쓴다. 새 문서를 견본 모양으로 처음부터 쓸 때는 `like_hwpx.py`를 쓴다.
+- 새 문단은 같은 기호 부류의 본문 문단 가운데 가장 가까운 것을 복제해 글만 바꾼다. 기호 부류는 `□`, `○`(`ㅇ`·`◦`·`❍`), `-`, `ㆍ`, `※`, `1.`, `가.`, `1)`, `①`, `붙임` 등이다.
+  - 문단 모양·글자 모양·run이 그대로라 옆 줄과 같은 들여쓰기·글꼴·굵기로 나온다.
+  - 같은 부류가 없으면 기준 문단을 본뜬다. 결과의 `style_from`에 본뜬 문단이 나온다.
+- 지우기: 표·그림·글상자·구역 정의·컨트롤이 든 문단이나 쪽 나눔 문단은 통째로 지우지 않고 글만 비운다(`cleared`).
+- 표 칸 안 문단은 다루지 않는다. 표 행은 `fill_cells_hwpx.py`의 `rows`로 더한다.
+- `find`가 여러 문단에 맞거나 주소가 없으면 아무것도 저장하지 않고 exit 2.
+- kordoc(MIT) `src/roundtrip/structure-edit.ts`의 문단 추가·삭제 규칙을 옮겼다.
 
 ## 검증 도구를 따로 돌릴 때
 

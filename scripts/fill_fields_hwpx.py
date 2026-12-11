@@ -27,6 +27,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
+import integrity
 from hwpx_common import blank_png, png_size, preview_text, section_names, utf8_stdio, write_package
 
 FIELD_BEGIN = re.compile(r"<([A-Za-z0-9_]+:)?fieldBegin\b([^>]*?)(/?)>")
@@ -228,6 +229,7 @@ def main():
             d = blank_png(*(png_size(d) or (724, 1024)))
         files.append((n, d))
     write_package(out, files)
+    integrity.guard(src, out, changed=set(new_sections))
     report["saved"] = True
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0

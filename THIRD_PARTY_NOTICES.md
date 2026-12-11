@@ -119,7 +119,16 @@ thresholds and word lists:
 - `references/gongmun.md` 「보고서·계획서 구성」 — summarized from `docs/gongmun-logic.md`.
 - `scripts/fill_fields_hwpx.py` — click-here (누름틀) field reading and filling from `src/form/click-here.ts`.
 - `scripts/redact_hwpx.py`, `scripts/pii_rules.py` — format-preserving masking of number-type PII with a
-  re-scan, simplified from `src/redact-hwpx.ts` and `src/redact-rules.ts` (names and addresses not ported).
+  re-scan, simplified from `src/redact-hwpx.ts` and `src/redact-rules.ts`.
+- `scripts/pii_names.py` — opt-in name and address rules (region, surname and title dictionaries, stop
+  words, context gates) from `src/redact-name-address.ts`; table-cell context adapted to HWPX cells.
+- `scripts/integrity.py` — post-save package integrity check from `src/roundtrip/integrity.ts`.
+- `scripts/para_hwpx.py` — paragraph insertion by cloning a same-marker donor and removable-paragraph
+  deletion from `src/roundtrip/structure-edit.ts` (`markerClass`, donor choice, object rule).
+- `references/gongmun-typography.md` — legal vs. customary values and the measured corpus figures,
+  summarized from `docs/gongmunseo-reference.md`.
+- `references/form-preflight.md` 「양식을 읽을 때 틀리기 쉬운 자리」 — cases C01–C10 adapted from
+  `docs/government-form-parsing-cases.md`.
 - `scripts/memo_hwpx.py` — Hancom memo field XML (fieldBegin type MEMO, memoPr defaults) from `src/form/memo.ts`.
 - `scripts/seal_hwpx.py` — floating seal placement from `src/form/seal.ts`. kordoc ported the floating
   picture attributes from claw-hwp (MIT, Copyright (c) 2026 DoHyun468);

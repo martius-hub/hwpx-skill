@@ -2,7 +2,8 @@
 
 redact_hwpx.py가 쓴다. kordoc(MIT) src/redact-rules.ts의 규칙을 간추려 옮겼다: 주민·외국인등록번호
 (생년월일 자리 검증), 전화(+82 포함), 전자우편, 카드(Luhn), 계좌(이름표 옆), 여권, 운전면허,
-사업자등록번호(검증 숫자). 이름·주소는 넣지 않았다(무늬만으로는 잘못 가리는 일이 많다).
+사업자등록번호(검증 숫자). 이름·주소(name·address)는 pii_names.py에 있고, 무늬만으로는 잘못 가리는
+일이 많아 rules에 직접 넣었을 때만 찾는다.
 
 각 규칙의 정규식에서 이름 그룹 `m`이 가릴 부분이다. 가릴 때는 그 안의 글자·숫자만 바꾸고
 붙임표·빈칸은 남긴다(전자우편은 로컬 부분을 통째로).
@@ -117,11 +118,14 @@ RULES = [
      re.compile(r"(?:계\s*좌(?:\s*번\s*호)?|입\s*금|예\s*금\s*주|은\s*행|농협|신협|수협|우체국|새마을금고|카카오뱅크|토스뱅크)"
                 r"[^\n\d]{0,12}(?P<v>(?P<m>\d{2,6}(?:[- ]\d{1,8}){0,2})[- ]\d{1,8})(?![\w-])"), _account),
 ]
-RULE_IDS = sorted({r[0] for r in RULES})
+NUMBER_IDS = sorted({r[0] for r in RULES})
+NAME_IDS = ["address", "name"]
+RULE_IDS = NUMBER_IDS + NAME_IDS
 
 
-def find(text, rules=None):
-    """글에서 찾은 번호: [(시작, 끝, 규칙 id, 이름, 가릴 (시작, 끝))]. 겹치면 앞 규칙이 이긴다."""
+def find(text, rules=None, header=None):
+    """글에서 찾은 개인정보: [(시작, 끝, 규칙 id, 이름, [가릴 (시작, 끝)])]. 겹치면 앞 규칙이 이긴다.
+    rules가 None이면 번호 규칙만. header는 표 칸 글일 때 그 열의 머리칸 글(이름 규칙이 쓴다)."""
     taken, out = [], []
     for rid, label, rx, check in RULES:
         if rules is not None and rid not in rules:
@@ -133,16 +137,23 @@ def find(text, rules=None):
             if any(s < span[1] and span[0] < e for s, e in taken):
                 continue
             taken.append(span)
-            out.append((m.start(), m.end(), rid, label, span))
+            out.append((m.start(), m.end(), rid, label, [span]))
+    if rules is not None and set(rules) & set(NAME_IDS):
+        import pii_names
+        out += pii_names.find(text, rules, taken, header)
     return sorted(out)
 
 
-def mask_text(text, rules=None, mask="●"):
-    """글의 번호를 가린 글과 찾은 목록. 글자 수는 그대로다."""
+def mask_text(text, rules=None, mask="●", header=None, limit=None):
+    """글의 개인정보를 가린 글과 찾은 목록. 글자 수는 그대로다. limit=(시작, 끝)이면 그 안만 가린다
+    (옆 칸 글을 문맥으로 이어 붙였을 때)."""
     chars = list(text)
-    found = find(text, rules)
-    for _s, _e, rid, _label, (ms, me) in found:
-        for i in range(ms, me):
-            if rid == "email" or chars[i].isalnum():
-                chars[i] = mask
+    found = find(text, rules, header)
+    if limit is not None:
+        found = [h for h in found if all(limit[0] <= s and e <= limit[1] for s, e in h[4])]
+    for _s, _e, rid, _label, spans in found:
+        for ms, me in spans:
+            for i in range(ms, me):
+                if rid == "email" or chars[i].isalnum():
+                    chars[i] = mask
     return "".join(chars), found

@@ -46,13 +46,14 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 서식 문서(회의록·이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py` ([서식 문서](references/forms.md)) | `qa_hwpx.py 결과.hwpx --render out/` |
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
+| 있는 문서에 항목 줄 더하기·지우기("○ 하나 더 넣어 줘") | `para_hwpx.py 문서.hwpx --list` → `para_hwpx.py 문서.hwpx 결과.hwpx ops.json` | `qa_hwpx.py 결과.hwpx` |
 | 양식(.hwpx)의 `○○` 같은 자리 표시 글자 바꾸기 | `fill_hwpx.py 양식.hwpx pairs.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 양식의 빈 표 칸(라벨 옆 칸) 채우기 | `fill_cells_hwpx.py inspect` → `fill` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 누름틀(클릭하여 입력)이 있는 양식, 표준 기안문 서식 | `fill_fields_hwpx.py inspect` → `fill` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 구형 `.hwp` 양식 | `hwp2hwpx.py 양식.hwp` 후 위 채우기 | `qa_hwpx.py 양식.hwpx` |
 | 받은 문서 점검·공문 표기 검수 | `qa_hwpx.py 문서.hwpx --official --review [--writing]` | (점검 결과 자체가 산출물) |
 | 점검 지적을 한글 메모로 단 검토본 | `memo_hwpx.py 문서.hwpx 검토본.hwpx --lint [--writing]` | `qa_hwpx.py 검토본.hwpx` |
-| 개인정보 번호를 가린 사본(밖으로 보내기 전) | `redact_hwpx.py 문서.hwpx 가린본.hwpx` | 결과 JSON `saved`·`remaining`, `qa_hwpx.py 가린본.hwpx --origin 문서.hwpx` |
+| 개인정보 번호를 가린 사본(밖으로 보내기 전), 이름·주소까지면 `--names` | `redact_hwpx.py 문서.hwpx 가린본.hwpx [--names]` (먼저 `--dry-run`) | 결과 JSON `saved`·`remaining`, `qa_hwpx.py 가린본.hwpx --origin 문서.hwpx` |
 | "(인)" 자리에 도장·서명 그림 놓기 | `seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png` | `qa_hwpx.py 날인본.hwpx --render out/` |
 | 견본 문서의 로고·사진 바꾸기 | `image_hwpx.py list` → `replace` | `qa_hwpx.py 결과.hwpx --origin 원본.hwpx` |
 
@@ -102,7 +103,7 @@ python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--let
 - 항목 기호 `1.` → `가.` → `1)` → `가)` → `(1)` → `(가)` → `①` → `㉮`, 하위 단계마다 2타 들여쓰기.
 - 날짜 `2026. 12. 10.`(요일은 `2026. 12. 10.(목)`), 시간 `09:00`(24시간제), 금액 `금13,500원(금일만삼천오백원)`.
 - 본문 다음 줄에 붙임, 마지막에 `끝.`. 문서번호·등록번호는 지어내지 말고 `○○`.
-- 두문·결문·보도자료 구조 등 전체 규칙은 [공문서 작성 규칙](references/official-rules.md).
+- 두문·결문·보도자료 구조 등 전체 규칙은 [공문서 작성 규칙](references/official-rules.md). 글꼴·크기·여백·표 모양을 정할 때는 법정값과 실제 결재 문서 실측값을 가른 [서식 수치](references/gongmun-typography.md).
 
 ## 전달
 

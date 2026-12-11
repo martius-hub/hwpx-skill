@@ -43,6 +43,8 @@ class Package:
         self._trees = {}
         self.data = {}            # 이름 → 바꾼 bytes(또는 새로 넣은 파일)
         self.dirty = set()        # 다시 써야 할 XML 트리
+        self.text_only = set()    # 글만 고치는 파일(저장 뒤 태그 순서가 원본과 같은지 본다)
+        self.text_attrs = True    # text_only 검사에서 속성까지 볼지
 
     def close(self):
         self.zip.close()
@@ -112,6 +114,11 @@ class Package:
                     data = blank_png(*(png_size(data) or (724, 1024)))
             files.append((name, data))
         write_package(out, files)
+        import integrity
+        orig = [i.filename for i in self.zip.infolist()]
+        integrity.guard(self.path, out, changed=set(self.data), text_only=self.text_only, attrs=self.text_attrs,
+                        added=[n for n in self.names if n not in orig],
+                        removed=[n for n in orig if n not in self.names])
 
 
 def parents_of(root):
