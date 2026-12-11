@@ -49,9 +49,10 @@ scripts/
   make_hwpx.py            새 문서 생성(고정 서식: 본문 12pt, 제목 16pt 굵게, doc_type 생략(기본)/formal/report)
   fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할·빈칸 컨트롤 무관, 치환 사전검증 게이트, 미리보기 갱신)
   make_hwpx_blocks.py     표·항목 깊이·쪽 나누기가 있는 글 문서 생성(표준 라이브러리만)
-  fill_cells_hwpx.py      표 칸·문단을 주소(S0.T1.R2.C1)로 채우기(표준 라이브러리만)
+  fill_cells_hwpx.py      표 칸·문단을 주소(S0.T1.R2.C1)로 채우기(표준 라이브러리만, 실패 시 저장 안 함, 미리보기 갱신)
   check_hwpx.py           서식 번호 참조·표 칸 수·남은 ○○ 검사(표준 라이브러리만)
-  verify_hwpx.py          패키지·XML 검증
+  verify_hwpx.py          패키지·XML 검증(표준 라이브러리만)
+  qa_hwpx.py              verify+check(+선택 점검)를 한 번에 돌려 JSON 보고서 하나로(표준 라이브러리만)
   hwpx_diagrams.py        도식·그래프 문서 생성(명시 요청 시에만)
   hwpx_check.py           점검 스위트(구조/수치/개인정보/공문서 표기)
   hwp2hwpx.py             구형 .hwp → .hwpx 변환(python-hwpx)
@@ -102,7 +103,8 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 치환 사전검증만 | `python3 scripts/map_preflight.py check --map replacements.json 양식.hwpx` |
 | 표·단계 문서 | `python3 scripts/make_hwpx_blocks.py spec.json 결과.hwpx` (예시는 `references/gongmun.md`) |
 | 주소로 칸 채우기 | `python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx map.json` |
-| 검증 | `python3 scripts/verify_hwpx.py 결과.hwpx` 후 `python3 scripts/check_hwpx.py 결과.hwpx [원본.hwpx]` |
+| 검증(한 번에) | `python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official] [--review] [--render out/]` |
+| 검증(따로) | `python3 scripts/verify_hwpx.py 결과.hwpx` 후 `python3 scripts/check_hwpx.py 결과.hwpx [원본.hwpx]` |
 | 템플릿으로 조립 | `python3 scripts/build_hwpx.py --template gonmun2025 --output 결과.hwpx` |
 | 구조 검증·마무리 | `python3 scripts/validate.py 결과.hwpx` / `python3 scripts/finalize_hwpx.py 결과.hwpx --strip-linesegarray --layout` (편집·치환 뒤 줄 배치 캐시 제거) |
 | 페이지 렌더 검증 | `python3 scripts/render_hwpx.py 결과.hwpx --output-dir out/` (쪽별 PNG와 `out/render.json`의 `page_review` 확인) |
@@ -116,7 +118,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 자동 조판(새 문서만) | `python3 scripts/typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` |
 | 예시 모양 복제 | `python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 
-의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더에서 PDF·쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 필요하다(없으면 SVG만 나온다). 한국어 글꼴이 없는 리눅스에서는 PNG의 숫자·기호가 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다. 한 번에 설치하려면 `pip install lxml Pillow resvg-py python-hwpx`. `make_hwpx.py`는 첫 실행 때 뼈대 파일을 받아 `~/.cache/hwpx-skill/`에 캐시하므로 네트워크(GitHub 또는 PyPI)가 한 번 필요하다.
+의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더에서 PDF·쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 필요하다(없으면 SVG만 나온다). 한국어 글꼴이 없는 리눅스에서는 PNG의 숫자·기호가 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다. 한 번에 설치하려면 `pip install lxml Pillow resvg-py python-hwpx`. `make_hwpx.py`는 첫 실행 때 뼈대 파일을 받아 `~/.cache/hwpx-skill/`에 캐시하므로 네트워크(GitHub 또는 PyPI)가 한 번 필요하다.
 
 도식(SWOT, 조직도, 로드맵, 간트, 순환, 피라미드, 막대·꺾은선 그래프 등)은 그림이 아니라 한글 표·도형 개체라서 받는 사람이 한글에서 글자·값·색을 고칠 수 있다. 막대 길이는 값에 비례한다.
 

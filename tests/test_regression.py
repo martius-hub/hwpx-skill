@@ -488,6 +488,34 @@ class Regression(unittest.TestCase):
         self.assertIn('<hp:t>가<hp:lineBreak />나</hp:t>', section.replace('<hp:lineBreak/>', '<hp:lineBreak />'))
         self.run_ok('check_hwpx.py', out, doc)
 
+    def test_verify_rejects_compressed_mimetype(self):
+        doc, bad = self.make_example(), self.dir / 'deflated.hwpx'
+        with zipfile.ZipFile(doc) as zin, zipfile.ZipFile(bad, 'w') as zout:
+            for item in zin.infolist():
+                zout.writestr(item.filename, zin.read(item.filename), compress_type=zipfile.ZIP_DEFLATED)
+        result = run('verify_hwpx.py', bad)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn('ZIP_STORED', result.stdout)
+
+    def test_qa_gate_reports_required_and_placeholders(self):
+        spec = self.dir / 'qa_spec.json'
+        spec.write_text(json.dumps({'blocks': ['담당: ○○○', {'table': {'rows': [['이름', '빈칸']]}}]},
+                                   ensure_ascii=False), encoding='utf-8')
+        doc, other = self.dir / 'doc.hwpx', self.dir / 'other.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        spec.write_text(json.dumps({'blocks': ['표 없는 문서']}, ensure_ascii=False), encoding='utf-8')
+        self.run_ok('make_hwpx_blocks.py', spec, other)
+        report = json.loads(self.run_ok('qa_hwpx.py', doc, '--official'))
+        self.assertTrue(report['ok'])
+        self.assertEqual([e['name'] for e in report['required']], ['verify', 'check'])
+        self.assertEqual([e['name'] for e in report['advisory']], ['official'])
+        self.assertEqual(report['placeholders'], ['담당: ○○○'])
+        result = run('qa_hwpx.py', doc, '--origin', other)   # 표가 없는 문서와 비교하면 구조가 다르다
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertFalse(report['ok'])
+        self.assertTrue(any('구조' in e for e in report['errors']), report['errors'])
+
     def test_fill_hwpx_drops_lineseg_of_changed_paragraphs_only(self):
         from lxml import etree
         hp = '{http://www.hancom.co.kr/hwpml/2011/paragraph}'

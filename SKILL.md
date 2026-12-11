@@ -213,9 +213,17 @@ map.json: `{"cells": {"S0.T0.R1.C1": "3학년 2반", "S0.P5": "문단 전체를 
 - 미리보기를 채운 글로 다시 만든다(`PrvText.txt`는 새 글, `PrvImage.png`는 같은 크기 흰 쪽). 원본 양식의 썸네일이 결과에 남지 않는다.
 - 바꾼 문단의 줄 배치 캐시만 지우고, 표·글상자를 품은 문단의 캐시는 둔다.
 
-### 검증: scripts/verify_hwpx.py
+### 검증: scripts/qa_hwpx.py (verify + check 한 번에)
 
-만들거나 채운 뒤 반드시 `python3 scripts/verify_hwpx.py FILE.hwpx`를 실행한다. `VALID HWPX`가 나와야 전달한다. zip 구조, mimetype, 필수 파트, XML 파싱, 본문 텍스트를 확인한다. 도식 문서는 `hwpx_diagrams.py`의 lint 결과도 함께 본다.
+만들거나 채운 뒤 반드시 검증한다. 한 번에 돌리려면:
+
+```bash
+python3 scripts/qa_hwpx.py FILE.hwpx [--origin 원본.hwpx] [--official [--letter]] [--review] [--render out/ [--expected-pages N]]
+```
+
+JSON 하나로 나온다. `"ok": true`여야 전달한다. `ok`는 필수 검증(`verify_hwpx.py`, `check_hwpx.py`)만으로 정하고, 실패 이유는 `errors`, 남은 `○○` 자리는 `placeholders`에 모인다. `--official`(공문 표기), `--review`(구조·수치·개인정보), `--render`(쪽별 그림)는 `advisory`에 참고로만 담기며 `ok`를 바꾸지 않는다. 양식을 채웠으면 `--origin`을 꼭 준다. 표준 라이브러리만 쓴다(선택 점검이 부르는 도구는 각자의 의존성이 필요).
+
+따로 돌릴 때는 `python3 scripts/verify_hwpx.py FILE.hwpx`(표준 라이브러리만)에서 `VALID HWPX`가 나와야 한다. zip 구조, mimetype(맨 앞·무압축), 필수 파트, XML 파싱, 본문 텍스트를 확인한다. 도식 문서는 `hwpx_diagrams.py`의 lint 결과도 함께 본다.
 
 이어서 `python3 scripts/check_hwpx.py FILE.hwpx [원본.hwpx]` 로 서식 번호(charPr·paraPr·borderFill·style) 참조가 header.xml 에 모두 있는지, 표 칸 수가 맞는지 본다. `확인 통과` 가 나와야 한다. 남은 `○○` 자리도 목록으로 나온다. 양식을 채웠으면 원본을 함께 주어 서식·표 구조가 바뀌지 않았는지 비교한다. (verify·validate 로는 잡히지 않는 서식 번호 오류를 잡는다.)
 
