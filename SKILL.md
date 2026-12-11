@@ -168,7 +168,7 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,numbers,pri
 python3 scripts/hwp2hwpx.py 양식.hwp [양식.hwpx]   # 첫 실행: pip install python-hwpx
 ```
 
-받은 `.hwp` 양식을 HWPX로 바꾼 뒤 `fill_hwpx.py`로 채운다. 배포용·암호 문서는 변환할 수 없으니 한글에서 "다른 이름으로 저장 → HWPX"를 부탁한다. 변환한 파일은 한글에서 한 번 열어 모양이 같은지 확인한다.
+받은 `.hwp` 양식을 HWPX로 바꾼 뒤 `fill_hwpx.py`로 채운다. 같은 이름의 `.hwpx`(출력 경로)가 이미 있으면 덮어쓰지 않고 멈춘다. 다른 출력 경로를 주고, 정말 바꿀 때만 `--force`를 붙인다. 배포용·암호 문서는 변환할 수 없으니 한글에서 "다른 이름으로 저장 → HWPX"를 부탁한다. 변환한 파일은 한글에서 한 번 열어 모양이 같은지 확인한다.
 
 ### 예시 문서 모양 그대로: scripts/like_hwpx.py
 
@@ -275,6 +275,8 @@ python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/
 ```bash
 python3 scripts/convert_hwp.py 입력.hwp -o 출력.hwpx    # Node.js 18+ (내장 rhwp WASM)
 ```
+
+출력 `.hwpx`(기본: 입력과 같은 이름)가 이미 있으면 덮어쓰지 않고 멈춘다. 덮어쓰려면 `--force`를 붙인다.
 
 Windows에 한컴이 설치되어 있으면 `powershell -File scripts/convert_hwp_hancom.ps1 입력.hwp -OutputDirectory 출력폴더`가 한컴 COM으로 더 정확하게 변환한다. 기존 hwp2hwpx.py(python-hwpx 사용)도 그대로 쓸 수 있다.
 

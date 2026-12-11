@@ -108,7 +108,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 페이지 렌더 검증 | `python3 scripts/render_hwpx.py 결과.hwpx --output-dir out/` (쪽별 PNG와 `out/render.json`의 `page_review` 확인) |
 | 공문서 검수 | `python3 scripts/gonmun_lint.py --hwpx 결과.hwpx` |
 | 보고서 문체 검수 | `python3 scripts/munche_lint.py 원고.md` |
-| .hwp 변환 | `python3 scripts/hwp2hwpx.py 양식.hwp` 또는 `python3 scripts/convert_hwp.py 양식.hwp` |
+| .hwp 변환 | `python3 scripts/hwp2hwpx.py 양식.hwp` 또는 `python3 scripts/convert_hwp.py 양식.hwp` (같은 이름의 `.hwpx`가 있으면 멈춤, 덮어쓰기는 `--force`) |
 | 도식 문서 | `python3 scripts/hwpx_diagrams.py spec.json` (spec 형식은 스크립트 docstring) |
 | 점검 | `python3 scripts/hwpx_check.py 결과.hwpx [--letter] [--only structure,numbers,privacy,official]` |
 | 확정 문구·전후 비교·참고문헌 | `python3 scripts/check_locked.py 수정본.hwpx locked.txt` / `python3 scripts/difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md` / `python3 scripts/check_refs.py 수정본.hwpx` |

@@ -5,7 +5,8 @@ claw-hwp와 동일한 vendored rhwp WASM 런타임을 사용하여 HWP(바이너
 HWPX(개방형 XML)로 변환한다.
 
 사용법:
-    python3 convert_hwp.py input.hwp [-o output.hwpx]
+    python3 convert_hwp.py input.hwp [-o output.hwpx] [--force]
+        (출력 .hwpx가 이미 있으면 멈춘다. --force를 주면 덮어쓴다.)
     python3 convert_hwp.py input.hwp --info   # 문서 정보만 출력
 
 의존성:
@@ -78,6 +79,7 @@ class CliArgs(NamedTuple):
     show_info: bool
     as_json: bool
     keep_char_borders: bool
+    force: bool
 
 
 class InfoResult(TypedDict):
@@ -196,9 +198,10 @@ def info(input_path: str | os.PathLike[str]) -> InfoResult:
 
 def _usage() -> str:
     return (
-        "usage: convert_hwp.py INPUT [-o OUTPUT] [--info] [--json] "
+        "usage: convert_hwp.py INPUT [-o OUTPUT] [--force] [--info] [--json] "
         "[--keep-char-borders]\n"
         "\nHWP(바이너리) → HWPX(개방형 XML) 변환\n"
+        "출력 .hwpx가 이미 있으면 덮어쓰지 않고 멈춘다(--force: 덮어쓰기).\n"
     )
 
 
@@ -212,6 +215,7 @@ def _parse_cli(argv: list[str]) -> CliArgs | None:
     show_info = False
     as_json = False
     keep_char_borders = False
+    force = False
     index = 0
     while index < len(argv):
         argument = argv[index]
@@ -230,6 +234,8 @@ def _parse_cli(argv: list[str]) -> CliArgs | None:
             as_json = True
         elif argument == "--keep-char-borders":
             keep_char_borders = True
+        elif argument == "--force":
+            force = True
         elif argument.startswith("-"):
             raise ConversionError(f"unknown option: {argument}")
         elif input_path is None:
@@ -240,7 +246,9 @@ def _parse_cli(argv: list[str]) -> CliArgs | None:
 
     if input_path is None:
         raise ConversionError("input HWP path is required")
-    return CliArgs(input_path, output_path, show_info, as_json, keep_char_borders)
+    return CliArgs(
+        input_path, output_path, show_info, as_json, keep_char_borders, force
+    )
 
 
 def main() -> int:
@@ -261,6 +269,19 @@ def main() -> int:
                 for k, v in result.items():
                     print(f"  {k}: {v}")
         else:
+            target = (
+                Path(args.output_path)
+                if args.output_path
+                else Path(args.input_path).with_suffix(".hwpx")
+            )
+            if target.exists() and target.resolve() == Path(args.input_path).resolve():
+                raise ConversionError("output path must differ from the input HWP path")
+            if target.exists() and not args.force:
+                raise ConversionError(
+                    f"출력 파일이 이미 있습니다: {target}\n"
+                    "  덮어쓰지 않았습니다. 다른 출력 경로를 -o로 주거나, "
+                    "덮어쓰려면 --force를 붙이세요."
+                )
             output = convert(
                 args.input_path,
                 args.output_path,
