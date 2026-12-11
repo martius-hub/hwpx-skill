@@ -1,3 +1,4 @@
+import html
 import json
 from pathlib import Path
 import re
@@ -5,12 +6,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 import unittest
 from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 from render_hwpx import render_document
+from hwpx_common import blank_png, png_size
 
 
 def run(script, *args):
@@ -307,3 +310,31 @@ class Regression(unittest.TestCase):
                                 self.run_ok('fill_cells_hwpx.py', 'inspect', out), re.M))
         self.assertEqual(cells, {'S0.T0.R0.C0': '이름', 'S0.T0.R0.C1': '빈칸',
                                  'S0.T0.R1.C0': '학년', 'S0.T0.R1.C1': '3학년'})
+
+    def test_fill_hwpx_inline_controls_and_preview(self):
+        spec = self.dir / 'spec.json'
+        spec.write_text(json.dumps({'blocks': ['검토용 본문 ○○']}, ensure_ascii=False), encoding='utf-8')
+        made, doc = self.dir / 'made.hwpx', self.dir / 'controls.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, made)
+        old_png = (b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x05\x00\x00\x00\x07'
+                   b'\x08\x02\x00\x00\x00')                       # only the header is read
+        with zipfile.ZipFile(made) as zin, zipfile.ZipFile(doc, 'w') as zout:
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                if item.filename == 'Contents/section0.xml':    # 한컴처럼 글 사이에 고정폭 빈칸
+                    data = data.replace('<hp:t>검토용 본문 ○○</hp:t>'.encode(),
+                                        '<hp:t>검토용<hp:fwSpace/>본문 ○○</hp:t>'.encode())
+                zout.writestr(item, data)
+            zout.writestr('Preview/PrvImage.png', old_png)
+        pairs, out = self.dir / 'pairs.json', self.dir / 'filled.hwpx'
+        pairs.write_text(json.dumps([['본문 ○○', '본문 홍길동']], ensure_ascii=False), encoding='utf-8')
+        self.run_ok('fill_hwpx.py', doc, pairs, out)      # 빈칸 뒤 글도 찾는다
+        with zipfile.ZipFile(out) as z:
+            section = html.unescape(z.read('Contents/section0.xml').decode('utf-8'))
+            preview = z.read('Preview/PrvText.txt').decode('utf-8')
+            image = z.read('Preview/PrvImage.png')
+        self.assertIn('<hp:t>검토용<hp:fwSpace/>본문 홍길동</hp:t>', section)   # 빈칸은 제자리
+        self.assertIn('홍길동', preview)                  # 미리보기 글도 새 글
+        self.assertNotIn('○○', preview)
+        self.assertEqual(image, blank_png(*png_size(old_png)))   # 옛 그림 대신 같은 크기 흰 쪽
+        self.run_ok('check_hwpx.py', out, doc)

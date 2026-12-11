@@ -9,8 +9,19 @@ Usage:
 REPLACEMENTS JSON: [["○○기관", "oo초등학교"], ["2026.  ○. ○.", "2026. 12. 10."], ...]
 
 Replacement works on the concatenated text of each paragraph (so it also
-matches text split across runs); the new text is written back into the
-paragraph's first run, keeping that run's formatting.
+matches text split across runs, and text after inline controls such as
+<hp:fwSpace/>, <hp:tab/> or <hp:lineBreak/> inside an hp:t). Inline controls
+count as no characters, exactly as `map_preflight.py dump` prints the text.
+Only the matched text changes: the new text takes the formatting of the run
+where the match starts, other runs keep their text and formatting, and inline
+controls outside a match stay where they are (a control inside a matched
+span is removed together with the text it sat in).
+
+When anything was replaced, the preview is rebuilt from the filled text:
+Preview/PrvText.txt gets the new text (the layout Hancom writes) and
+Preview/PrvImage.png becomes a blank white page of the same size, so neither
+shows the template's original text. Hancom draws a real thumbnail again the
+next time the file is saved.
 
 Substitution gate (adapted from jkf87/hwpx-skill, see the notice below):
 
@@ -58,6 +69,9 @@ SOFTWARE.
 import json, os, sys, zipfile, unicodedata
 from lxml import etree
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hwpx_common import blank_png, png_size, preview_text, section_names
+
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 
 # Confusable-character fold table, ported from jkf87/hwpx-skill
@@ -85,12 +99,74 @@ def own_texts(p):
     return [t for t in p.iter(f"{{{HP}}}t") if next(t.iterancestors(tag), None) is p]
 
 
+def para_tokens(p):
+    """Paragraph p as a token list in document order: (char, hp:t) for every
+    character, including text that follows an inline control (its tail), and
+    (None, control) for each inline control inside an hp:t (fwSpace, tab,
+    lineBreak, nbSpace, markpen, ...). Controls are zero-width for matching."""
+    toks = []
+    for t in own_texts(p):
+        toks.extend((c, t) for c in t.text or "")
+        for child in t:
+            toks.append((None, child))
+            toks.extend((c, t) for c in child.tail or "")
+    return toks
+
+
+def tokens_text(toks):
+    return "".join(c for c, _ in toks if c is not None)
+
+
+def replace_tokens(toks, old, repl):
+    """str.replace on the token list: every non-overlapping match, left to
+    right. The new characters belong to the hp:t of the match's first
+    character; controls strictly inside a match are dropped with it."""
+    if not old:
+        return toks, 0
+    idx = [i for i, (c, _) in enumerate(toks) if c is not None]
+    text = "".join(toks[i][0] for i in idx)
+    out, done, count = [], 0, 0
+    start = text.find(old)
+    if start == -1:
+        return toks, 0
+    while start != -1:
+        first, last = idx[start], idx[start + len(old) - 1]
+        out.extend(toks[done:first])
+        owner = toks[first][1]
+        out.extend((c, owner) for c in repl)
+        done = last + 1
+        count += 1
+        start = text.find(old, start + len(old))
+    out.extend(toks[done:])
+    return out, count
+
+
+def write_tokens(ts, toks):
+    """Write a token list back into the paragraph's own hp:t elements."""
+    segs = {t: [[]] for t in ts}
+    kept = {t: [] for t in ts}
+    for c, x in toks:
+        if c is None:
+            t = x.getparent()
+            kept[t].append(x)
+            segs[t].append([])
+        else:
+            segs[x][-1].append(c)
+    for t in ts:
+        for child in list(t):
+            if not any(child is k for k in kept[t]):
+                t.remove(child)
+        t.text = "".join(segs[t][0]) or None
+        for child, seg in zip(kept[t], segs[t][1:]):
+            child.tail = "".join(seg) or None
+
+
 def paragraph_texts(data):
-    """Joined hp:t text of every paragraph in one section XML, matching the
-    matcher's unit exactly (concatenated run text per paragraph)."""
+    """Joined text of every paragraph in one section XML, matching the
+    matcher's unit exactly (run text per paragraph, inline controls as
+    nothing, text after them included)."""
     root = etree.fromstring(data)
-    return ["".join(t.text or "" for t in own_texts(p))
-            for p in root.iter(f"{{{HP}}}p")]
+    return [tokens_text(para_tokens(p)) for p in root.iter(f"{{{HP}}}p")]
 
 
 def collect_texts(zf):
@@ -138,20 +214,35 @@ def fill_section(data, replacements, counts):
         ts = own_texts(p)
         if not ts:
             continue
-        joined = "".join(t.text or "" for t in ts)
-        new = joined
+        toks = para_tokens(p)
+        new = toks
         for i, (old, repl) in enumerate(replacements):
-            if old in new:
-                new = new.replace(old, repl)
+            new, n = replace_tokens(new, old, repl)
+            if n:
                 counts[i] += 1
-        if new != joined:
-            ts[0].text = new
-            for t in ts[1:]:
-                t.text = None
+        if new is not toks:
+            write_tokens(ts, new)
             changed = True
     if not changed:
         return data
     return b'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + etree.tostring(root)
+
+
+def rebuild_preview(entries):
+    """Preview/PrvText.txt from the filled sections, Preview/PrvImage.png as a
+    blank page of the same size. entries: list of [ZipInfo, bytes], in place."""
+    data = {info.filename: d for info, d in entries}
+    sections = [data[n] for n in section_names(list(data))]
+    done = {}
+    for entry in entries:
+        name = entry[0].filename
+        if name == "Preview/PrvText.txt":
+            entry[1] = preview_text(sections)
+            done["text"] = True
+        elif name.startswith("Preview/PrvImage") and name.lower().endswith(".png"):
+            entry[1] = blank_png(*(png_size(entry[1]) or (724, 1024)))
+            done["image"] = "blank"
+    return done
 
 
 def main():
@@ -186,11 +277,19 @@ def main():
         sys.exit(2)
 
     counts = [0] * len(replacements)
-    with zipfile.ZipFile(inp) as zin, zipfile.ZipFile(out, "w") as zout:
+    changed = False
+    with zipfile.ZipFile(inp) as zin:
+        entries = []
         for item in zin.infolist():
             data = zin.read(item.filename)
             if item.filename.startswith("Contents/section") and item.filename.endswith(".xml"):
-                data = fill_section(data, replacements, counts)
+                filled = fill_section(data, replacements, counts)
+                changed = changed or filled is not data
+                data = filled
+            entries.append([item, data])
+    preview = rebuild_preview(entries) if changed else {}
+    with zipfile.ZipFile(out, "w") as zout:
+        for item, data in entries:
             compress = zipfile.ZIP_STORED if item.filename == "mimetype" else zipfile.ZIP_DEFLATED
             zout.writestr(item, data, compress_type=compress)
 
@@ -200,6 +299,8 @@ def main():
 
     report = {"output": out, "ok": not residue,
               "matches": {r[0]: c for r, c in zip(replacements, counts)}}
+    if preview:
+        report["preview"] = preview
     if allow_unmatched and unmatched:
         report["unmatched_allowed"] = unmatched
     if residue:

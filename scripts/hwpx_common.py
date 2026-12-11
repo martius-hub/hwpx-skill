@@ -45,3 +45,121 @@ def write_package(path, files):
 def section_names(names):
     secs = [n for n in names if re.fullmatch(r"Contents/section\d+\.xml", n)]
     return sorted(secs, key=lambda n: int(re.findall(r"\d+", n)[-1]))
+
+
+# ---- 미리보기(Preview/PrvText.txt, Preview/PrvImage.png) ----------------------
+# 한컴은 저장할 때 본문으로 미리보기를 새로 만든다. 본문만 바꾸고 미리보기를 그대로
+# 두면 파일 탐색기·한컴 열기 창에 원래 글과 그림이 남는다.
+
+_HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
+# hp:t 안의 인라인 컨트롤이 미리보기 글에서 차지하는 글자. 나머지(형광펜·변경 추적
+# 표시 등)는 글자가 없다.
+PREVIEW_CONTROL_TEXT = {"tab": "\t", "lineBreak": " ", "nbSpace": " ", "fwSpace": " "}
+PREVIEW_LIMIT = 1024          # 한컴도 앞부분 1024자 안팎만 넣는다
+
+
+def _local(tag):
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
+
+
+def t_preview_text(t):
+    """hp:t 하나의 글: 앞 글 + 각 인라인 컨트롤 글자 + 그 뒤(tail) 글."""
+    out = [t.text or ""]
+    for child in t:
+        out.append(PREVIEW_CONTROL_TEXT.get(_local(child.tag), ""))
+        out.append(child.tail or "")
+    return "".join(out)
+
+
+def _nearest(el, name, parents):
+    """el 의 조상 가운데 이름이 name 인 가장 가까운 요소(없으면 None)."""
+    node = parents.get(el)
+    while node is not None and _local(node.tag) != name:
+        node = parents.get(node)
+    return node
+
+
+def _cell_text(tc, parents):
+    """표 칸 글: 칸 안 문단을 빈칸 하나로 잇는다. 칸 안의 표 글도 함께 들어간다."""
+    paras = [q for q in tc.iter(_HP + "p") if _nearest(q, "tc", parents) is tc]
+    return " ".join("".join(t_preview_text(t) for t in q.iter(_HP + "t")) for q in paras)
+
+
+def _preview_paragraph(p, parents, lines):
+    """바깥 문단 하나를 한컴 미리보기 꼴로: 글이 있으면 한 줄, 그 문단에 놓인 표는
+    행마다 '<칸><칸>' 한 줄(행 병합으로 이어지는 행은 같은 줄)."""
+    own, tables = [], []
+    for el in p.iter():
+        name = _local(el.tag)
+        if name in ("t", "tbl") and _nearest(el, "p", parents) is p:
+            (own if name == "t" else tables).append(el)
+    text = "".join(t_preview_text(t) for t in own)
+    if text or not tables:
+        lines.append(text)
+    for tbl in tables:
+        line, until = None, -1          # until: 행 병합이 끝나는 행 번호
+        rows = [r for r in tbl.iter(_HP + "tr") if _nearest(r, "tbl", parents) is tbl]
+        for row, tr in enumerate(rows):
+            cells = []
+            for tc in tr.iter(_HP + "tc"):
+                if _nearest(tc, "tr", parents) is not tr:
+                    continue
+                span = tc.find(_HP + "cellSpan")
+                until = max(until, row + (int(span.get("rowSpan", "1")) if span is not None else 1))
+                cells.append("<" + _cell_text(tc, parents) + ">")
+            if line is not None and row < line[1]:
+                line[0].extend(cells)
+                line[1] = until
+            else:
+                if line is not None:
+                    lines.append("".join(line[0]))
+                line = [cells, until]
+        if line is not None:
+            lines.append("".join(line[0]))
+
+
+def preview_text(section_xmls, limit=PREVIEW_LIMIT):
+    """구역 XML(bytes)들로 Preview/PrvText.txt 내용(bytes, UTF-8, CRLF)을 만든다.
+
+    바깥 문단마다 한 줄, 그 문단에 놓인 표는 행마다 '<칸><칸>' 한 줄로 쓴다
+    (한컴이 쓰는 꼴). 앞에서부터 limit 자를 넘지 않는 줄까지만 넣는다.
+    """
+    import xml.etree.ElementTree as ET
+    lines = []
+    for data in section_xmls:
+        root = ET.fromstring(data)
+        parents = {child: parent for parent in root.iter() for child in parent}
+        for p in root.iter(_HP + "p"):
+            if _nearest(p, "p", parents) is None:     # 표·글상자 안 문단은 표 줄에서 쓴다
+                _preview_paragraph(p, parents, lines)
+    out = ""
+    for line in lines:
+        if len(out) + len(line) + 2 > limit:
+            if not out:                       # 첫 줄부터 넘치면 그 줄을 자른다
+                out = line[:limit]
+            break
+        out += line + "\r\n"
+    return out.encode("utf-8")
+
+
+def png_size(data):
+    """PNG 머리(IHDR)에서 (너비, 높이). PNG가 아니면 None."""
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        return None
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+
+def blank_png(width=724, height=1024):
+    """흰 바탕 PNG(표준 라이브러리만). 한컴 미리보기 그림 자리에 쓴다."""
+    import struct
+    import zlib
+
+    def chunk(kind, body):
+        return (struct.pack(">I", len(body)) + kind + body
+                + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF))
+
+    row = b"\x00" + b"\xff" * (3 * width)
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(row * height, 9))
+            + chunk(b"IEND", b""))

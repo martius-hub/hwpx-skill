@@ -45,7 +45,7 @@ cd hwpx-skill
 SKILL.md                  스킬 정의(언제 쓰는가, 규칙, 스크립트 사용법, 공문서 표기 규칙)
 scripts/
   make_hwpx.py            새 문서 생성(고정 서식: 본문 12pt, 제목 16pt 굵게, doc_type simple/formal/report)
-  fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할 무관, 치환 사전검증 게이트 내장)
+  fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할·빈칸 컨트롤 무관, 치환 사전검증 게이트, 미리보기 갱신)
   make_hwpx_blocks.py     표·항목 깊이·쪽 나누기가 있는 글 문서 생성(표준 라이브러리만)
   fill_cells_hwpx.py      표 칸·문단을 주소(S0.T1.R2.C1)로 채우기(표준 라이브러리만)
   check_hwpx.py           서식 번호 참조·표 칸 수·남은 ○○ 검사(표준 라이브러리만)
