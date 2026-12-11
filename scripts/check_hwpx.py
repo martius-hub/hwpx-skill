@@ -42,6 +42,8 @@ def structure(root):
         attrs = e.attrib.items()
         if e.tag.endswith("fieldBegin"):      # 누름틀의 수정 표시(dirty)는 서식이 아니다
             attrs = [(k, v) for k, v in attrs if k != "dirty"]
+        elif e.tag.endswith(("}imgDim", "}imgClip")):   # 그림을 바꾸면 원본 그림 크기·자르기가 따라 바뀐다
+            attrs = []
         out.append(e.tag + str(sorted(attrs)))
     return out
 

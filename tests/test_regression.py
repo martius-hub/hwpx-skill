@@ -823,3 +823,152 @@ class Regression(unittest.TestCase):
             self.assertIn(found, out)
         for absent in ('991399-1234567', '4111-1111-1111-1112', '123-45-67890'):
             self.assertNotIn(absent + ' |', out)
+
+    def make_spec_doc(self, blocks, name='doc.hwpx'):
+        spec = self.dir / (name + '.json')
+        spec.write_text(json.dumps({'blocks': blocks}, ensure_ascii=False), encoding='utf-8')
+        doc = self.dir / name
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        return doc
+
+    def test_redact_masks_numbers_and_rechecks(self):
+        doc = self.make_spec_doc([
+            '담당 홍길동(010-1234-5678, gildong@school.kr)', '주민등록번호 900101-1234567',
+            {'table': {'rows': [['계좌', '신한은행 110-123-456789'], ['전화', '02-123-4567']]}},
+            '문서번호 2026-12-1234567, 날짜 2026. 12. 11.'])
+        dry = json.loads(self.run_ok('redact_hwpx.py', doc, '--dry-run'))
+        self.assertEqual(dry['masked'], 5)
+        out = self.dir / 'masked.hwpx'
+        report = json.loads(self.run_ok('redact_hwpx.py', doc, out))
+        self.assertTrue(report['saved'])
+        self.assertEqual(report['remaining'], [])
+        from doc_lines import lines
+        text = '\n'.join(lines(str(out)))
+        for gone in ('1234-5678', 'ildong@', '1234567,', '110-123-', '02-123-'):
+            self.assertNotIn(gone, text.replace('2026-12-1234567,', ''))
+        for kept in ('010-●●●●-5678', '900101-●●●●●●●', '2026-12-1234567', '456789'):
+            self.assertIn(kept, text)
+        with zipfile.ZipFile(out) as z:
+            self.assertNotIn('1234-5678', z.read('Preview/PrvText.txt').decode('utf-8'))
+        qa = json.loads(self.run_ok('qa_hwpx.py', out, '--origin', doc))
+        self.assertTrue(qa['ok'], qa['errors'])
+        only = json.loads(self.run_ok('redact_hwpx.py', doc, '--dry-run', '--rules', 'email'))
+        self.assertEqual([f['rule'] for f in only['found']], ['email'])
+
+    def test_memo_manual_and_lint(self):
+        doc = self.make_spec_doc(['2026-12-11 회의를 개최함', '금 13,500원 지급'])
+        memos = self.dir / 'memos.json'
+        memos.write_text(json.dumps([{'anchor': '회의를 개최함', 'text': '첫 줄\n둘째 줄'}], ensure_ascii=False),
+                         encoding='utf-8')
+        out = self.dir / 'memo.hwpx'
+        report = json.loads(self.run_ok('memo_hwpx.py', doc, out, memos))
+        self.assertEqual(report['placed'][0]['number'], 1)
+        with zipfile.ZipFile(out) as z:
+            section = z.read('Contents/section0.xml').decode('utf-8')
+            header = z.read('Contents/header.xml').decode('utf-8')
+        self.assertIn('type="MEMO"', section)
+        self.assertIn('<hp:t>둘째 줄</hp:t>', section)
+        self.assertIn('fieldEnd', section)
+        self.assertIn('memoPr', header)
+        self.assertNotIn('memoShapeIDRef="0"', section)
+        from doc_lines import lines
+        self.assertEqual(lines(str(out))[:2], ['2026-12-11 회의를 개최함', '금 13,500원 지급'])   # 본문 글은 그대로
+        lint = json.loads(self.run_ok('gonmun_lint.py', '--hwpx', out, '--format', 'json'))
+        self.assertEqual(len(lint['findings']), 2)                # 메모 글은 검수 대상이 아니다
+        out2 = self.dir / 'lint-memo.hwpx'
+        report = json.loads(self.run_ok('memo_hwpx.py', doc, out2, '--lint'))
+        self.assertEqual([p['anchor'] for p in report['placed']], ['2026-12-11', '금 1'])
+        self.assertTrue(json.loads(self.run_ok('qa_hwpx.py', out2))['ok'])
+        memos.write_text(json.dumps([{'anchor': '없는 문구', 'text': 'x'}], ensure_ascii=False), encoding='utf-8')
+        out3 = self.dir / 'none.hwpx'
+        self.assertEqual(run('memo_hwpx.py', doc, out3, memos).returncode, 2)
+        self.assertFalse(out3.exists())
+
+    def test_fill_cells_adds_rows(self):
+        doc = self.make_spec_doc([{'table': {'header_row': True, 'rows': [['번호', '이름'], ['1', '']]}}])
+        data, out = self.dir / 'rows.json', self.dir / 'rows.hwpx'
+        data.write_text(json.dumps({'cells': {'S0.T0.R1.C1': '홍길동'},
+                                    'rows': {'S0.T0': {'after': 1, 'values': [['2', '김철수'], ['3']]}}},
+                                   ensure_ascii=False), encoding='utf-8')
+        self.run_ok('fill_cells_hwpx.py', 'fill', doc, out, data)
+        listing = self.run_ok('fill_cells_hwpx.py', 'inspect', out)
+        self.assertRegex(listing, r'S0\.T0\.R2\.C1\s+\[칸\] 김철수')
+        self.assertRegex(listing, r'S0\.T0\.R3\.C0\s+\[칸\] 3')
+        with zipfile.ZipFile(out) as z:
+            section = z.read('Contents/section0.xml').decode('utf-8')
+        self.assertIn('rowCnt="4"', section)
+        self.assertTrue(json.loads(self.run_ok('qa_hwpx.py', out))['ok'])
+        merged = self.make_spec_doc([{'table': {'rows': [[{'text': '합침', 'rowspan': 2}, 'a'], ['b']]}}], 'm.hwpx')
+        data.write_text(json.dumps({'rows': {'S0.T0': {'after': 0, 'values': [['x', 'y']]}}}), encoding='utf-8')
+        result = run('fill_cells_hwpx.py', 'fill', merged, self.dir / 'm2.hwpx', data)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('세로로 합친', result.stderr)
+
+    def test_seal_places_floating_picture(self):
+        doc = self.make_spec_doc([{'text': '○○초등학교장 (인)', 'align': 'center'}])
+        seal = self.dir / 'seal.png'
+        seal.write_bytes(blank_png(40, 40))
+        out = self.dir / 'sealed.hwpx'
+        report = json.loads(self.run_ok('seal_hwpx.py', doc, out, seal, '--size-mm', '12'))
+        self.assertEqual(report['mode'], 'right')
+        self.assertEqual(report['width_mm'], 12)
+        with zipfile.ZipFile(out) as z:
+            section = z.read('Contents/section0.xml').decode('utf-8')
+            hpf = z.read('Contents/content.hpf').decode('utf-8')
+            self.assertEqual(z.read(report['entry']), seal.read_bytes())
+        self.assertIn('textWrap="IN_FRONT_OF_TEXT"', section)
+        self.assertIn('treatAsChar="0" affectLSpacing="0" flowWithText="0" allowOverlap="1"', section)
+        self.assertIn(f'href="{report["entry"]}"', hpf)
+        self.assertTrue(json.loads(self.run_ok('qa_hwpx.py', out))['ok'])
+        missing = run('seal_hwpx.py', doc, self.dir / 'no.hwpx', seal, '--anchor', '서명')
+        self.assertEqual(missing.returncode, 2)
+        self.assertFalse((self.dir / 'no.hwpx').exists())
+        text = self.dir / 'not-image.png'
+        text.write_text('<html>', encoding='utf-8')
+        self.assertNotEqual(run('seal_hwpx.py', doc, self.dir / 'no.hwpx', text).returncode, 0)
+
+    def test_image_replace_keeps_frame(self):
+        src = SCRIPTS.parent / 'templates' / 'press-release.hwpx'
+        images = json.loads(self.run_ok('image_hwpx.py', 'list', src))['images']
+        self.assertEqual(images[1]['id'], 'image2')
+        logo = self.dir / 'logo.jpg'
+        shutil.copy(src, self.dir / 'src.hwpx')
+        with zipfile.ZipFile(src) as z:
+            logo.write_bytes(z.read('BinData/image1.JPG'))
+        mapping = self.dir / 'map.json'
+        mapping.write_text(json.dumps({'image2': 'logo.jpg'}), encoding='utf-8')
+        out = self.dir / 'swapped.hwpx'
+        report = json.loads(self.run_ok('image_hwpx.py', 'replace', src, out, mapping))
+        self.assertEqual(report['replaced'][0]['file'], 'BinData/image2.jpg')
+        with zipfile.ZipFile(out) as z:
+            names = z.namelist()
+            hpf = z.read('Contents/content.hpf').decode('utf-8')
+            section = z.read('Contents/section0.xml').decode('utf-8')
+        self.assertIn('BinData/image2.jpg', names)
+        self.assertNotIn('BinData/image2.PNG', names)
+        self.assertIn('href="BinData/image2.jpg" media-type="image/jpeg"', hpf)
+        self.assertIn('dimwidth="90000" dimheight="18000"', section)
+        qa = json.loads(self.run_ok('qa_hwpx.py', out, '--origin', src))
+        self.assertTrue(qa['ok'], qa['errors'])
+        mapping.write_text(json.dumps({'image99': 'logo.jpg'}), encoding='utf-8')
+        self.assertEqual(run('image_hwpx.py', 'replace', src, self.dir / 'x.hwpx', mapping).returncode, 2)
+        self.assertFalse((self.dir / 'x.hwpx').exists())
+
+    def test_pua_and_pasted_markdown(self):
+        from pua import map_pua
+        self.assertEqual(map_pua(' 제목 \U000F012B \U000F0289\U000F0298 '), '■ 제목 (인) ⑯ ❶')
+        md = self.dir / 'draft.md'
+        md.write_text('# 제목​\n\n본문입니다【4:0†source】 \\*\\*강조\\*\\* 【붙임】 [1]\n', encoding='utf-8')
+        spec = json.loads(self.run_ok('make_hwpx_blocks.py', md, '--print-spec'))
+        flat = json.dumps(spec, ensure_ascii=False)
+        self.assertNotIn('​', flat)
+        self.assertNotIn('source', flat)
+        self.assertIn('【붙임】 [1]', flat)
+        self.assertNotIn('\\\\*', flat)
+        doc = self.make_spec_doc(['결재 \U000F012B'])
+        from doc_lines import lines
+        self.assertIn('결재 (인)', lines(str(doc)))
+        sealed = self.dir / 'pua-seal.hwpx'
+        seal = self.dir / 's.png'
+        seal.write_bytes(blank_png(10, 10))
+        self.run_ok('seal_hwpx.py', doc, sealed, seal)              # PUA "(인)"도 찾는다

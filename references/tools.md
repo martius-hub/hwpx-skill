@@ -17,6 +17,30 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,numbers,pri
 
 사용자가 넣으라고 준 문장이나 양식 원래의 표기에서 나온 것은 고치지 않고 목록으로만 알린다.
 
+## 개인정보 번호 가리기: scripts/redact_hwpx.py
+
+```bash
+python3 scripts/redact_hwpx.py 문서.hwpx --dry-run                 # 가릴 곳만 보기
+python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--rules rrn,phone,email,card,account,passport,driver,brn] [--mask ●]
+```
+
+- 서식을 그대로 두고 번호의 숫자·글자만 같은 수의 `●`로 바꾼다. 주민·외국인등록번호는 뒤 7자리, 전화는 가운데 자리, 전자우편은 첫 글자 뒤 로컬 부분, 카드는 가운데 8자리, 계좌는 끝 묶음 앞, 사업자번호는 뒤 5자리.
+- 본문·표·글상자·머리말·꼬리말·각주·메모, 문단 밖 글(문서 정보), 모든 속성값(누름틀 안내문, 하이퍼링크)을 본다. run이 갈라 놓은 번호도 문단 글을 이어서 찾는다. 미리보기 글·그림은 새로 만든다.
+- 저장한 뒤 다시 읽어 검사하고, 남은 번호가 있으면 결과를 지우고 exit 2. 이름·주소와 그림 속 글자는 가리지 않는다(결과의 `images` 수를 보고 사람이 본다). `privacy` 점검(위)은 찾기만 하고, 이 도구는 가린 사본을 만든다.
+- 규칙은 kordoc(MIT) `src/redact-rules.ts`, 동작은 `src/redact-hwpx.ts`를 간추려 옮겼다(`scripts/pii_rules.py`).
+
+## 점검 지적을 한글 메모로: scripts/memo_hwpx.py
+
+```bash
+python3 scripts/memo_hwpx.py 문서.hwpx 검토본.hwpx --lint [--writing] [--author 검토자]
+python3 scripts/memo_hwpx.py 문서.hwpx 검토본.hwpx memos.json   # [{"anchor": "문구", "text": "메모", "occurrence": 0}]
+```
+
+- 본문 글·서식은 그대로 두고 문구 앞뒤에 한글 메모 필드를 끼운다. 받는 사람은 한글의 메모 창에서 지적과 제안을 본다. "이 문서 점검해 줘"에 JSON 목록 대신 검토본으로 답할 때 쓴다.
+- `--lint`는 `gonmun_lint.py`(공문 표기) 지적을, `--writing`을 더하면 `slop_lint.py`(AI 문체) 지적도 그 문구에 단다. 찾지 못한 지적은 `skipped`로 알린다. 직접 준 memos.json에서 문구를 찾지 못하면 저장하지 않고 exit 2.
+- 메모 모양이 없는 문서에는 한글 기본 메모 모양을 넣는다. 메모를 단 문단은 줄 배치 캐시를 지운다. 메모가 구조를 바꾸므로 `qa_hwpx.py --origin` 대신 `qa_hwpx.py 검토본.hwpx`로 확인한다. 메모 글은 검수기·미리보기 글에 섞이지 않는다.
+- 메모 XML 꼴은 kordoc(MIT) `src/form/memo.ts`(한글 저장본과 같은 꼴)를 옮겼다.
+
 ## 구형 .hwp 양식 변환: scripts/hwp2hwpx.py
 
 ```bash

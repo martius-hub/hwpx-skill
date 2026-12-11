@@ -1,4 +1,4 @@
-# 양식 채우기 상세: fill_hwpx.py, fill_cells_hwpx.py, fill_fields_hwpx.py
+# 양식 채우기 상세: fill_hwpx.py, fill_cells_hwpx.py, fill_fields_hwpx.py, seal_hwpx.py, image_hwpx.py
 
 SKILL.md의 요약을 넘는 동작·옵션을 정리한다.
 
@@ -36,6 +36,21 @@ map.json: `{"cells": {"S0.T0.R1.C1": "3학년 2반", "S0.P5": "문단 전체를 
 - 미리보기를 채운 글로 다시 만든다(`PrvText.txt`는 새 글, `PrvImage.png`는 같은 크기 흰 쪽). 원본 양식의 썸네일이 결과에 남지 않는다.
 - 바꾼 문단의 줄 배치 캐시만 지우고, 표·글상자를 품은 문단의 캐시는 둔다.
 
+### 표에 행 더하기 (fill_cells_hwpx.py의 rows)
+
+명단·참석자·물품 목록이 양식 표의 행보다 많을 때 쓴다.
+
+```json
+{"cells": {"S0.T1.R2.C1": "홍길동"},
+ "rows":  {"S0.T1": {"after": 2, "values": [["2", "김철수", "3-2"], ["3", "이영희", "3-1"]]}}}
+```
+
+- `after` 행(`inspect`의 `R2`)을 본떠 바로 아래에 `values`의 줄 수만큼 행을 더한다. 칸은 왼쪽부터 차례로 채우고, 값이 모자라면 빈칸이다. 새 행은 본뜬 행의 칸 너비·테두리·글자 모양을 그대로 쓴다.
+- 표의 행 수(`rowCnt`), 아래 행 주소(`rowAddr`), 표 높이를 고치고 표를 담은 문단의 줄 배치 캐시를 지운다.
+- 세로로 합친 칸이 그 행에 걸치거나, 그 행 칸에 표·그림·누름틀 같은 개체가 있으면 더하지 않고 exit 2(kordoc(MIT) `src/roundtrip/table-rows.ts`의 보수적 규칙).
+- `replace`·`cells`를 먼저 원래 주소로 채운 뒤 행을 더한다. 더한 행 아래의 칸 주소는 그만큼 밀린다.
+- 행을 더하면 표 구조가 바뀌므로 `qa_hwpx.py --origin`은 구조 차이를 알린다. 이때는 `--origin` 없이 `qa_hwpx.py 결과.hwpx --render out/`로 확인한다.
+
 ## 누름틀을 이름으로 채우기: scripts/fill_fields_hwpx.py
 
 한글의 누름틀(클릭하여 입력, `CLICK_HERE` 필드)이 있는 양식을 채운다. 표준 라이브러리만 쓴다.
@@ -59,3 +74,32 @@ python3 scripts/fill_fields_hwpx.py fill 양식.hwpx 양식_작성.hwpx values.j
 | `gian-simple.hwpx` | 간이기안문(별지 제2호서식) | 생산등록번호·등록일·결재일·공개구분·결재직위1~4·협조자·제목·요약설명·작성일·작성기관 | `examples/forms/gian-simple-fields.json` |
 
 예시 값 파일을 복사해 고친 뒤 `fill`로 채우고 `qa_hwpx.py 결과.hwpx --origin templates/standard-forms/gian.hwpx --official`로 확인한다. 모르는 번호·이름은 `○○`로 남긴다. 서식 파일은 rhwp(MIT, Copyright 2025-2026 Edward Kim)의 표준 기안문 자산을 kordoc을 거쳐 가져왔다.
+
+## 도장·서명 그림 놓기: scripts/seal_hwpx.py
+
+```bash
+python3 scripts/seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png [--anchor "(인)"] [--occurrence 0]
+                             [--size-mm 15] [--mode auto|overlap|right] [--dx-mm 0] [--dy-mm 0]
+```
+
+- "(인)"·"서명 또는 인" 같은 문구를 찾아 그 문단에 글 앞에 떠 있는 그림으로 놓는다(글자처럼 취급 안 함, 글과 함께 움직이지 않음, 겹침 허용). 표 칸이나 쪽이 그림 크기만큼 늘어나지 않는다. 한컴 PUA로 저장된 네모 "(인)" 기호도 찾는다.
+- 가로 자리는 글자 폭(한글 1em, 영문·숫자·빈칸 0.5em)으로 어림하고 가운데·오른쪽 정렬, 표 칸의 왼쪽 열 너비, 여러 줄 문단을 반영한다. `overlap`은 문구 위에 겹치고 `right`는 오른쪽 옆에 둔다(`auto`는 자리가 있으면 `right`).
+- 표 칸 안 문구는 한컴 기준(가로 위치를 단 왼쪽에서 잼)으로 자리를 잡는다. rhwp 렌더는 칸 왼쪽에서 재므로 `--render` 그림에서는 도장이 오른쪽으로 밀려 보이거나 잘릴 수 있다. 칸 안 도장은 한컴에서 한 번 열어 확인한다.
+- 결과 JSON의 `warnings`(탭, 여러 줄, 표 안 표 등)를 보고 `--dx-mm`/`--dy-mm`로 보정한다. 크기 기본은 글자 크기의 1.6배(7~18mm), 그림 비율은 유지한다.
+- 그림은 `BinData/imageN.확장자`로 넣고 `content.hpf`에 올린다. PNG·JPEG·GIF·BMP만, 파일 내용으로 형식을 확인한다. 투명 배경 PNG를 권한다.
+- 그림을 더하면 구조가 바뀌므로, 양식을 채운 결과를 `qa_hwpx.py --origin`으로 먼저 확인한 다음 도장을 놓고 `qa_hwpx.py 날인본.hwpx --render out/`로 본다.
+- 도장·서명 그림은 사용자가 준 것만 쓴다.
+- 배치 규칙은 kordoc(MIT) `src/form/seal.ts`와, 그것이 이식한 claw-hwp(MIT, DoHyun468)의 한컴 검증 속성 조합을 옮겼다.
+
+## 그림 바꾸기: scripts/image_hwpx.py
+
+```bash
+python3 scripts/image_hwpx.py list 문서.hwpx                       # id·파일·형식·픽셀·문서 안 크기·설명
+python3 scripts/image_hwpx.py replace 문서.hwpx 새문서.hwpx map.json  # {"image1": "우리기관_로고.png"}
+```
+
+- 그림 틀(문서 안 크기·자리·글 감싸기)은 그대로 두고 그림만 바꾼다. 형식이 바뀌면 `BinData` 파일 확장자와 `content.hpf`의 href·media-type을 함께 고친다.
+- 그 그림을 쓰는 개체마다 원본 그림 크기(`imgDim`)와 자르기(`imgClip`)를 새 그림 전체로 맞추고, 한컴이 쓰는 그림 설명("원본 그림의 이름…")도 새 파일 이름으로 바꾼다. `check_hwpx.py`의 원본 대조는 `imgDim`·`imgClip` 차이를 서식 변경으로 치지 않는다.
+- 틀과 새 그림의 가로세로 비율이 2% 넘게 다르면 `warnings`로 알린다. 비율이 같은 그림을 쓰거나 한글에서 그림 비율을 다시 맞춘다.
+- 보도자료 견본(`templates/press-release.hwpx`)의 행정안전부 상징·슬로건은 이것으로 사용자 기관 것으로 바꾸거나, 쓸 것이 없으면 한글에서 지운다.
+- 동작은 kordoc(MIT) `src/roundtrip/image-swap-hwpx.ts`를 옮겼다.

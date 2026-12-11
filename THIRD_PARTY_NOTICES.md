@@ -118,6 +118,20 @@ thresholds and word lists:
   gender and unit tail patterns of `src/form/match.ts`.
 - `references/gongmun.md` 「보고서·계획서 구성」 — summarized from `docs/gongmun-logic.md`.
 - `scripts/fill_fields_hwpx.py` — click-here (누름틀) field reading and filling from `src/form/click-here.ts`.
+- `scripts/redact_hwpx.py`, `scripts/pii_rules.py` — format-preserving masking of number-type PII with a
+  re-scan, simplified from `src/redact-hwpx.ts` and `src/redact-rules.ts` (names and addresses not ported).
+- `scripts/memo_hwpx.py` — Hancom memo field XML (fieldBegin type MEMO, memoPr defaults) from `src/form/memo.ts`.
+- `scripts/seal_hwpx.py` — floating seal placement from `src/form/seal.ts`. kordoc ported the floating
+  picture attributes from claw-hwp (MIT, Copyright (c) 2026 DoHyun468);
+  its license text is retained in kordoc `THIRD_PARTY/claw-hwp.LICENSE` and here in
+  [`licenses/claw-hwp-LICENSE.txt`](licenses/claw-hwp-LICENSE.txt).
+- `scripts/image_hwpx.py` — picture swap rules (imgDim/imgClip, manifest href) from
+  `src/roundtrip/image-swap-hwpx.ts`.
+- `scripts/fill_cells_hwpx.py` `rows` — table row insertion and its safety gates from
+  `src/roundtrip/table-rows.ts`.
+- `scripts/make_hwpx_blocks.py` `clean_pasted` — from `src/hwpx/paste-clean.ts`.
+- `scripts/pua.py` — Hancom PUA symbol table from `src/shared/pua.ts` and `src/shared/symbol-fonts.ts`;
+  kordoc took the verified table from rhwp (MIT, Edward Kim) `map_pua_bullet_char`.
 - `scripts/gosu/tools/check_privacy.py` — the resident-number birthdate check, partly masked and
   unseparated resident numbers, card (Luhn), account, passport, driver's license, business-number
   checksum and +82 phone patterns, simplified from `src/redact-rules.ts`.

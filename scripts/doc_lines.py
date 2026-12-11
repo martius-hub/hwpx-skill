@@ -5,6 +5,7 @@
 칸 합치기는 칸 주소(cellAddr)대로 자리를 잡고, 합쳐져 가려진 자리는 빈 칸으로 둔다.
 본문 문단의 단계(문단 모양의 왼쪽 여백)는 줄 앞 빈칸 두 칸씩으로 되살린다(Markdown 목록 들여쓰기처럼).
 .md/.txt 는 그대로 읽는다. 머리말·꼬리말은 싣지 않는다.
+한컴 PUA 기호(글머리표, 네모 안 인 등)는 표시값으로 편다(pua.py).
 
 lines(path)  -> 줄 목록(str)
 blocks(lines) -> [{"type": "text", "text", "line"} | {"type": "table", "rows", "line"}]
@@ -13,6 +14,7 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 import zipfile
+from pua import map_pua
 
 HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 HH = "{http://www.hancom.co.kr/hwpml/2011/head}"
@@ -33,7 +35,7 @@ def _para_text(p, keep_spaces=False):
                 if ch.tag in SPACE_CONTROLS:
                     out.append("\t" if keep_spaces and ch.tag == HP + "tab" else " ")
                 out.append(ch.tail or "")
-    text = "".join(out)
+    text = map_pua("".join(out))     # 한컴 PUA 기호(글머리표·"(인)" 등)를 표시값으로
     if keep_spaces:
         return text.rstrip() if text.strip() else ""
     return re.sub(r"[ \t\u00a0\u3000]+", " ", text).strip()

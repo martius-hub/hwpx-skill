@@ -10,6 +10,7 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
   1. 가. 1) 가) (1) (가) ①   공문 항목 기호. 기호 종류로 깊이(0~6)를 정하고, 기호 뒤 줄바꿈은 내어쓰기
   - 항목 / * 항목   글머리 '-' 항목. 앞 공백 2칸마다 한 단계 깊게
   **굵게**          굵은 글자(문단 안 일부만)
+  AI 채팅에서 붙여 넣은 흔적(폭 없는 공백, 【4:0†source】 인용 표시, \*\*이스케이프된 굵게\*\*)은 먼저 지운다
   | 표 | 머리 |      파이프 표. 둘째 줄이 |---| 이면 첫 줄은 머리 행, :---: 은 가운데, ---: 은 오른쪽
                     칸 안의 | 는 \| 로, 칸 안 줄바꿈은 <br> 로 쓴다(칸 전체를 **…** 로 감싸면 굵게)
   <!-- pagebreak --> 또는 \newpage    쪽 나누기
@@ -97,8 +98,40 @@ def md_cell(c):
     return {"text": text, "bold": True} if whole else text
 
 
+# 생성형 AI 채팅창에서 붙여 넣은 원고의 흔적. kordoc(MIT) src/hwpx/paste-clean.ts를 옮겼다:
+# 폭 없는 공백·BOM(이모지를 잇는 \u200d는 남김), "【4:0†source】" 같은 인용 표시(†가 든 것만, 【붙임】은 남김),
+# 양쪽이 다 이스케이프된 굵게 짝 "\*\*강조\*\*". 숫자 각주 "[1]"과 코드 펜스 안은 건드리지 않는다.
+_INVISIBLE = re.compile("[\u200b\u200c\u2060\ufeff]")
+_CITATION = re.compile(r"[ \t]?【[^【】†\n]*†[^【】\n]*】")
+_ESCAPED_BOLD = re.compile(r"(?<![\\*])\\\*\\\*(?=[^\s\\*<])([^\\\n<]+?)(?<=[^\s\\*>])\\\*\\\*(?!\\\*)")
+
+
+def clean_pasted(md):
+    """붙여 넣은 원고의 흔적을 지운 원고와 지운 수."""
+    removed = 0
+    fence = None
+    out = []
+    for line in md.split("\n"):
+        f = re.match(r"^\s*(```+|~~~+)", line)
+        if f:
+            mark = f.group(1)[0]
+            fence = mark if fence is None else (None if fence == mark else fence)
+            out.append(line)
+            continue
+        if fence is not None:
+            out.append(line)
+            continue
+        line, a = _INVISIBLE.subn("", line)
+        line, b = _CITATION.subn("", line)
+        line, c = _ESCAPED_BOLD.subn(r"**\1**", line)
+        removed += a + b + c
+        out.append(line)
+    return "\n".join(out), removed
+
+
 def markdown_to_spec(md, title=None):
-    """Markdown 원고를 make_hwpx_blocks 명세(dict)로 바꾼다."""
+    """Markdown 원고를 make_hwpx_blocks 명세(dict)로 바꾼다. 붙여 넣은 흔적은 먼저 지운다(clean_pasted)."""
+    md, _removed = clean_pasted(md)
     blocks, lines, i, blank_run, in_code = [], md.replace("\r\n", "\n").split("\n"), 0, 0, False
     doc_title = title
     while i < len(lines):
