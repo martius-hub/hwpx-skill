@@ -29,10 +29,35 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 ## 준비
 
 - 스크립트 경로 `scripts/...` 는 이 저장소 루트 기준이다. 작업 폴더가 다르면 절대 경로로 쓴다.
-- 대부분의 도구는 처음 한 번 `pip install lxml Pillow resvg-py python-hwpx` 가 필요하다(시스템 Python이면 `--break-system-packages`). `make_hwpx_blocks.py`, `fill_cells_hwpx.py`, `check_hwpx.py` 는 표준 라이브러리만 쓴다.
+- 대부분의 도구는 처음 한 번 `pip install -r requirements.txt` 가 필요하다(시스템 Python이면 `--break-system-packages`). `make_hwpx_blocks.py`, `fill_cells_hwpx.py`, `check_hwpx.py`, `verify_hwpx.py`, `qa_hwpx.py` 는 표준 라이브러리만 쓴다.
 - 렌더링(`render_hwpx.py`)과 HWP 변환(`convert_hwp.py`)은 Node.js 18+ 가 필요하다. rhwp 렌더에서 쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 있어야 한다. 한국어 글꼴이 없는 리눅스에서는 PNG의 숫자·기호가 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다([rhwp 호환성](references/rhwp-compatibility.md)).
 - `convert_hwp_hancom.ps1`, `hancom_worker.py` 는 Windows + 한컴 설치 환경 전용이다.
 - Windows에서 깊은 폴더(전체 경로 약 180자 이상)에 받으면 git 내부 파일(`.git/objects/pack/pack-<해시>.keep`, 저장소 폴더 기준 약 80자) 경로가 260자를 넘어 `Filename too long`으로 clone이 실패한다. `C:\work`처럼 짧은 경로에 받거나 `git -c core.longpaths=true clone --depth 1 ...`로 받는다(저장소 안 파일 경로는 가장 긴 것이 44자다).
+
+## 무엇을 쓸까 (요청 → 스크립트 → 검증)
+
+먼저 이 표에서 하나를 고른다. 자세한 사용법은 아래 "스크립트" 절과 `references/`에 있다.
+
+| 요청 | 쓸 스크립트 | 검증 |
+|---|---|---|
+| 글만 있는 짧은 공문·보고(양식 없음) | `make_hwpx.py spec.json` | `qa_hwpx.py 결과.hwpx` |
+| 표·칸 합치기·항목 깊이·쪽 나누기가 있는 글 문서 | `make_hwpx_blocks.py spec.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
+| SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |
+| "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
+| 양식(.hwpx)의 `○○` 같은 자리 표시 글자 바꾸기 | `fill_hwpx.py 양식.hwpx pairs.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
+| 양식의 빈 표 칸(라벨 옆 칸) 채우기 | `fill_cells_hwpx.py inspect` → `fill` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
+| 구형 `.hwp` 양식 | `hwp2hwpx.py 양식.hwp` 후 위 채우기 | `qa_hwpx.py 양식.hwpx` |
+| 받은 문서 점검·공문 표기 검수 | `qa_hwpx.py 문서.hwpx --official --review` | (점검 결과 자체가 산출물) |
+
+### 기존 문서 읽기·분석
+
+받은 `.hwpx`의 내용을 볼 때는 쓰임에 맞는 하나만 쓴다.
+
+- 치환 키를 뽑을 문단 글자: `python3 scripts/map_preflight.py dump 양식.hwpx` (보이는 그대로, `fill_hwpx.py` 키로 그대로 쓴다)
+- 표 칸·문단 주소: `python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx` (`S0.T1.R2.C1` 꼴, `fill_cells_hwpx.py fill`에 쓴다)
+- 라벨 옆 빈칸 후보: `python3 scripts/fill_cells_hwpx.py preview 양식.hwpx labels.json` (읽기 전용)
+- 예시 문서의 문단 종류·글꼴: `python3 scripts/like_hwpx.py 예시.hwpx --show`
+- 두 문서의 글자 차이: `python3 scripts/difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md`
 
 ## 스크립트
 
@@ -52,44 +77,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 대항목(`1.`, `2.` ...)은 굵게 처리되고 앞에 빈 줄이 자동으로 들어간다. 문단 서식: 문자열 대신 `{"text": "...", "style": "title"}`로 지정. `title`(16pt 굵게, 가운데, 문서 제목용), `bold`(본문 굵게, 항목 머리용), `center`(본문 가운데), 생략 시 본문 12pt. 제목 문단에는 반드시 `title`을 쓴다.
 
-### 정식 공문서 (두문-본문-결문): doc_type "formal"
-
-외부 기관에 보내는 정식 공문이면 `"doc_type": "formal"`과 필드를 채운다. 모르는 값은 ○○로 둔다.
-
-```json
-{
-  "output": "공문.hwpx",
-  "doc_type": "formal",
-  "org": "oo초등학교",
-  "doc_number": "oo-2026-123호",
-  "date": "2026. 12. 10.",
-  "recipient": "교육장",
-  "reference": "교무기획부장",
-  "subject": "겨울방학 안전교육 계획 보고",
-  "paragraphs": ["1. ...", "  가. ..."],
-  "attachments": ["안전교육 시간표 1부"],
-  "signatory": "교장 ooo"
-}
-```
-
-기관명이 문서 상단 제목으로 들어가고, 문서번호·시행일자·수신·참조·제목 두문, 붙임·끝.·날짜·직인 결문이 자동으로 붙는다.
-
-### 내부 보고자료: doc_type "report"
-
-내부용 보고서·보고자료면 `"doc_type": "report"`. 제목 + 보고일자/보고자 머리, 본문, "끝."으로 끝난다.
-
-```json
-{
-  "output": "보고서.hwpx",
-  "doc_type": "report",
-  "title": "겨울방학 안전교육 추진 보고서",
-  "date": "2026. 12. 10.",
-  "author": "김교사",
-  "paragraphs": ["1. 개요", "  가. ...", "2. 추진 내용", "3. 향후 계획", "4. 특이사항: 없음"]
-}
-```
-
-본문 항목은 보통 1. 개요 → 2. 추진 내용 → 3. 향후 계획 → 4. 특이사항 순서로 잡는다.
+정식 공문(두문-본문-결문)은 `"doc_type": "formal"`, 내부 보고자료는 `"doc_type": "report"`. 필드와 예시는 [make_hwpx 명세](references/make-hwpx-spec.md).
 
 ### 표·단계가 있는 글 문서: scripts/make_hwpx_blocks.py
 
@@ -115,36 +103,8 @@ SWOT, 조직도, 로드맵, 월별 일정표, 막대·꺾은선 그래프, 순�
 python3 scripts/hwpx_diagrams.py spec.json
 ```
 
-spec 형식·블록 종류·옵션은 스크립트 맨 위 docstring에 전부 있다. 뼈대:
+spec 형식·블록 종류·옵션은 스크립트 맨 위 docstring에 전부 있다. 뼈대 예시와 preset·theme·캡션·lint 규칙은 [도식 명세](references/diagrams.md). 수치는 받은 자료의 숫자만 쓰고, 없는 값은 `○○`.
 
-```json
-{
-  "output": "계획.hwpx",
-  "preset": "formal",
-  "theme": "navy-amber",
-  "running_head": "2027 ○○ 사업 계획",
-  "blocks": [
-    {"type": "cover", "title": "문서 제목", "org": "기관", "date": "2027. 2."},
-    {"type": "page_break"},
-    {"type": "chapter", "num": "Ⅰ", "title": "사업 개요"},
-    {"type": "section", "num": 1, "title": "추진 체계"},
-    {"type": "org", "top": ["운영 위원회", "교장, 교감"], "children": [["실행 팀", "▸⇥할 일"]]},
-    {"type": "swot", "s": ["강점"], "w": ["약점"], "o": ["기회"], "t": ["위협"],
-     "strategy": {"SO": "...", "ST": "...", "WO": "...", "WT": "..."}},
-    {"type": "roadmap", "phases": [["3~4월", "준비", ["할 일"], "이정표"], ["5~7월", "운영", ["할 일"], "이정표"]]},
-    {"type": "gantt", "months": ["3", "4", "5"], "rows": [["준비", "내용", ["3", "4"]]]},
-    {"type": "bars", "items": [["3~4학년", [46.0, 63.0]]], "unit": "%", "series": ["3월", "12월"]},
-    {"type": "colchart", "labels": ["2025", "2026"], "series": [[41.3, 40.2]], "kind": "line", "ymin": 30}
-  ]
-}
-```
-
-- 도식 블록마다 `"caption": "[그림 1] ..."`을 달면 아래에 캡션이 붙는다.
-- `roadmap`의 `phases`와 `colchart`의 `labels`는 2개 이상이어야 한다.
-- `preset`은 `formal`(계획서·공문서형, 기본), `refined`(결과·정책 보고서), `plain`(꾸밈 없이), `casual`(안내문), `report-box`(개조식 보고서, 요약 상자형), `report-band`(개조식 보고서, 굵은 띠형), `school`(활동지·형성평가지, 예제는 `examples/`). `theme`은 32가지 이름 또는 `["#주색", "#강조색"]`.
-- 표지(cover)를 쓰면 뒤에 `page_break`를 넣어 본문을 새 쪽에서 시작한다. 쪽이 많이 비거나 넘치면 `page_break` 위치를 조정한다.
-- 수치는 받은 자료의 숫자만 쓴다. 없는 값은 `○○`.
-- 저장 뒤 구조 점검(lint)이 자동으로 돌고 결과가 JSON으로 나온다. `lint`가 FAIL이면 출력의 `lint_output`을 보고 고친다. 옆에 생기는 `.heads.json`, `.marks.json`은 쪽 채움용 부산물이니 지워도 된다.
 - **도식 요청이 아니면 이 스크립트를 쓰지 않는다.** 글만 있는 문서는 `make_hwpx_blocks.py`(표·단계가 있으면) 또는 `make_hwpx.py`.
 
 ### 문서 점검: scripts/hwpx_check.py
