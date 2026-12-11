@@ -12,7 +12,7 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,numbers,pri
 
 - `structure`: 표 안의 표, 좁은 칸, 칸보다 넓은 그림, 도형 밖으로 넘치는 글, 겹친 도형(.hwpx만)
 - `numbers`: 인원·비율 짝 대조, 표 합계 대조, 채우지 않은 자리(○○, [확인])
-- `privacy`: 주민등록번호 꼴, 전화번호, 전자우편, 학년·반과 함께 적힌 이름, 생년월일, 주소, 사진의 GPS 정보
+- `privacy`: 주민·외국인등록번호 꼴(생년월일 검증), 전화번호(+82 포함), 전자우편, 카드번호(Luhn), 계좌번호(계좌·은행 이름표 옆), 여권·운전면허·사업자등록번호, 학년·반과 함께 적힌 이름, 생년월일, 주소, 사진의 GPS 정보. 주민번호·카드번호는 반드시 지움(exit 1), 나머지는 살펴봄
 - `official`: 항목 기호 차례, 날짜·시간 표기. `--letter`를 붙이면 공문 꼴 문서의 금액 한글 병기·붙임·끝. 표시도 본다
 
 사용자가 넣으라고 준 문장이나 양식 원래의 표기에서 나온 것은 고치지 않고 목록으로만 알린다.
@@ -123,6 +123,8 @@ python3 scripts/convert_hwp.py 입력.hwp -o 출력.hwpx    # Node.js 18+ (내�
 출력 `.hwpx`(기본: 입력과 같은 이름)가 이미 있으면 덮어쓰지 않고 멈춘다. 덮어쓰려면 `--force`를 붙인다.
 
 Windows에 한컴이 설치되어 있으면 `powershell -File scripts/convert_hwp_hancom.ps1 입력.hwp -OutputDirectory 출력폴더`가 한컴 COM으로 더 정확하게 변환한다. 기존 hwp2hwpx.py(python-hwpx 사용)도 그대로 쓸 수 있다.
+
+세 가지 모두 실패하거나 모양이 크게 어긋나면 외부 도구 kordoc(MIT, 이 저장소의 의존성이 아님)을 시도해 볼 수 있다: `npx kordoc to-hwpx 입력.hwp -o 출력.hwpx`(Node.js 필요, 첫 실행에 npm에서 내려받음). kordoc은 속성 일치율 99.21%를 내세우지만 자체 측정이다. 결과는 다른 변환과 똑같이 `qa_hwpx.py 출력.hwpx --render out/`로 확인하고 한글에서 한 번 열어 본다. 받은 문서를 외부 패키지로 처리하는 것이므로 민감한 문서는 사용자에게 먼저 묻는다.
 
 ### 공문서 표기·문체 검수: scripts/gonmun_lint.py, scripts/munche_lint.py
 

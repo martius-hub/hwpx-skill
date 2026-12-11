@@ -39,7 +39,10 @@ def structure(root):
     for e in root.iter():
         if e in skip or e.tag.endswith("linesegarray") or e.tag.endswith("lineseg"):
             continue
-        out.append(e.tag + str(sorted(e.attrib.items())))
+        attrs = e.attrib.items()
+        if e.tag.endswith("fieldBegin"):      # 누름틀의 수정 표시(dirty)는 서식이 아니다
+            attrs = [(k, v) for k, v in attrs if k != "dirty"]
+        out.append(e.tag + str(sorted(attrs)))
     return out
 
 

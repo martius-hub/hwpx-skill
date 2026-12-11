@@ -602,7 +602,8 @@ class Regression(unittest.TestCase):
 
     def test_form_examples_pass_qa(self):
         forms = SCRIPTS.parent / 'examples' / 'forms'
-        names = sorted(p.stem for p in forms.glob('*.json') if p.stem != 'quote-check')
+        names = sorted(p.stem for p in forms.glob('*.json')
+                       if p.stem != 'quote-check' and not p.stem.endswith('-fields'))
         self.assertEqual(names, ['career-cert', 'employment-cert', 'invoice', 'minutes',
                                  'poomui', 'quote', 'resume'])
         for name in names:
@@ -771,3 +772,54 @@ class Regression(unittest.TestCase):
         self.assertEqual(labels[0]['label_match'], 'normalized')
         self.assertIn('(인)', labels[0]['candidates'][0]['notes'][0] + labels[0]['candidates'][0]['current_text'])
         self.assertTrue(any('단위' in n for n in labels[1]['candidates'][0]['notes']))
+
+    def test_fill_fields_standard_forms(self):
+        root = SCRIPTS.parent
+        for name, form in (('gian', 'gian.hwpx'), ('gian-simple', 'gian-simple.hwpx')):
+            with self.subTest(form=name):
+                src = root / 'templates' / 'standard-forms' / form
+                values = root / 'examples' / 'forms' / f'{name}-fields.json'
+                fields = json.loads(self.run_ok('fill_fields_hwpx.py', 'inspect', src))['fields']
+                self.assertEqual({f['name'] for f in fields},
+                                 set(json.loads(values.read_text(encoding='utf-8'))))
+                out = self.dir / f'{name}.hwpx'
+                report = json.loads(self.run_ok('fill_fields_hwpx.py', 'fill', src, out, values))
+                self.assertTrue(report['saved'], report)
+                self.assertEqual(report['missed'], [])
+                qa = json.loads(self.run_ok('qa_hwpx.py', out, '--origin', src))
+                self.assertTrue(qa['ok'], qa['errors'])
+        filled = {f['name']: f['value'] for f in
+                  json.loads(self.run_ok('fill_fields_hwpx.py', 'inspect', self.dir / 'gian.hwpx'))['fields']}
+        self.assertEqual(filled['제목'], '2026년 행정업무 자동화 시범사업 협조 요청')
+        self.assertIn('\n', filled['본문'])                      # 줄바꿈은 lineBreak로 들어간다
+        with zipfile.ZipFile(self.dir / 'gian.hwpx') as z:
+            section = z.read('Contents/section0.xml').decode('utf-8')
+            preview = z.read('Preview/PrvText.txt').decode('utf-8', 'replace')
+        self.assertIn('lineBreak', section)
+        self.assertRegex(section, r'fieldBegin[^>]*name="제목"[^>]*dirty="1"|fieldBegin[^>]*dirty="1"[^>]*name="제목"')
+        self.assertIn('시범사업', preview)
+        values = self.dir / 'bad.json'
+        values.write_text(json.dumps({'없는이름': 'x'}, ensure_ascii=False), encoding='utf-8')
+        out = self.dir / 'bad.hwpx'
+        result = run('fill_fields_hwpx.py', 'fill', root / 'templates' / 'standard-forms' / 'gian.hwpx', out, values)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertFalse(out.exists())
+
+
+    def test_privacy_number_patterns(self):
+        text = self.dir / 'pii.txt'
+        text.write_text('\n'.join([
+            '주민번호 900101-1234567, 외국인 900101-5234567, 날짜 아님 991399-1234567',
+            '카드 4111-1111-1111-1111 검증 틀림 4111-1111-1111-1112',
+            '연락처 +82 10-1234-5678',
+            '계좌: 신한은행 110-123-456789',
+            '여권번호 M123A4567, 면허 11-12-123456-01',
+            '사업자 220-81-62517, 검증 틀림 123-45-67890']), encoding='utf-8')
+        result = run('gosu/tools/check_privacy.py', text)
+        self.assertEqual(result.returncode, 1, result.stderr)    # 주민번호·카드번호는 반드시 지움
+        out = result.stdout
+        for found in ('900101-5234567', '4111-1111-1111-1111', '+82 10-1234-5678', '110-123-456789',
+                      'M123A4567', '11-12-123456-01', '220-81-62517'):
+            self.assertIn(found, out)
+        for absent in ('991399-1234567', '4111-1111-1111-1112', '123-45-67890'):
+            self.assertNotIn(absent + ' |', out)
