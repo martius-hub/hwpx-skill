@@ -8,6 +8,7 @@ import sys
 import tempfile
 import zipfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
@@ -413,6 +414,78 @@ class Regression(unittest.TestCase):
         self.assertIn('홍길동', preview)                  # 미리보기 글도 새 글
         self.assertNotIn('○○', preview)
         self.assertEqual(image, blank_png(*png_size(old_png)))   # 옛 그림 대신 같은 크기 흰 쪽
+        self.run_ok('check_hwpx.py', out, doc)
+
+    def make_cells_form(self):
+        """표를 품은 문단에 자기 글자와 줄 배치 캐시, 원본 미리보기 그림이 있는 양식."""
+        made, doc = self.make_example(), self.dir / 'form.hwpx'
+        seg = '<hp:linesegarray><hp:lineseg textpos="0" vertpos="0" vertsize="1000" textheight="1000" ' \
+              'baseline="850" spacing="600" horzpos="0" horzsize="42520" flags="393216"/></hp:linesegarray>'
+        old_png = (b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x05\x00\x00\x00\x07'
+                   b'\x08\x02\x00\x00\x00')
+        with zipfile.ZipFile(made) as zin, zipfile.ZipFile(doc, 'w') as zout:
+            for item in zin.infolist():
+                data = zin.read(item.filename)
+                if item.filename == 'Contents/section0.xml':
+                    xml = data.decode('utf-8')
+                    xml = xml.replace('</hp:tbl><hp:t/></hp:run></hp:p>',
+                                      f'</hp:tbl><hp:t>앵커 ○○</hp:t></hp:run>{seg}</hp:p>')
+                    xml = xml.replace('<hp:t>빈칸</hp:t></hp:run></hp:p>',
+                                      f'<hp:t>빈칸</hp:t></hp:run>{seg}</hp:p>')
+                    data = xml.encode('utf-8')
+                elif item.filename == 'Preview/PrvText.txt':
+                    data = '비밀 원본 글'.encode('utf-8')
+                zout.writestr(item, data)
+            zout.writestr('Preview/PrvImage.png', old_png)
+        return doc, old_png
+
+    def test_fill_cells_gate_writes_nothing_on_miss(self):
+        doc, _ = self.make_cells_form()
+        data, out = self.dir / 'map.json', self.dir / 'filled.hwpx'
+        data.write_text(json.dumps({'cells': {'S0.T9.R0.C0': '없는 칸'}, 'replace': {'앵커 ○○': '앵커 홍길동'}},
+                                   ensure_ascii=False), encoding='utf-8')
+        result = run('fill_cells_hwpx.py', 'fill', doc, out, data)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('S0.T9.R0.C0', result.stderr)
+        self.assertFalse(out.exists())                       # 부분 파일을 남기지 않는다
+        result = run('fill_cells_hwpx.py', 'fill', doc, out, data, '--allow-unmatched')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('앵커 홍길동', self.run_ok('verify_hwpx.py', out))
+
+    def test_fill_cells_preview_lineseg_and_newlines(self):
+        doc, old_png = self.make_cells_form()
+        listing = self.run_ok('fill_cells_hwpx.py', 'inspect', doc)
+        address = re.search(r'^(\S+)\s+\[칸\] 빈칸$', listing, re.M).group(1)
+        data, out = self.dir / 'map.json', self.dir / 'filled.hwpx'
+        data.write_text(json.dumps({'cells': {address: '첫째 줄\n둘째 줄\n셋째 줄'},
+                                    'replace': {'앵커 ○○': '앵커 홍길동'}}, ensure_ascii=False),
+                        encoding='utf-8')
+        self.run_ok('fill_cells_hwpx.py', 'fill', doc, out, data)
+        listing = self.run_ok('fill_cells_hwpx.py', 'inspect', out)
+        self.assertIn('[칸] 첫째 줄\n둘째 줄\n셋째 줄', listing)   # 줄 나눔으로, 공백으로 합치지 않음
+        hp = '{http://www.hancom.co.kr/hwpml/2011/paragraph}'
+        with zipfile.ZipFile(out) as z:
+            root = ET.fromstring(z.read('Contents/section0.xml'))
+            preview = z.read('Preview/PrvText.txt').decode('utf-8')
+            image = z.read('Preview/PrvImage.png')
+        anchor = next(p for p in root.iter(hp + 'p')
+                      if p.find(f'.//{hp}tbl') is not None)
+        self.assertIsNotNone(anchor.find(hp + 'linesegarray'))   # 표를 품은 문단은 캐시 유지
+        cell_ps = [p for p in anchor.iter(hp + 'p') if p is not anchor]
+        self.assertTrue(all(p.find(hp + 'linesegarray') is None for p in cell_ps))
+        self.assertIn('홍길동', preview)
+        self.assertNotIn('비밀 원본 글', preview)
+        self.assertEqual(image, blank_png(*png_size(old_png)))   # 원본 썸네일 대신 흰 쪽
+        self.assertIn('확인 통과', self.run_ok('check_hwpx.py', out, doc))
+
+    def test_fill_cells_paragraph_newline_becomes_line_break(self):
+        doc = self.make_example()
+        data, out = self.dir / 'map.json', self.dir / 'filled.hwpx'
+        data.write_text(json.dumps({'cells': {'S0.P0': '가\n나'}}, ensure_ascii=False), encoding='utf-8')
+        self.run_ok('fill_cells_hwpx.py', 'fill', doc, out, data)
+        with zipfile.ZipFile(out) as z:
+            section = z.read('Contents/section0.xml').decode('utf-8')
+        self.assertIn('<hp:t>가<hp:lineBreak />나</hp:t>', section.replace('<hp:lineBreak/>', '<hp:lineBreak />'))
         self.run_ok('check_hwpx.py', out, doc)
 
     def test_fill_hwpx_drops_lineseg_of_changed_paragraphs_only(self):
