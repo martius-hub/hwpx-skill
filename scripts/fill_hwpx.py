@@ -78,6 +78,7 @@ import json, os, sys, zipfile, unicodedata
 from lxml import etree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import integrity
 from hwpx_common import blank_png, png_size, preview_text, section_names
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
@@ -321,6 +322,9 @@ def main():
         for item, data in entries:
             compress = zipfile.ZIP_STORED if item.filename == "mimetype" else zipfile.ZIP_DEFLATED
             zout.writestr(item, data, compress_type=compress)
+    # 글만 바꾼다: 구역 밖 파일은 그대로, 구역은 태그·속성 순서가 원본과 같아야 한다.
+    sections = section_names([item.filename for item, _ in entries])
+    integrity.guard(inp, out, changed=set(sections), text_only=set(sections))
 
     # Gate step 2: residue check on the written output.
     with zipfile.ZipFile(out) as z:

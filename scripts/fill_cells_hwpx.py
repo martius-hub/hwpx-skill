@@ -38,6 +38,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
+import integrity
 from hwpx_common import (XML_DECL, blank_png, png_size, preview_text, section_names,
                          utf8_stdio, write_package)
 
@@ -508,6 +509,7 @@ def main():
         elif name.startswith("Preview/PrvImage") and name.lower().endswith(".png"):
             files[i] = (name, blank_png(*(png_size(data) or (724, 1024))))
     write_package(out, files)
+    integrity.guard(src, out, changed=set(trees))
     print(f"저장했습니다: {out}")
     for m in missed:
         print("주의:", m)

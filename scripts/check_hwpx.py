@@ -142,6 +142,16 @@ def main():
 
     if len(sys.argv) == 3:
         zo = zipfile.ZipFile(sys.argv[2])
+        from integrity import changed_entries
+        diff, added, removed = changed_entries(sys.argv[2], path)
+        stem = lambda n: n.rsplit(".", 1)[0]               # 그림 바꾸기는 확장자만 바꿔 다시 넣는다
+        renamed = {stem(n) for n in added} & {stem(n) for n in removed}
+        removed = [n for n in removed if stem(n) not in renamed]
+        if removed:
+            err(f"원본에 있던 파일이 없어졌습니다: {', '.join(removed)}")
+        others = [n for n in diff + added if n not in secs and n != "Contents/header.xml"]
+        if others:
+            print("원본과 달라진 파일(본문·서식 밖):", ", ".join(others))
         if "Contents/header.xml" in zo.namelist() and zo.read("Contents/header.xml") != z.read("Contents/header.xml"):
             err("header.xml(서식 정의)이 원본과 다릅니다")
         for s in secs:

@@ -1,6 +1,6 @@
 # 공문서 작성 규칙과 보도자료
 
-새 공문을 만들거나 공문 표기를 검수할 때 본다. 문서 유형별 뼈대와 명세 예시는 [gongmun.md](gongmun.md).
+새 공문을 만들거나 공문 표기를 검수할 때 본다. 문서 유형별 뼈대와 명세 예시는 [gongmun.md](gongmun.md), 글꼴·크기·들여쓰기·여백·표 모양의 법정값과 실측 관행은 [gongmun-typography.md](gongmun-typography.md).
 
 ## 공문서 작성 규칙 (법령 + 행안부 편람, 2025 기준)
 

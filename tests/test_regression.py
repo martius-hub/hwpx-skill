@@ -855,6 +855,86 @@ class Regression(unittest.TestCase):
         only = json.loads(self.run_ok('redact_hwpx.py', doc, '--dry-run', '--rules', 'email'))
         self.assertEqual([f['rule'] for f in only['found']], ['email'])
 
+    def test_redact_names_and_addresses(self):
+        doc = self.make_spec_doc([
+            '신청인 김민수는 서울특별시 강남구 테헤란로 123, 4층에 산다.',
+            '이수아는 거래처 대표에게 연락했다. 교장 공모제 안내',
+            {'table': {'rows': [['성명', '학년'], ['박서준', '3'], ['주무관', '최지우']]}}])
+        plain = json.loads(self.run_ok('redact_hwpx.py', doc, '--dry-run'))
+        self.assertEqual(plain['masked'], 0)          # 이름·주소는 켤 때만
+        out = self.dir / 'named.hwpx'
+        report = json.loads(self.run_ok('redact_hwpx.py', doc, out, '--names'))
+        self.assertTrue(report['saved'], report)
+        from doc_lines import lines
+        text = '\n'.join(lines(str(out)))
+        for kept in ('신청인 김●●는', '서울특별시 강남구 ●●●● ●●●, ●●에', '박●●', '최●●', '이수아는', '교장 공모제'):
+            self.assertIn(kept, text)
+        self.assertNotIn('민수', text)
+        rules = {f['rule'] for f in report['found']}
+        self.assertEqual(rules, {'name', 'address'})
+
+    def test_integrity_catches_untouched_and_tag_changes(self):
+        import integrity
+        doc = self.make_spec_doc(['첫 문단', '둘째 문단'])
+        with zipfile.ZipFile(doc) as z:
+            items = [(n, z.read(n)) for n in z.namelist()]
+
+        def rewrite(name, fn):
+            out = self.dir / name
+            with zipfile.ZipFile(out, 'w') as z:
+                for n, d in items:
+                    z.writestr(n, fn(n, d))
+            return out
+
+        same = rewrite('same.hwpx', lambda n, d: d)
+        self.assertEqual(integrity.compare(doc, same, changed=set()), [])
+        touched = rewrite('touched.hwpx', lambda n, d: d.replace(b'<', b' <', 1) if n == 'Contents/header.xml' else d)
+        self.assertTrue(any('header.xml' in i for i in
+                            integrity.compare(doc, touched, changed={'Contents/section0.xml'})))
+        tagged = rewrite('tagged.hwpx', lambda n, d: d.replace(b'</hp:run>', b'</hp:run><hp:run/>', 1)
+                         if n == 'Contents/section0.xml' else d)
+        sec = {'Contents/section0.xml'}
+        self.assertTrue(integrity.compare(doc, tagged, changed=sec, text_only=sec))
+        self.assertEqual(integrity.compare(doc, tagged, changed=sec), [])
+        broken = rewrite('broken.hwpx', lambda n, d: d[:-20] if n == 'Contents/section0.xml' else d)
+        self.assertTrue(any('올바르지' in i for i in integrity.compare(doc, broken, changed=sec)))
+
+    def test_para_insert_clones_same_marker_and_deletes(self):
+        doc = self.make_spec_doc(['□ 추진 배경', '○ 학생 참여 확대 필요', '- 작년 참여율 40%', '□ 추진 일정',
+                                  '○ 1차: 3월', {'table': {'rows': [['구분', '내용'], ['1차', '3월']]}}])
+        listing = json.loads(self.run_ok('para_hwpx.py', doc, '--list'))
+        by_text = {x['text']: x for x in listing}
+        self.assertEqual(by_text['○ 1차: 3월']['marker'], '○')
+        ops = self.dir / 'ops.json'
+        ops.write_text(json.dumps([
+            {'after': {'find': '1차: 3월'}, 'text': ['○ 2차: 5월', '- 결과 보고: 6월']},
+            {'delete': {'find': '작년 참여율'}}], ensure_ascii=False), encoding='utf-8')
+        out = self.dir / 'para.hwpx'
+        report = json.loads(self.run_ok('para_hwpx.py', doc, out, ops))
+        self.assertEqual([x['text'] for x in report['inserted']], ['○ 2차: 5월', '- 결과 보고: 6월'])
+        with zipfile.ZipFile(doc) as z:
+            src = z.read('Contents/section0.xml').decode('utf-8')
+        with zipfile.ZipFile(out) as z:
+            sec = z.read('Contents/section0.xml').decode('utf-8')
+
+        def para_pr(xml, text):
+            return re.search(r'<hp:p [^>]*paraPrIDRef="(\d+)"(?:(?!</hp:p>).)*?<hp:t>' + re.escape(text), xml,
+                             re.S).group(1)
+        self.assertEqual(para_pr(sec, '○ 2차: 5월'), para_pr(src, '○ 1차: 3월'))
+        self.assertEqual(para_pr(sec, '- 결과 보고: 6월'), para_pr(src, '- 작년 참여율 40%'))
+        self.assertNotIn('작년 참여율', sec)
+        from doc_lines import lines
+        text = lines(str(out))
+        self.assertLess(text.index('○ 1차: 3월'), text.index('○ 2차: 5월'))
+        qa = json.loads(self.run_ok('qa_hwpx.py', out))
+        self.assertTrue(qa['ok'], qa['errors'])
+        bad = self.dir / 'bad-ops.json'
+        bad.write_text(json.dumps([{'after': {'find': '추진'}, 'text': '○ x'}], ensure_ascii=False), encoding='utf-8')
+        r = subprocess.run([sys.executable, str(SCRIPTS / 'para_hwpx.py'), str(doc), str(self.dir / 'no.hwpx'),
+                            str(bad)], capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual(r.returncode, 2)
+        self.assertFalse((self.dir / 'no.hwpx').exists())
+
     def test_memo_manual_and_lint(self):
         doc = self.make_spec_doc(['2026-12-11 회의를 개최함', '금 13,500원 지급'])
         memos = self.dir / 'memos.json'

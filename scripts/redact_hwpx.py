@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """한글 문서(.hwpx)의 개인정보 번호를 서식 그대로 가린 사본을 만든다 (표준 라이브러리만 사용).
 
-  python3 redact_hwpx.py 문서.hwpx 가린문서.hwpx [--rules rrn,phone,...] [--mask ●]
-  python3 redact_hwpx.py 문서.hwpx --dry-run         # 무엇을 가릴지만 보여 준다(저장 안 함)
+  python3 redact_hwpx.py 문서.hwpx 가린문서.hwpx [--names] [--rules rrn,phone,...] [--mask ●]
+  python3 redact_hwpx.py 문서.hwpx --dry-run [--names]   # 무엇을 가릴지만 보여 준다(저장 안 함)
 
-가리는 것(--rules 기본은 모두): rrn 주민·외국인등록번호, phone 전화(+82 포함), email 전자우편,
+가리는 것(--rules 기본은 번호 규칙 모두): rrn 주민·외국인등록번호, phone 전화(+82 포함), email 전자우편,
 card 카드번호(Luhn), account 계좌번호(계좌·은행 이름표 옆), passport 여권번호,
-driver 운전면허번호, brn 사업자등록번호(검증 숫자). 이름·주소는 가리지 않는다.
+driver 운전면허번호, brn 사업자등록번호(검증 숫자).
+--names 를 주면 name 사람 이름, address 주소도 가린다(--rules 에 name,address 를 넣어도 된다).
+  이름은 "성명:"·표 머리칸 "성명"·신청인·보호자·과장·씨·님·연락처 괄호·나이 괄호 같은 문맥이 있을 때만
+  잡고 성은 남긴다(홍●●). 주소는 시·도·시·군·구를 남기고 읍·면·동·도로명부터 가린다. 문맥 없는 맨
+  이름은 못 잡으니 --dry-run 결과를 보고 빠진 이름은 사람이 확인한다.
 
 - 글자 수는 그대로 두고 번호의 숫자·글자만 가림 글자(기본 ●)로 바꾼다. 붙임표·빈칸, 글자 모양,
   run, 표는 그대로다. 주민번호는 뒤 7자리, 전화는 가운데 자리, 전자우편은 첫 글자 뒤 로컬 부분,
@@ -16,7 +20,7 @@ driver 운전면허번호, brn 사업자등록번호(검증 숫자). 이름·주
 - 저장한 뒤 결과를 다시 읽어 같은 규칙으로 검사한다. 남은 번호가 있으면 결과 파일을 지우고
   exit 2. 미리보기 글·그림은 새로 만든다.
 - 그림 속 글자는 가리지 못한다(결과의 images 수를 보고 사람이 확인한다).
-- 규칙은 kordoc(MIT) src/redact-rules.ts, 동작은 src/redact-hwpx.ts를 간추려 옮겼다.
+- 규칙은 kordoc(MIT) src/redact-rules.ts·src/redact-name-address.ts, 동작은 src/redact-hwpx.ts를 간추려 옮겼다.
 """
 import json
 import os
@@ -33,9 +37,54 @@ def _shown(text, s, e):
     return text[max(0, s - 8):s] + "[" + text[s:e] + "]" + text[e:e + 8]
 
 
-def redact_paragraph(p, rules, mask, found, entry):
+def cell_contexts(root, rules):
+    """표 칸 문단마다 (왼쪽 칸 글, 오른쪽 칸 글, 열 머리칸 글 또는 None(첫 행)). 이름·주소 규칙이 "성명 | 홍길동",
+    머리칸 "성명" 아래 칸, 결재란 "주무관 | 김서준" 같은 칸 문맥을 본다."""
+    if not rules or not set(rules) & set(pii_rules.NAME_IDS):
+        return {}
+
+    def paras(tc):
+        sub = tc.find(Q("subList"))
+        return [] if sub is None else sub.findall(Q("p"))
+
+    def text(tc):
+        return " ".join(text_map(p, display=False)[0] for p in paras(tc)).replace("|", " ").strip()
+
+    ctx = {}
+    for tbl in root.iter(Q("tbl")):
+        rows = tbl.findall(Q("tr"))
+        first = {}
+        for tc in rows[0].findall(Q("tc")) if rows else []:
+            a, sp = tc.find(Q("cellAddr")), tc.find(Q("cellSpan"))
+            c0 = int(a.get("colAddr", 0)) if a is not None else 0
+            for dc in range(int(sp.get("colSpan", 1)) if sp is not None else 1):
+                first[c0 + dc] = tc
+        for ri, tr in enumerate(rows):
+            tcs = tr.findall(Q("tc"))
+            for i, tc in enumerate(tcs):
+                a = tc.find(Q("cellAddr"))
+                col = int(a.get("colAddr", i)) if a is not None else i
+                head = first.get(col)
+                header = None if ri == 0 or head is None or head is tc else text(head)
+                left = text(tcs[i - 1]) if i else ""
+                right = text(tcs[i + 1]) if i + 1 < len(tcs) else ""
+                for p in paras(tc):
+                    ctx[p] = (left, right, header)
+    return ctx
+
+
+def redact_paragraph(p, rules, mask, found, entry, ctx=None):
     text, locs = text_map(p, display=False)
-    masked, hits = pii_rules.mask_text(text, rules, mask)
+    if ctx:
+        left, right, header = ctx
+        pre, post = (left + " | ") if left else "", (" | " + right) if right else ""
+        joined, joined_hits = pii_rules.mask_text(pre + text + post, rules, mask, header,
+                                                  limit=(len(pre), len(pre) + len(text)))
+        masked = joined[len(pre):len(pre) + len(text)]
+        hits = [(s - len(pre), e - len(pre), rid, label, sp) for s, e, rid, label, sp in joined_hits]
+        hits = [(max(s, 0), min(e, len(text)), rid, label, sp) for s, e, rid, label, sp in hits]
+    else:
+        masked, hits = pii_rules.mask_text(text, rules, mask)
     if not hits:
         return False
     edits = {}
@@ -59,8 +108,9 @@ def redact_paragraph(p, rules, mask, found, entry):
 def redact_tree(root, rules, mask, found, entry):
     """문단 글, 문단 밖 글, 속성값을 가린다. 바꿨으면 True."""
     changed = False
+    ctx = cell_contexts(root, rules)
     for p in root.iter(Q("p")):
-        changed |= redact_paragraph(p, rules, mask, found, entry)
+        changed |= redact_paragraph(p, rules, mask, found, entry, ctx.get(p))
     in_t = set()
     for t in root.iter(Q("t")):
         in_t.update(t.iter())
@@ -106,7 +156,7 @@ def main():
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0
-    rules, mask, dry = None, "●", False
+    rules, mask, dry, names = None, "●", False, False
     args = []
     i = 0
     while i < len(argv):
@@ -122,6 +172,9 @@ def main():
             if len(mask) != 1 or mask.isalnum():
                 sys.exit("--mask 는 글자·숫자가 아닌 한 글자여야 합니다(예: ● *).")
             i += 2
+        elif a == "--names":
+            names = True
+            i += 1
         elif a == "--dry-run":
             dry = True
             i += 1
@@ -130,6 +183,8 @@ def main():
             i += 1
     if len(args) != (1 if dry else 2):
         sys.exit(__doc__)
+    if names:
+        rules = (set(rules) if rules is not None else set(pii_rules.NUMBER_IDS)) | set(pii_rules.NAME_IDS)
     pkg = Package(args[0])
     found = []
     for name in list(pkg.names):
@@ -150,6 +205,8 @@ def main():
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
     out = args[1]
+    pkg.text_only = set(pkg.sections())     # 글자만 바꾼다: 저장 뒤 태그 순서가 원본과 같은지 본다
+    pkg.text_attrs = False                  # (하이퍼링크 주소 같은 속성값은 가릴 수 있다)
     pkg.save(out)
     check = Package(out)
     try:
