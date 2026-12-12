@@ -37,7 +37,7 @@
       </hp:secPr>
       <hp:ctrl>
         <hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" sameGap="0"/>
-      </hp:ctrl>
+      </hp:ctrl><hp:ctrl><hp:pageNum pos="BOTTOM_CENTER" formatType="DIGIT" sideChar="-"/></hp:ctrl>
     </hp:run>
     <hp:run charPrIDRef="0"><hp:t/></hp:run>
   </hp:p>
@@ -257,8 +257,5 @@
   </hp:p>
   <hp:p id="1000000029" paraPrIDRef="0" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">
     <hp:run charPrIDRef="0"><hp:t/></hp:run>
-  </hp:p>
-  <hp:p id="1000000030" paraPrIDRef="20" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">
-    <hp:run charPrIDRef="0"><hp:t>- 1 -</hp:t></hp:run>
   </hp:p>
 </hs:sec>

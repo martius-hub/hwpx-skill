@@ -26,6 +26,7 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
   "title_font": "함초롬돋움",    # font_idx 1 로 쓰는 글꼴 (제목용)
   "size": 12,                     # 본문 글자 크기(pt)
   "line_spacing": 160,            # 줄 간격(%)
+  "page_number": true,             # 쪽 번호(아래 가운데 1, 2, 3). "bottom_right"·"top_right" 등, "page_number_style": "dash"(- 1 -)
   "margins_mm": {"top": 20, "bottom": 15, "left": 20, "right": 20, "header": 10, "footer": 10},
   "blocks": [
     "그냥 문자열은 본문 한 문단",
@@ -65,6 +66,8 @@ MARKER_RE = re.compile(
 LEVEL_OF = [(re.compile(r"^\d+\.\s"), 0), (re.compile(r"^[가-하]\.\s"), 1), (re.compile(r"^\d+\)\s"), 2),
             (re.compile(r"^[가-하]\)\s"), 3), (re.compile(r"^\(\d+\)\s"), 4), (re.compile(r"^\([가-하]\)\s"), 5),
             (re.compile(r"^[①-⑳]\s"), 6)]
+PAGE_NUM_POS = {"bottom_center": "BOTTOM_CENTER", "bottom_right": "BOTTOM_RIGHT", "bottom_left": "BOTTOM_LEFT",
+                "top_center": "TOP_CENTER", "top_right": "TOP_RIGHT", "top_left": "TOP_LEFT"}
 MD_TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
 
@@ -247,7 +250,7 @@ class Doc:
         self.page_w, self.page_h = 59528, 84186  # A4
         self.body_w = self.page_w - self.m["left"] - self.m["right"]
         self.char_prs = []   # (size, bold, font, underline)
-        self.para_prs = []   # (align, left, intent, prev, next, line)
+        self.para_prs = []   # (align, left, intent, prev, next, line, keep_with_next)
         self.char_pr(self.size, False, 0)
         self.para_pr("justify", 0, 0, 0, 0)
         self.tbl_id = 1000000
@@ -260,9 +263,9 @@ class Doc:
             self.char_prs.append(key)
         return self.char_prs.index(key)
 
-    def para_pr(self, align, left, intent, prev, nxt, line=None):
+    def para_pr(self, align, left, intent, prev, nxt, line=None, keep=False):
         key = (ALIGN.get(align, "JUSTIFY"), int(left), int(intent), int(prev), int(nxt),
-               int(line or self.line))
+               int(line or self.line), bool(keep))
         if key not in self.para_prs:
             self.para_prs.append(key)
         return self.para_prs.index(key)
@@ -295,9 +298,15 @@ class Doc:
             intent = -mw
         if "indent" in b:  # 첫 줄 들여쓰기(글자 수)
             intent = float(b["indent"]) * unit
+        runs = [{"text": text}] if isinstance(text, str) else text
+        all_bold = bool(plain.strip()) and all(r.get("bold", b.get("bold", False)) for r in runs
+                                               if r.get("text", "").strip())
+        # 제목·소제목(본문보다 큰 글자, 짧은 굵은 줄)은 다음 문단과 같은 쪽에 둔다(쪽 끝에 홀로 남지 않게)
+        heading_like = not in_cell and (size > self.size * 1.15 or (all_bold and len(plain.strip()) <= 40))
+        keep = b.get("keep_with_next", heading_like)
         pid = self.para_pr(b.get("align", "justify"), left, intent,
                            float(b.get("space_before", 0)) * 100,
-                           float(b.get("space_after", 0)) * 100, b.get("line_spacing"))
+                           float(b.get("space_after", 0)) * 100, b.get("line_spacing"), keep)
         pb = ' pageBreak="1"' if b.get("page_break_before") else ' pageBreak="0"'
         body = self.runs_xml(text, size, b.get("bold", False), b.get("font", 0),
                              b.get("underline", False))
@@ -425,7 +434,19 @@ class Doc:
                 f'<hp:endNotePr>{note}<hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr>'
                 f'{pbf}</hp:secPr>'
                 '<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" '
-                'sameGap="0"/></hp:ctrl></hp:run>')
+                f'sameGap="0"/></hp:ctrl>{self.page_num_ctrl()}</hp:run>')
+
+    def page_num_ctrl(self):
+        """명세 "page_number": 쪽 번호 자리(true 는 아래 가운데). "page_number_style": "plain"(1, 기안문 관행) | "dash"(- 1 -, 보고서)."""
+        pos = self.spec.get("page_number")
+        if not pos:
+            return ""
+        pos = "bottom_center" if pos is True else str(pos)
+        if pos not in PAGE_NUM_POS:
+            raise SystemExit(f"page_number 는 true 또는 {', '.join(PAGE_NUM_POS)} 가운데 하나입니다")
+        side = "-" if self.spec.get("page_number_style", "plain") == "dash" else ""
+        return (f'<hp:ctrl><hp:pageNum pos="{PAGE_NUM_POS[pos]}" formatType="DIGIT" '
+                f'sideChar="{side}"/></hp:ctrl>')
 
     def section(self):
         blocks = self.spec["blocks"]
@@ -493,13 +514,13 @@ class Doc:
                 f'<hh:shadow type="NONE" color="#B2B2B2" offsetX="10" offsetY="10"/></hh:charPr>')
 
         pps = []
-        for i, (align, left, intent, prev, nxt, line) in enumerate(self.para_prs):
+        for i, (align, left, intent, prev, nxt, line, keep) in enumerate(self.para_prs):
             pps.append(
                 f'<hh:paraPr id="{i}" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" '
                 f'suppressLineNumbers="0" checked="0"><hh:align horizontal="{align}" vertical="BASELINE"/>'
                 f'<hh:heading type="NONE" idRef="0" level="0"/>'
                 f'<hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" '
-                f'widowOrphan="0" keepWithNext="0" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/>'
+                f'widowOrphan="0" keepWithNext="{int(keep)}" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/>'
                 f'<hh:autoSpacing eAsianEng="0" eAsianNum="0"/>'
                 f'<hh:margin><hc:intent value="{intent}" unit="HWPUNIT"/>'
                 f'<hc:left value="{left}" unit="HWPUNIT"/><hc:right value="0" unit="HWPUNIT"/>'

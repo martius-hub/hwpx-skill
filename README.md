@@ -39,7 +39,7 @@ cd hwpx-skill
 | [fill.md](references/fill.md) | 양식 채우기(`fill_hwpx.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`)와 표준 기안문 서식 상세 동작 |
 | [official-rules.md](references/official-rules.md) | 공문서 작성 규칙 전체, 보도자료 구조 |
 | [gongmun.md](references/gongmun.md) | 기안문·가정통신문·계획서·보고서·회의록 뼈대와 명세 예시 |
-| [forms.md](references/forms.md) | 서식 문서(회의록·이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서·개인정보 수집·이용 동의서) 명세와 작성 규칙 |
+| [forms.md](references/forms.md) | 서식 문서 15종(회의록·이력서·견적서·청구서·재직/경력증명서·품의서·지출결의서·출장 신청서/복명서·위임장·근로계약서·신청서·개인정보 동의서·가정통신문) 명세와 작성 규칙 |
 | [make-hwpx-spec.md](references/make-hwpx-spec.md) | `make_hwpx.py`의 정식 공문·내부 보고(`doc_type`) 명세 |
 | [gongmun-typography.md](references/gongmun-typography.md) | 글꼴·크기·여백·표 모양: 법정값과 실제 결재 문서 실측값, 두문·결문 표 |
 | [diagrams.md](references/diagrams.md) | 도식·그래프 종류와 명세 뼈대 |
@@ -61,7 +61,7 @@ SKILL.md                  스킬 정의(규칙, 요청→스크립트 라우팅,
 scripts/
   make_hwpx.py            새 문서 생성(고정 서식: 본문 12pt, 제목 16pt 굵게, doc_type 생략(기본)/formal/report)
   fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할·빈칸 컨트롤 무관, 치환 사전검증 게이트, 미리보기 갱신)
-  make_hwpx_blocks.py     표·항목 깊이·쪽 나누기가 있는 글 문서 생성, Markdown 원고도 받음, 문서요지·키워드(표준 라이브러리만)
+  make_hwpx_blocks.py     표·항목 깊이·쪽 나누기가 있는 글 문서 생성, Markdown 원고도 받음, 쪽 번호·문서요지·키워드(표준 라이브러리만)
   export_md.py            .hwpx → Markdown(제목·항목 깊이·합친 칸 표·그림 대체텍스트, 다시 make_hwpx_blocks로 되돌릴 수 있음, 표준 라이브러리만)
   fill_cells_hwpx.py      표 칸·문단을 주소(S0.T1.R2.C1)로 채우기(표준 라이브러리만, 실패 시 저장 안 함, 미리보기 갱신)
   fill_fields_hwpx.py     누름틀(클릭하여 입력)을 이름으로 채우기(표준 라이브러리만, 실패 시 저장 안 함, 미리보기 갱신)
@@ -118,7 +118,7 @@ assets/
   problem-answer-reference.hwpx   문제-답안지 참조 문서
 references/               도구 상세·양식 채우기·공문서 규칙·서식 문서·명세 예시·사전점검·글 점검·조판·rhwp 호환성
 examples/                 활동지·형성평가지 JSON 예제
-  forms/                  서식 문서 명세(회의록·이력서·견적서·청구서·재직/경력증명서·품의서: 제목·결재 상자 한 줄, 개인정보 수집·이용 동의서), 견적 검산 예시, 표준 기안문 누름틀 예시 값
+  forms/                  서식 문서 명세 15종(회의록·이력서·견적서·청구서·재직/경력증명서·품의서·지출결의서·출장 신청서/복명서·위임장·근로계약서·신청서·개인정보 동의서·가정통신문), 견적 검산 예시, 표준 기안문 누름틀 예시 값
 tests/                    회귀 테스트(python -m unittest discover -s tests)
 licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 ```

@@ -601,7 +601,7 @@ class Regression(unittest.TestCase):
                                     + [[k, '○○'] for k in slots], ensure_ascii=False),
                          encoding='utf-8')
         report = json.loads(self.run_ok('fill_hwpx.py', doc, pairs, out))
-        self.assertEqual(report['lineseg_removed'], 2)
+        self.assertEqual(report['lineseg_removed'], 6)      # 두 칸 + 연락처 자리 넷(성명·전화 두 줄)
 
         def paragraphs(path):
             with zipfile.ZipFile(path) as z:
@@ -618,15 +618,16 @@ class Regression(unittest.TestCase):
         before, after = paragraphs(doc), paragraphs(out)
         self.assertEqual(len(before), len(after))
         changed = 0
+        contacts = ('{{책임자 성명}}', '({{책임자 전화}})', '{{담당자 성명}}', '({{담당자 전화}})')
         for (old, nested, old_ls), (new, _, new_ls) in zip(before, after):
-            if old in (long_text, cell_text):
+            if old in (long_text, cell_text) + contacts:
                 self.assertIsNotNone(old_ls)
                 self.assertIsNone(new_ls, new)               # 바꾼 문단(본문·칸)은 캐시가 없다
                 changed += 1
             elif old_ls is not None:                         # 바꾸지 않은 문단·표를 담은 문단은 그대로
                 self.assertIsNotNone(new_ls, old)
                 self.assertEqual(etree.tostring(old_ls), etree.tostring(new_ls))
-        self.assertEqual(changed, 2)
+        self.assertEqual(changed, 6)
         self.assertIn('VALID HWPX', self.run_ok('verify_hwpx.py', out))
         self.assertIn('확인 통과', self.run_ok('check_hwpx.py', out, doc))
 
@@ -657,14 +658,18 @@ class Regression(unittest.TestCase):
         forms = SCRIPTS.parent / 'examples' / 'forms'
         names = sorted(p.stem for p in forms.glob('*.json')
                        if p.stem != 'quote-check' and not p.stem.endswith('-fields'))
-        self.assertEqual(names, ['career-cert', 'consent', 'employment-cert', 'invoice', 'minutes',
-                                 'poomui', 'quote', 'resume'])
+        self.assertEqual(names, ['application', 'career-cert', 'consent', 'employment-cert', 'gajeong',
+                                 'invoice', 'jichul', 'labor-contract', 'minutes', 'poomui', 'proxy',
+                                 'quote', 'resume', 'trip-report', 'trip-request'])
         for name in names:
             doc = self.dir / f'{name}.hwpx'
             self.run_ok('make_hwpx_blocks.py', forms / f'{name}.json', doc)
             report = json.loads(self.run_ok('qa_hwpx.py', doc))
             self.assertTrue(report['ok'], (name, report['errors']))
             self.assertTrue(report['placeholders'], name)       # 모르는 값은 ○○ 자리로 남는다
+            lint = json.loads(self.run_ok('gonmun_lint.py', '--hwpx', doc, '--format', 'json'))
+            doc_level = [f['rule'] for f in lint['findings'] if f.get('scope') == 'document']
+            self.assertEqual(doc_level, [], name)               # 요지·키워드, 동의서 고지 4항목
         with zipfile.ZipFile(self.dir / 'quote.hwpx') as z:
             section = z.read('Contents/section0.xml').decode('utf-8')
         self.assertIn('일금 ○○원정', section)
@@ -1226,3 +1231,69 @@ class Regression(unittest.TestCase):
         self.assertIn('![기관 로고](img/image1.JPG)', text)
         self.assertTrue((self.dir / 'out' / 'img' / 'image1.JPG').exists())
         self.assertFalse(re.search(r'(?:\A|\n\n) +- ', text))       # 목록은 들여 쓰지 않고 시작한다(코드 블록 방지)
+
+    def test_blocks_page_number_and_keep_with_next(self):
+        spec = self.dir / 'pn.json'
+        spec.write_text(json.dumps({'page_number': True, 'blocks': [
+            {'text': '큰 제목', 'size': 18, 'bold': True}, {'text': '2. 소제목', 'bold': True},
+            '본문 문단입니다.', {'text': '묶지 않는 굵은 줄', 'bold': True, 'keep_with_next': False}]},
+            ensure_ascii=False), encoding='utf-8')
+        doc = self.dir / 'pn.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        with zipfile.ZipFile(doc) as z:
+            section = z.read('Contents/section0.xml').decode('utf-8')
+            header = z.read('Contents/header.xml').decode('utf-8')
+        self.assertIn('<hp:pageNum pos="BOTTOM_CENTER" formatType="DIGIT" sideChar=""/>', section)
+        keep = {m.group(1): m.group(2) for m in re.finditer(
+            r'<hh:paraPr id="(\d+)".*?keepWithNext="(\d)"', header, re.S)}
+        para = {t: keep[pid] for pid, t in re.findall(
+            r'<hp:p id="0" paraPrIDRef="(\d+)"[^>]*>(?:<hp:run[^>]*>(?:<hp:secPr.*?</hp:run>)?)?'
+            r'.*?<hp:t>([^<]*)</hp:t>', section, re.S)}
+        self.assertEqual((para['큰 제목'], para['2. 소제목'], para['본문 문단입니다.'], para['묶지 않는 굵은 줄']),
+                         ('1', '1', '0', '0'))
+        spec.write_text(json.dumps({'page_number': 'top_right', 'page_number_style': 'dash', 'blocks': ['a']}),
+                        encoding='utf-8')
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        with zipfile.ZipFile(doc) as z:
+            self.assertIn('pos="TOP_RIGHT" formatType="DIGIT" sideChar="-"', z.read('Contents/section0.xml').decode())
+        spec.write_text(json.dumps({'page_number': 'middle', 'blocks': ['a']}), encoding='utf-8')
+        self.assertNotEqual(run('make_hwpx_blocks.py', spec, doc).returncode, 0)
+
+    def test_template_page_numbers_and_press_contact_keys(self):
+        root = SCRIPTS.parent / 'templates'
+        for name in ('proposal', 'report'):
+            section = (root / name / 'section0.xml').read_text(encoding='utf-8')
+            self.assertIn('<hp:pageNum pos="BOTTOM_CENTER" formatType="DIGIT" sideChar="-"/>', section, name)
+            self.assertNotIn('>- 1 -<', section, name)              # 본문에 박은 쪽 번호 글자가 없다
+        dump = self.run_ok('map_preflight.py', 'dump', root / 'press-release.hwpx')
+        for key in ('{{책임자 성명}}', '({{책임자 전화}})', '{{담당자 성명}}', '({{담당자 전화}})'):
+            self.assertEqual(dump.count(key), 1, key)                # 연락처 두 줄을 따로 채울 수 있다
+        self.assertNotIn('○○○-○○○', dump)
+
+    def test_generators_write_doc_info(self):
+        from hwpx_common import read_doc_info
+        for args in [('gonmun.py', '--sample', '--output'), ('yoyak.py', '--sample', '-o'),
+                     ('geomto.py', '--sample', '-o')]:
+            with self.subTest(generator=args[0]):
+                out = self.dir / (args[0] + '.hwpx')
+                self.run_ok(*args, out)
+                info = read_doc_info(out)
+                self.assertTrue(info['summary'] and info['keywords'], info)
+                lint = json.loads(self.run_ok('gonmun_lint.py', '--hwpx', out, '--format', 'json'))
+                self.assertFalse([f for f in lint['findings'] if f.get('scope') == 'document'])
+        out = self.dir / 'override.hwpx'
+        self.run_ok('geomto.py', '--sample', '-o', out, '--summary', '바꾼 요지', '--keywords', '가,나')
+        self.assertEqual(read_doc_info(out)['summary'], '바꾼 요지')
+        self.assertEqual(read_doc_info(out)['keywords'], '가, 나')
+        md = self.dir / 'y.md'
+        md.write_text('---\n요지: 머리글 요지\n키워드: 하나, 둘\n---\n# 제목\n\n□ 소제목\n', encoding='utf-8')
+        out = self.dir / 'y.hwpx'
+        self.run_ok('yoyak.py', md, '-o', out)
+        self.assertEqual((read_doc_info(out)['summary'], read_doc_info(out)['keywords']), ('머리글 요지', '하나, 둘'))
+        meta = self.dir / 'g.json'
+        meta.write_text(json.dumps({'제목': '안내', '기관명': '○○', '수신': '○○', 'body': ['1. 본문'],
+                                    '발신명의': '○○', 'summary': '영문 키 요지', 'keywords': ['A', 'B']},
+                                   ensure_ascii=False), encoding='utf-8')
+        out = self.dir / 'g.hwpx'
+        self.run_ok('gonmun.py', '--input', meta, '--output', out)
+        self.assertEqual(read_doc_info(out)['keywords'], 'A, B')
