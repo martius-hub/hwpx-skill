@@ -281,8 +281,12 @@ class Regression(unittest.TestCase):
         self.assertIn('{{제목: 핵심 메시지}}', checked.stdout)
         with zipfile.ZipFile(press) as z:                     # 실제 기사·기관 글과 그림 이름이 남지 않는다
             body = z.read('Contents/section0.xml').decode('utf-8') + z.read('Preview/PrvText.txt').decode('utf-8')
-        for word in ('행정안전부', '행안부', '원스톱', '하남시', '로고'):
+        for word in ('행정안전부', '행안부', '원스톱', '하남시', '원본 그림의 이름'):
             self.assertNotIn(word, body)
+        alts = [html.unescape(x) for x in re.findall(r'<hp:shapeComment>([^<]*)</hp:shapeComment>', body)]
+        self.assertEqual(alts, ['기관 로고', '정부 슬로건', '대한민국 정책브리핑(www.korea.kr) 바로가기',
+                                '정부 슬로건', '공공누리 제1유형(출처표시) 표시'])
+        self.assertNotIn('대체텍스트를 확인할', checked.stdout)
         for args in [('gonmun.py', '--sample', '--output'), ('yoyak.py', '--sample', '-o'),
                      ('geomto.py', '--sample', '-o')]:
             with self.subTest(generator=args[0]):
@@ -653,7 +657,7 @@ class Regression(unittest.TestCase):
         forms = SCRIPTS.parent / 'examples' / 'forms'
         names = sorted(p.stem for p in forms.glob('*.json')
                        if p.stem != 'quote-check' and not p.stem.endswith('-fields'))
-        self.assertEqual(names, ['career-cert', 'employment-cert', 'invoice', 'minutes',
+        self.assertEqual(names, ['career-cert', 'consent', 'employment-cert', 'invoice', 'minutes',
                                  'poomui', 'quote', 'resume'])
         for name in names:
             doc = self.dir / f'{name}.hwpx'
@@ -786,7 +790,8 @@ class Regression(unittest.TestCase):
         doc = self.dir / 'letter.hwpx'
         self.run_ok('make_hwpx_blocks.py', spec, doc)
         report = json.loads(self.run_ok('gonmun_lint.py', '--hwpx', doc))
-        self.assertEqual(report['findings'], [])      # .hwpx 도 2타 공백을 그대로 읽는다
+        local = [f for f in report['findings'] if f.get('scope') != 'document']   # 문서 정보(요지·키워드) 지적 빼고
+        self.assertEqual(local, [])      # .hwpx 도 2타 공백을 그대로 읽는다
 
     def test_generators_bind_date_spaces(self):
         spec = self.dir / 'date.json'
@@ -1003,7 +1008,7 @@ class Regression(unittest.TestCase):
         from doc_lines import lines
         self.assertEqual(lines(str(out))[:2], ['2026-12-11 회의를 개최함', '금 13,500원 지급'])   # 본문 글은 그대로
         lint = json.loads(self.run_ok('gonmun_lint.py', '--hwpx', out, '--format', 'json'))
-        self.assertEqual(len(lint['findings']), 2)                # 메모 글은 검수 대상이 아니다
+        self.assertEqual(len([f for f in lint['findings'] if f.get('scope') != 'document']), 2)  # 메모 글은 검수 대상이 아니다
         out2 = self.dir / 'lint-memo.hwpx'
         report = json.loads(self.run_ok('memo_hwpx.py', doc, out2, '--lint'))
         self.assertEqual([p['anchor'] for p in report['placed']], ['2026-12-11', '금 1'])
@@ -1103,3 +1108,121 @@ class Regression(unittest.TestCase):
         seal = self.dir / 's.png'
         seal.write_bytes(blank_png(10, 10))
         self.run_ok('seal_hwpx.py', doc, sealed, seal)              # PUA "(인)"도 찾는다
+
+    def test_doc_info_summary_keywords(self):
+        from hwpx_common import read_doc_info, set_doc_info
+        hpf = b'<opf:metadata><opf:title>t</opf:title><opf:meta name="keyword" content="text"/></opf:metadata>'
+        out = set_doc_info(hpf, summary='요지 & 설명', keywords=['가', ' 나 ', ''])
+        self.assertIn('<opf:meta name="description" content="text">요지 &amp; 설명</opf:meta>', out.decode())
+        self.assertIn('<opf:meta name="keyword" content="text">가, 나</opf:meta>', out.decode())
+        self.assertEqual(set_doc_info(out), out)                       # None 은 건드리지 않는다
+        doc = self.dir / 'info.hwpx'
+        self.run_ok('make_hwpx_blocks.py', SCRIPTS.parent / 'examples' / 'forms' / 'poomui.json', doc,
+                    '--summary', '○○ 구입 품의', '--keywords', '품의,구입')
+        info = read_doc_info(doc)
+        self.assertEqual((info['summary'], info['keywords']), ('○○ 구입 품의', '품의, 구입'))
+        lint = json.loads(self.run_ok('gonmun_lint.py', '--hwpx', doc, '--format', 'json'))
+        self.assertFalse({'DOC_SUMMARY_MISSING', 'DOC_KEYWORD_MISSING'} & {f['rule'] for f in lint['findings']})
+        built = self.dir / 'report.hwpx'
+        self.run_ok('build_hwpx.py', '-t', 'report', '-o', built, '--summary', '보고 요지', '--keywords', '보고,현황')
+        self.assertEqual(read_doc_info(built)['keywords'], '보고, 현황')
+        bare = self.dir / 'bare.hwpx'
+        self.run_ok('build_hwpx.py', '-t', 'minutes', '-o', bare)
+        lint = json.loads(self.run_ok('gonmun_lint.py', '--hwpx', bare, '--format', 'json'))
+        rules = {f['rule'] for f in lint['findings']}
+        self.assertTrue({'DOC_SUMMARY_MISSING', 'DOC_KEYWORD_MISSING'} <= rules, rules)
+        spec = self.dir / 'mk.json'
+        spec.write_text(json.dumps({'title': '제목', 'summary': '요지', 'keywords': ['가', '나'],
+                                    'blocks': [{'type': 'paragraph', 'text': '본문'}]}, ensure_ascii=False),
+                        encoding='utf-8')
+        made = self.dir / 'mk.hwpx'
+        if run('make_hwpx.py', spec, made).returncode == 0:      # lxml 이 있을 때만
+            self.assertEqual(read_doc_info(made), {'title': '제목', 'summary': '요지', 'keywords': '가, 나'})
+            with zipfile.ZipFile(made) as z:
+                self.assertNotIn('synthetic', z.read('Contents/content.hpf').decode('utf-8'))
+
+    def test_old_law_name_rule(self):
+        from gonmun_lint import lint_text
+        found = lint_text('「행정 효율과 협업 촉진에 관한 규정 시행규칙」 제2조\n사무관리규정에 따라\n')['findings']
+        self.assertEqual([f['rule'] for f in found], ['OLD_LAW_NAME', 'OLD_LAW_NAME'])
+        self.assertIn('행정업무의 운영 및 혁신에 관한 규정 시행규칙', found[0]['suggest'])
+        self.assertFalse(lint_text('「행정업무의 운영 및 혁신에 관한 규정」에 따라\n')['findings'])
+        root = SCRIPTS.parent
+        for doc in [root / 'SKILL.md', root / 'README.md', *root.glob('references/*.md')]:
+            text = doc.read_text(encoding='utf-8')
+            for m in re.finditer(r'「행정 효율과 협업 촉진에 관한 규정[^」]*」', text):
+                self.assertIn('옛', text[max(0, m.start() - 4):m.start()], doc)   # 옛 이름은 '(옛 …)' 으로만
+
+    def test_consent_notice_items(self):
+        from gonmun_lint import lint_text
+        partial = '개인정보 수집·이용 동의서\n1. 수집 목적: 행사 안내\n2. 수집 항목: 성명\n동의함 [ ]\n'
+        missing = [f['match'] for f in lint_text(partial)['findings'] if f['rule'] == 'CONSENT_NOTICE_MISSING']
+        self.assertEqual(missing, ['보유 및 이용 기간', '동의를 거부할 권리', '동의 거부 시 불이익'])
+        self.assertFalse([f for f in lint_text('회의 목적: 예산 검토\n')['findings']
+                          if f['rule'] == 'CONSENT_NOTICE_MISSING'])
+        doc = self.dir / 'consent.hwpx'
+        self.run_ok('make_hwpx_blocks.py', SCRIPTS.parent / 'examples' / 'forms' / 'consent.json', doc)
+        report = json.loads(self.run_ok('qa_hwpx.py', doc, '--official'))
+        self.assertTrue(report['ok'], report['errors'])
+        lint = next(a for a in report['advisory'] if a['name'] == 'official')
+        self.assertEqual(lint['report']['findings'], [])              # 4항목·요지·키워드 모두 있음
+
+    def test_alt_text_check(self):
+        from hwpx_common import alt_text_issues
+        hp = 'xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph"'
+        root = ET.fromstring(
+            f'<hp:sec {hp}><hp:p><hp:run>'
+            '<hp:pic><hp:shapeComment>그림입니다.\n원본 그림의 이름: a.png</hp:shapeComment></hp:pic>'
+            '<hp:pic/>'
+            '<hp:pic><hp:shapeComment>학교 전경 사진</hp:shapeComment></hp:pic>'
+            '<hp:rect><hp:shapeComment>사각형입니다.</hp:shapeComment></hp:rect>'
+            '<hp:rect><hp:drawText><hp:subList><hp:p><hp:run><hp:t>글상자</hp:t></hp:run></hp:p>'
+            '</hp:subList></hp:drawText></hp:rect>'
+            '</hp:run></hp:p></hp:sec>')
+        self.assertEqual([(k, why) for k, _, why in alt_text_issues(root)],
+                         [('그림', '한글 기본 설명뿐'), ('그림', '대체텍스트 없음'), ('사각형', '한글 기본 설명뿐')])
+        src = self.dir / 'p.hwpx'
+        shutil.copy(SCRIPTS.parent / 'templates' / 'press-release.hwpx', src)
+        with zipfile.ZipFile(src) as z:
+            sec = z.read('Contents/section0.xml').decode('utf-8')
+        sec = re.sub(r'<hp:shapeComment>[^<]*</hp:shapeComment>', '<hp:shapeComment>그림입니다.</hp:shapeComment>',
+                     sec, count=1)
+        bad = self.dir / 'bad.hwpx'
+        with zipfile.ZipFile(src) as zi, zipfile.ZipFile(bad, 'w') as zo:
+            for info in zi.infolist():
+                data = sec.encode('utf-8') if info.filename == 'Contents/section0.xml' else zi.read(info)
+                zo.writestr(info, data, compress_type=info.compress_type)
+        report = json.loads(run('qa_hwpx.py', bad).stdout)
+        self.assertEqual(report['alt_text'], ["그림: 한글 기본 설명뿐 ('그림입니다.')"])
+
+    def test_export_markdown(self):
+        md = self.dir / 'src.md'
+        md.write_text('# 제목입니다\n\n1. 목적\n  가. 세부 **강조** 끝\n    1) 더 세부\n2. 둘\n\n'
+                      '| 구분 | 내용 |\n|---|---|\n| 일시 | 2026. 12. 9. |\n\n붙임  계획서 1부.  끝.\n',
+                      encoding='utf-8')
+        doc = self.dir / 'src.hwpx'
+        self.run_ok('make_hwpx_blocks.py', md, doc)
+        out = self.run_ok('export_md.py', doc)
+        self.assertIn('# 제목입니다', out)
+        self.assertIn('1\\. 목적', out)
+        self.assertIn('- 가\\. 세부 **강조** 끝\n  - 1\\) 더 세부', out)
+        self.assertIn('| 일시 | 2026. 12. 9. |', out)
+        self.assertIn('붙임 계획서 1부. 끝.', out)
+        again = self.dir / 'again.md'
+        again.write_text(out, encoding='utf-8')
+        doc2 = self.dir / 'again.hwpx'
+        self.run_ok('make_hwpx_blocks.py', again, doc2)
+        self.assertEqual(self.run_ok('export_md.py', doc2), out)     # 내보낸 Markdown 으로 다시 만들어도 같다
+        poomui = self.dir / 'poomui.hwpx'
+        self.run_ok('make_hwpx_blocks.py', SCRIPTS.parent / 'examples' / 'forms' / 'poomui.json', poomui)
+        out = self.run_ok('export_md.py', poomui)
+        self.assertIn('<td rowspan="2">품 의 서</td>', out)            # 합친 칸은 HTML 표로
+        self.assertIn('<td colspan="3">○○ 구입 품의</td>', out)
+        press = SCRIPTS.parent / 'templates' / 'press-release.hwpx'
+        target = self.dir / 'out' / 'press.md'
+        target.parent.mkdir()
+        self.run_ok('export_md.py', press, '-o', target, '--assets', self.dir / 'out' / 'img', '--meta')
+        text = target.read_text(encoding='utf-8')
+        self.assertIn('![기관 로고](img/image1.JPG)', text)
+        self.assertTrue((self.dir / 'out' / 'img' / 'image1.JPG').exists())
+        self.assertFalse(re.search(r'(?:\A|\n\n) +- ', text))       # 목록은 들여 쓰지 않고 시작한다(코드 블록 방지)

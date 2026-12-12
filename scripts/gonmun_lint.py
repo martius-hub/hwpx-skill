@@ -44,6 +44,13 @@ kordoc(MIT, chrisryugj/kordoc) src/hwpx/gongmun-lint.ts 에서 옮겨 보탠 규
     END_MARK_MISSING  붙임이 있는데 '끝.' 표시가 없음
     AI_EM_DASH        줄표(— – ―)                   쉼표·괄호·가운뎃점으로
     AI_BOLD_OVERUSE   한 줄에 강조(**) 3회 이상(Markdown 원고)
+    OLD_LAW_NAME      옛 규정 이름                  행정 효율과 협업 촉진에 관한 규정 → 행정업무의 운영 및 혁신에 관한 규정
+문서 전체를 보는 규칙:
+    CONSENT_NOTICE_MISSING 개인정보 동의서에 고지 항목이 빠짐(개인정보 보호법 제15조제2항:
+                      목적·수집 항목·보유 및 이용 기간·거부 권리와 거부 시 불이익)
+.hwpx 를 줄 때만 보는 문서 정보 규칙(행정업무규정 제5조제2항제1호, 2026. 5. 19. 개정):
+    DOC_SUMMARY_MISSING  문서 정보 '설명'(문서요지)이 비었음
+    DOC_KEYWORD_MISSING  문서 정보 '키워드'가 비었음
 표 줄(Markdown `|` 행, .hwpx 표 칸)은 서식 라벨이 많아 쌍점·천원·하이픈 날짜·공공언어 규칙에서 뺀다.
 """
 import argparse
@@ -331,6 +338,20 @@ rule("AI_EM_DASH", "warning", r"[—–―]",
      "줄표(— – ―)는 공문서 표기 관행에 맞지 않음(생성형 AI 문체 흔적)", "쉼표·괄호·가운뎃점(·)으로 풀어쓰기")
 rule("AI_BOLD_OVERUSE", "warning", r"(?:\*\*[^*\n]+\*\*[^*\n]*){3}",
      "한 줄에 강조(**) 3회 이상: 강조 남발은 생성형 AI 문체 흔적", "리드어·핵심 수치 한 곳만 강조")
+# 옛 규정 이름: 사무관리규정(~2011) → 행정업무의 효율적 운영에 관한 규정(~2016)
+# → 행정 효율과 협업 촉진에 관한 규정(~2023) → 행정업무의 운영 및 혁신에 관한 규정(현행)
+OLD_LAW_NEW = "행정업무의 운영 및 혁신에 관한 규정"
+
+
+def _old_law_suggest(m, line):
+    rest = line[m.end():m.end() + 12]
+    tail = " 시행규칙" if re.match(r"\s*시행규칙", rest) else ""
+    return f"「{OLD_LAW_NEW}{tail}」(현행 이름)"
+
+
+rule("OLD_LAW_NAME", "warning",
+     r"사무관리\s*규정|행정\s*효율과\s*협업\s*촉진에\s*관한\s*규정|행정업무의\s*효율적\s*운영에\s*관한\s*규정",
+     "옛 규정 이름: 지금은 「행정업무의 운영 및 혁신에 관한 규정」", check=_old_law_suggest)
 
 
 def extract_lines(hwpx_path):
@@ -340,6 +361,32 @@ def extract_lines(hwpx_path):
 
 def extract_text(hwpx_path):
     return "\n".join(extract_lines(hwpx_path))
+
+
+# 개인정보 수집·이용 동의서: 「개인정보 보호법」 제15조제2항 고지 4항목
+CONSENT_DOC = re.compile(r"개인정보.{0,20}(수집|이용|제공).{0,20}동의|동의서")
+CONSENT_ITEMS = [
+    ("수집·이용 목적", r"목적"),
+    ("수집 항목", r"(수집|제공|처리)(하는)?\s*(개인정보\s*)?항목|개인정보\s*항목"),
+    ("보유 및 이용 기간", r"보유\s*(및|·|,)?\s*이용\s*기간|보유\s*기간|이용\s*기간"),
+    ("동의를 거부할 권리", r"거부할\s*권리|동의하지\s*않을\s*권리|거부\s*권리"),
+    ("동의 거부 시 불이익", r"불이익|제한(됩|될|됨|된다)"),
+]
+
+
+def consent_findings(text, nlines=0):
+    """개인정보 동의서로 보이면 고지 4항목(제15조제2항제1호∼제4호)이 다 있는지 본다."""
+    if "개인정보" not in text or not CONSENT_DOC.search(text):
+        return []
+    out = []
+    for name, pat in CONSENT_ITEMS:
+        if not re.search(pat, text):
+            out.append({"line": nlines, "match": name, "rule": "CONSENT_NOTICE_MISSING", "severity": "warning",
+                        "scope": "document",
+                        "message": f"개인정보 동의서에 '{name}' 고지가 없음(「개인정보 보호법」 제15조제2항)",
+                        "suggest": "목적·항목·보유 및 이용 기간·거부 권리와 거부 시 불이익을 모두 적기 "
+                                   "(서식 예: examples/forms/consent.json)"})
+    return out
 
 
 def lint_text(text):
@@ -368,12 +415,33 @@ def lint_text(text):
         findings.append({"line": len(lines), "match": "붙임", "rule": "END_MARK_MISSING",
                          "severity": "warning", "message": "붙임 표시 뒤에 '끝.' 표시가 없음",
                          "suggest": "예) 붙임  계획서 1부.  끝."})
+    findings += consent_findings(text, len(lines))
     sev = {}
     for f in findings:
         sev[f["severity"]] = sev.get(f["severity"], 0) + 1
     return {"findings": findings,
             "summary": {"total": len(findings), **sev,
                         "ok": sev.get("error", 0) == 0}}
+
+
+def doc_info_findings(hwpx_path):
+    """문서요지·키워드가 문서 정보에 있는지(행정업무규정 제5조제2항제1호)."""
+    from hwpx_common import read_doc_info
+    try:
+        info = read_doc_info(hwpx_path)
+    except (OSError, KeyError, ValueError):
+        return []
+    out = []
+    law = "「행정업무의 운영 및 혁신에 관한 규정」 제5조제2항제1호: 문서요지와 키워드를 포함하여 작성"
+    if not info["summary"]:
+        out.append({"line": 0, "match": "문서 정보 '설명'", "rule": "DOC_SUMMARY_MISSING", "severity": "warning", "scope": "document",
+                    "message": "문서요지가 문서 정보에 없음. " + law,
+                    "suggest": "make_hwpx_blocks 명세 \"summary\" 또는 --summary, build_hwpx.py --summary"})
+    if not info["keywords"]:
+        out.append({"line": 0, "match": "문서 정보 '키워드'", "rule": "DOC_KEYWORD_MISSING", "severity": "warning", "scope": "document",
+                    "message": "키워드가 문서 정보에 없음. " + law,
+                    "suggest": "명세 \"keywords\": [\"…\", \"…\"] 또는 --keywords 가,나"})
+    return out
 
 
 def main():
@@ -391,6 +459,12 @@ def main():
         text = sys.stdin.read()
 
     result = lint_text(text)
+    if args.hwpx:
+        extra = doc_info_findings(args.hwpx)
+        result["findings"] = extra + result["findings"]
+        for f in extra:
+            result["summary"]["total"] += 1
+            result["summary"][f["severity"]] = result["summary"].get(f["severity"], 0) + 1
     if args.format == "text":
         s = result["summary"]
         print(f"검수 결과: 위반 {s['total']}건 (error {s.get('error',0)}, warning {s.get('warning',0)})")

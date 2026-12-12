@@ -83,8 +83,8 @@ cross-platform fallback when Hancom Office is unavailable. First vendored
 the WASM, starting at `notices/THIRD_PARTY_LICENSES.md`) is kept unchanged at
 `scripts/vendor/rhwp/notices/`.
 
-`templates/standard-forms/gian.hwpx` and `gian-simple.hwpx` (일반기안문·간이기안문, 「행정 효율과
-협업 촉진에 관한 규정 시행규칙」 별지 제1·2호서식 with click-here fields) and their example values
+`templates/standard-forms/gian.hwpx` and `gian-simple.hwpx` (일반기안문·간이기안문, 「행정업무의
+운영 및 혁신에 관한 규정 시행규칙」, formerly 「행정 효율과 협업 촉진에 관한 규정 시행규칙」, 별지 제1·2호서식 with click-here fields) and their example values
 `examples/forms/gian-fields.json` and `gian-simple-fields.json` are rhwp's standard form assets
 (Copyright 2025-2026 Edward Kim, MIT), taken from chrisryugj/kordoc `templates/` (v4.25.79), where they
 are redistributed under `THIRD_PARTY/rhwp-forms.txt`. The `.hwpx` files are unchanged; the example

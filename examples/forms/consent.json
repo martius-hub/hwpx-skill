@@ -1,0 +1,278 @@
+{
+ "title": "개인정보 수집·이용 동의서",
+ "summary": "○○ 사업 운영을 위하여 개인정보 보호법 제15조·제17조에 따른 고지 사항을 알리고 개인정보 수집·이용 및 제3자 제공 동의를 받는 서식",
+ "keywords": [
+  "개인정보",
+  "수집·이용 동의",
+  "제3자 제공"
+ ],
+ "blocks": [
+  {
+   "text": "개인정보 수집·이용 동의서",
+   "align": "center",
+   "size": 20,
+   "bold": true,
+   "font": 1,
+   "space_after": 6
+  },
+  "○○기관은 「개인정보 보호법」 제15조 및 제17조에 따라 아래와 같이 개인정보를 수집·이용하고 제3자에게 제공하고자 합니다. 내용을 자세히 읽은 후 동의 여부를 결정하여 주시기 바랍니다.",
+  {
+   "blank": 1
+  },
+  {
+   "text": [
+    {
+     "text": "1. 개인정보 수집·이용 내역",
+     "bold": true
+    }
+   ],
+   "level": 0
+  },
+  {
+   "table": {
+    "widths": [
+     26,
+     74
+    ],
+    "size": 11,
+    "align": [
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "수집·이용 목적"
+      },
+      {
+       "text": "○○ 사업 신청 접수 및 결과 안내",
+       "bold": true
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "수집 항목"
+      },
+      {
+       "text": "(필수) 성명, 생년월일, 휴대전화번호, 주소",
+       "bold": true
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "보유 및 이용 기간"
+      },
+      {
+       "text": "사업 종료 후 1년(관계 법령에 따로 정한 경우 그 기간)",
+       "bold": true
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "동의 거부 권리 및\n거부 시 불이익"
+      },
+      "위 개인정보 수집·이용에 동의하지 않을 권리가 있습니다. 다만, 동의하지 않으면 ○○ 사업 신청이 제한됩니다."
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "동의 여부"
+      },
+      {
+       "text": "동의함  [  ]        동의하지 않음  [  ]",
+       "align": "center"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": [
+    {
+     "text": "2. 개인정보 제3자 제공 내역(해당하는 경우에만)",
+     "bold": true
+    }
+   ],
+   "level": 0
+  },
+  {
+   "table": {
+    "widths": [
+     26,
+     74
+    ],
+    "size": 11,
+    "align": [
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "제공받는 자"
+      },
+      "○○기관"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "제공받는 자의\n이용 목적"
+      },
+      {
+       "text": "○○ 대상자 확인",
+       "bold": true
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "제공 항목"
+      },
+      {
+       "text": "성명, 생년월일",
+       "bold": true
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "제공받는 자의\n보유 및 이용 기간"
+      },
+      {
+       "text": "제공 목적 달성 후 즉시 파기",
+       "bold": true
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "동의 거부 권리 및\n거부 시 불이익"
+      },
+      "위 개인정보 제3자 제공에 동의하지 않을 권리가 있습니다. 다만, 동의하지 않으면 ○○이(가) 제한됩니다."
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "동의 여부"
+      },
+      {
+       "text": "동의함  [  ]        동의하지 않음  [  ]",
+       "align": "center"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  "※ 만 14세 미만 아동의 개인정보를 처리하는 경우에는 법정대리인의 동의를 받아야 합니다(「개인정보 보호법」 제22조의2).",
+  {
+   "blank": 1
+  },
+  {
+   "text": "2026.    .    .",
+   "align": "center"
+  },
+  {
+   "blank": 1
+  },
+  {
+   "table": {
+    "widths": [
+     30,
+     40,
+     30
+    ],
+    "size": 11,
+    "width_mm": 120,
+    "position": "right",
+    "align": [
+     "center",
+     "center",
+     "center"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "구분"
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "성명"
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "서명 또는 인"
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "정보주체"
+      },
+      "",
+      ""
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "법정대리인\n(만 14세 미만)"
+      },
+      "",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "○○기관의 장 귀하",
+   "size": 14,
+   "bold": true
+  }
+ ]
+}

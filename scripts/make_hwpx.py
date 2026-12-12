@@ -11,6 +11,8 @@ SPEC JSON (simple school-doc mode, default):
 {
   "output": "/tmp/out.hwpx",
   "title": "문서 제목",
+  "summary": "문서요지 한두 문장",      # optional, 모든 모드: 문서 정보 '설명' 칸
+  "keywords": ["키워드1", "키워드2"],   # optional, 모든 모드: 문서 정보 '키워드' 칸
   "paragraphs": [
     "일반 문단은 문자열로",
     {"text": "기안문", "style": "title"},
@@ -50,6 +52,7 @@ styles: "body" (default, 12pt) / "title" (16pt bold, centered) /
 """
 import copy, json, os, re, subprocess, sys, zipfile
 from lxml import etree
+from hwpx_common import set_doc_info
 
 SKELETON_URL = "https://github.com/airmang/python-hwpx/raw/302e91e6/src/hwpx/data/Skeleton.hwpx"
 SKELETON_CACHE = os.path.expanduser("~/.cache/hwpx-skill/Skeleton.hwpx")
@@ -278,6 +281,12 @@ def set_hpf_title(data, title):
     return b'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + etree.tostring(root)
 
 
+def clear_fixture_author(data):
+    """뼈대(Skeleton.hwpx)에 든 시험용 지은이 이름을 지운다."""
+    return re.sub(rb'(<opf:meta name="(?:creator|lastsaveby)" content="text">)synthetic-fixture-author(</opf:meta>)',
+                  rb"\1\2", data)
+
+
 TOP_ITEM = re.compile(r"^\d{1,2}\.\s")
 
 
@@ -327,8 +336,11 @@ def main():
                 data = header
             elif item.filename == "Preview/PrvText.txt":
                 data = preview.encode("utf-8")
-            elif item.filename == "Contents/content.hpf" and doc_title:
-                data = set_hpf_title(data, doc_title)
+            elif item.filename == "Contents/content.hpf":
+                if doc_title:
+                    data = set_hpf_title(data, doc_title)
+                data = set_doc_info(data, spec.get("summary", ""), spec.get("keywords", ""))
+                data = clear_fixture_author(data)
             compress = zipfile.ZIP_STORED if item.filename == "mimetype" else zipfile.ZIP_DEFLATED
             zout.writestr(item, data, compress_type=compress)
     print(spec["output"])

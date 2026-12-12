@@ -69,6 +69,83 @@ def t_xml(text):
     return esc(bind_spaces(text)).replace(NBSP, "<hp:nbSpace/>")
 
 
+# ---- 문서 정보(문서요지·키워드) ---------------------------------------------
+# 「행정업무의 운영 및 혁신에 관한 규정」 제5조제2항제1호(2026. 5. 19. 개정): 개방형 문서 형식으로
+# 문서요지와 키워드를 포함하여 작성. 한글의 [파일 → 문서 정보]에서 '설명'(description)이 요지,
+# '키워드'(keyword)가 키워드 칸이다. content.hpf 의 opf:meta 값(요소 글자)으로 저장된다.
+# 그림·도형 대체텍스트(hp:shapeComment) -------------------------------------
+# 한글이 넣는 기본 설명("그림입니다." 와 "원본 그림의 이름: …" 줄)은 화면낭독기에 쓸모가 없다.
+_HPNS = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
+ALT_DEFAULT = re.compile(r"^(그림|사각형|타원|직사각형|다각형|곡선|호|글상자|묶음 개체|개체|OLE 개체|차트|수식)입니다\.?$")
+ALT_INFO_LINE = re.compile(r"^원본 그림의 (이름|크기)\s*:")
+ALT_SHAPES = ("pic", "rect", "ellipse", "polygon", "curve", "arc", "container", "ole", "chart")
+ALT_KIND = {"pic": "그림", "rect": "사각형", "ellipse": "타원", "polygon": "다각형", "curve": "곡선",
+            "arc": "호", "container": "묶음 개체", "ole": "OLE 개체", "chart": "차트"}
+
+
+def alt_text_issues(root):
+    """대체텍스트가 비었거나 한글 기본값인 그림·도형 목록 [(종류, 설명, 이유)].
+    글이 든 도형(글상자)과 선은 뺀다. 묶음 안의 개체는 묶음 하나로 본다."""
+    out = []
+    inside = set()
+    for el in root.iter():
+        kind = el.tag.rsplit("}", 1)[-1]
+        if el.tag.startswith(_HPNS) and kind in ALT_SHAPES and el not in inside:
+            if kind == "container":
+                inside.update(x for x in el.iter() if x is not el)
+            if kind != "pic":
+                body = el.find(f"{_HPNS}drawText")
+                if body is not None and "".join(body.itertext()).strip():
+                    continue
+            c = el.find(f"{_HPNS}shapeComment")
+            text = (c.text or "").strip() if c is not None else ""
+            lines = [ln.strip() for ln in text.splitlines() if ln.strip() and not ALT_INFO_LINE.match(ln.strip())]
+            if not lines:
+                out.append((ALT_KIND[kind], text, "대체텍스트 없음"))
+            elif len(lines) == 1 and ALT_DEFAULT.match(lines[0]):
+                out.append((ALT_KIND[kind], text, "한글 기본 설명뿐"))
+    return out
+
+
+DOC_INFO_FIELDS = {"summary": "description", "keywords": "keyword"}
+
+
+def _keywords_text(value):
+    if not isinstance(value, (list, tuple)):
+        value = re.split(r"[,，、]", str(value or ""))
+    return ", ".join(str(v).strip() for v in value if str(v).strip())
+
+
+def set_doc_info(hpf, summary=None, keywords=None):
+    """content.hpf(bytes/str)의 문서 정보에 요지(description)·키워드(keyword)를 쓴다. None은 그대로 둔다."""
+    text = hpf.decode("utf-8") if isinstance(hpf, bytes) else hpf
+    for name, value in (("description", summary), ("keyword", keywords)):
+        if value is None:
+            continue
+        value = _keywords_text(value) if name == "keyword" else str(value).strip()
+        elem = f'<opf:meta name="{name}" content="text">{esc(value)}</opf:meta>'
+        rx = re.compile(r'<opf:meta\s+name="%s"[^>]*?(?:/>|>.*?</opf:meta>)' % name, re.S)
+        if rx.search(text):
+            text = rx.sub(lambda _m: elem, text, count=1)
+        elif "</opf:metadata>" in text:
+            text = text.replace("</opf:metadata>", elem + "</opf:metadata>", 1)
+    return text.encode("utf-8") if isinstance(hpf, bytes) else text
+
+
+def read_doc_info(path):
+    """.hwpx 의 문서 정보: {"title", "summary", "keywords"} (없으면 빈 글자)."""
+    import html
+    with zipfile.ZipFile(path) as z:
+        name = next((n for n in z.namelist() if n.lower().endswith(".hpf")), None)
+        text = z.read(name).decode("utf-8", "replace") if name else ""
+    def meta(n):
+        m = re.search(r'<opf:meta\s+name="%s"[^>]*?(?:/>|>(.*?)</opf:meta>)' % n, text, re.S)
+        return html.unescape((m.group(1) or "").strip()) if m else ""
+    t = re.search(r"<opf:title>(.*?)</opf:title>", text, re.S)
+    return {"title": html.unescape(t.group(1).strip()) if t else "",
+            "summary": meta("description"), "keywords": meta("keyword")}
+
+
 def write_package(path, files):
     """files: list of (name, str|bytes). mimetype는 맨 앞, 무압축으로 넣는다."""
     with zipfile.ZipFile(path, "w") as z:

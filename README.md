@@ -10,7 +10,7 @@
 
 ### Windows 환경 (Antigravity 등)
 
-`render_hwpx.py`는 `pywin32`와 한컴 한글이 있으면 한컴 COM으로 실제 렌더링하고, 없으면 `rhwp` WASM으로 폴백한다. 구형 `.hwp`는 `scripts/convert_hwp_hancom.ps1`로 한컴 COM 변환을 할 수 있다. 검증·점검 도구(`verify_hwpx.py`, `check_hwpx.py`, `hwpx_check.py`, `validate.py`, `gonmun_lint.py`, `slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`, `map_preflight.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`, `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `integrity.py`, `difftext.py`)는 화면 출력을 UTF-8로 바꾸므로 콘솔이 cp949여도 `PYTHONUTF8=1` 없이 돈다.
+`render_hwpx.py`는 `pywin32`와 한컴 한글이 있으면 한컴 COM으로 실제 렌더링하고, 없으면 `rhwp` WASM으로 폴백한다. 구형 `.hwp`는 `scripts/convert_hwp_hancom.ps1`로 한컴 COM 변환을 할 수 있다. 검증·점검 도구(`verify_hwpx.py`, `check_hwpx.py`, `hwpx_check.py`, `validate.py`, `gonmun_lint.py`, `slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`, `map_preflight.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`, `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `integrity.py`, `difftext.py`, `export_md.py`)는 화면 출력을 UTF-8로 바꾸므로 콘솔이 cp949여도 `PYTHONUTF8=1` 없이 돈다.
 
 Windows에서 깊은 폴더(전체 경로 약 180자 이상)에 받으면 git 내부 파일(`.git/objects/pack/pack-<해시>.keep`, 저장소 폴더 기준 약 80자) 경로가 260자를 넘어 `Filename too long`으로 clone이 실패한다. `C:\work`처럼 짧은 경로에 받거나 `git -c core.longpaths=true clone --depth 1 ...`로 받는다(저장소 안 파일 경로는 가장 긴 것이 44자다).
 
@@ -39,7 +39,7 @@ cd hwpx-skill
 | [fill.md](references/fill.md) | 양식 채우기(`fill_hwpx.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`)와 표준 기안문 서식 상세 동작 |
 | [official-rules.md](references/official-rules.md) | 공문서 작성 규칙 전체, 보도자료 구조 |
 | [gongmun.md](references/gongmun.md) | 기안문·가정통신문·계획서·보고서·회의록 뼈대와 명세 예시 |
-| [forms.md](references/forms.md) | 서식 문서(회의록·이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서) 명세와 작성 규칙 |
+| [forms.md](references/forms.md) | 서식 문서(회의록·이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서·개인정보 수집·이용 동의서) 명세와 작성 규칙 |
 | [make-hwpx-spec.md](references/make-hwpx-spec.md) | `make_hwpx.py`의 정식 공문·내부 보고(`doc_type`) 명세 |
 | [gongmun-typography.md](references/gongmun-typography.md) | 글꼴·크기·여백·표 모양: 법정값과 실제 결재 문서 실측값, 두문·결문 표 |
 | [diagrams.md](references/diagrams.md) | 도식·그래프 종류와 명세 뼈대 |
@@ -61,7 +61,8 @@ SKILL.md                  스킬 정의(규칙, 요청→스크립트 라우팅,
 scripts/
   make_hwpx.py            새 문서 생성(고정 서식: 본문 12pt, 제목 16pt 굵게, doc_type 생략(기본)/formal/report)
   fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할·빈칸 컨트롤 무관, 치환 사전검증 게이트, 미리보기 갱신)
-  make_hwpx_blocks.py     표·항목 깊이·쪽 나누기가 있는 글 문서 생성, Markdown 원고도 받음(표준 라이브러리만)
+  make_hwpx_blocks.py     표·항목 깊이·쪽 나누기가 있는 글 문서 생성, Markdown 원고도 받음, 문서요지·키워드(표준 라이브러리만)
+  export_md.py            .hwpx → Markdown(제목·항목 깊이·합친 칸 표·그림 대체텍스트, 다시 make_hwpx_blocks로 되돌릴 수 있음, 표준 라이브러리만)
   fill_cells_hwpx.py      표 칸·문단을 주소(S0.T1.R2.C1)로 채우기(표준 라이브러리만, 실패 시 저장 안 함, 미리보기 갱신)
   fill_fields_hwpx.py     누름틀(클릭하여 입력)을 이름으로 채우기(표준 라이브러리만, 실패 시 저장 안 함, 미리보기 갱신)
   redact_hwpx.py          개인정보를 서식 그대로 가린 사본(주민·전화·전자우편·카드·계좌·여권·면허·사업자, --names면 이름·주소, 다시 검사)
@@ -69,7 +70,7 @@ scripts/
   seal_hwpx.py            "(인)" 자리에 도장·서명 그림을 글 앞 개체로 놓기(표·쪽이 늘지 않음)
   image_hwpx.py           문서 안 그림 목록·바꾸기(틀 유지, 원본 크기·자르기 맞춤)
   integrity.py            고친 결과를 원본과 견주는 저장 무결성 검사(채우기·편집 도구가 저장 직후 호출)
-  check_hwpx.py           서식 번호 참조·표 칸 수·남은 ○○ 목록, 채우지 않은 템플릿 자리 {{…}}는 오류(표준 라이브러리만)
+  check_hwpx.py           서식 번호 참조·표 칸 수·남은 ○○ 목록, 채우지 않은 템플릿 자리 {{…}}는 오류, 대체텍스트 없는 그림·도형 알림(표준 라이브러리만)
   verify_hwpx.py          패키지·XML 검증(표준 라이브러리만)
   qa_hwpx.py              verify+check(+선택 점검)를 한 번에 돌려 JSON 보고서 하나로(표준 라이브러리만)
   hwpx_diagrams.py        도식·그래프 문서 생성(명시 요청 시에만)
@@ -90,7 +91,7 @@ scripts/
   check_refs.py           본문 인용과 참고문헌 대조
   budget_basis.py         예산 산출근거 검산(단가 × 수량 × 기간, 공급가액·부가세·총액)
   convert_hwp.py          .hwp → .hwpx 변환(rhwp WASM, node 필요)
-  gonmun_lint.py          공문서 작성법 자동 검수(2025 행정업무운영 편람 기준, 요일·금액 한글 병기·맞춤법 대조)
+  gonmun_lint.py          공문서 작성법 자동 검수(2025 행정업무운영 편람 기준, 요일·금액 한글 병기·맞춤법 대조, 옛 규정 이름, 문서요지·키워드, 개인정보 동의서 고지 4항목)
   munche_lint.py          개조식 보고서 원고 문체 검수
   slop_lint.py            윤문 검수: 생성형 AI 문체 상투어(결론적으로·획기적·만족도 향상 등)
   logic_lint.py           구성 검수: 보고서·계획서의 왜 → 무엇을 → 어떻게, 문제점↔방안 짝, 기대효과 목표치
@@ -117,7 +118,7 @@ assets/
   problem-answer-reference.hwpx   문제-답안지 참조 문서
 references/               도구 상세·양식 채우기·공문서 규칙·서식 문서·명세 예시·사전점검·글 점검·조판·rhwp 호환성
 examples/                 활동지·형성평가지 JSON 예제
-  forms/                  서식 문서 명세(회의록·이력서·견적서·청구서·재직/경력증명서·품의서: 제목·결재 상자 한 줄), 견적 검산 예시, 표준 기안문 누름틀 예시 값
+  forms/                  서식 문서 명세(회의록·이력서·견적서·청구서·재직/경력증명서·품의서: 제목·결재 상자 한 줄, 개인정보 수집·이용 동의서), 견적 검산 예시, 표준 기안문 누름틀 예시 값
 tests/                    회귀 테스트(python -m unittest discover -s tests)
 licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 ```
@@ -132,6 +133,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 표·단계 문서 | `python3 scripts/make_hwpx_blocks.py spec.json 결과.hwpx` (예시는 `references/gongmun.md`) |
 | 서식 문서 | `python3 scripts/make_hwpx_blocks.py examples/forms/quote.json 견적서.hwpx` (유형·규칙은 `references/forms.md`) |
 | Markdown 원고로 | `python3 scripts/make_hwpx_blocks.py 원고.md 결과.hwpx` (`--print-spec`으로 바꾼 명세 미리 보기) |
+| Markdown으로 내보내기 | `python3 scripts/export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta]` |
 | 주소로 칸 채우기 | `python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx map.json` |
 | 개인정보 가린 사본 | `python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--names]` (`--dry-run`으로 미리 보기) |
 | 점검 지적 메모 검토본 | `python3 scripts/memo_hwpx.py 문서.hwpx 검토본.hwpx --lint` |

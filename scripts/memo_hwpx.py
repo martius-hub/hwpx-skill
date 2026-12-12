@@ -158,7 +158,7 @@ def lint_memos(src, writing):
             sys.exit(f"검수 실행 실패: {' '.join(cmd[1:2])}\n{res.stderr[-400:]}")
         for f in report.get("findings", []):
             anchor = (f.get("match") or "").strip()
-            if not anchor:
+            if not anchor or f.get("scope") == "document":     # 문서 전체 지적(문서 정보 등)은 달 문구가 없다
                 continue
             k = counts.get(anchor, 0)
             counts[anchor] = k + 1

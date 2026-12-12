@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """만든 .hwpx가 깨지지 않았는지 확인하고, 비워 둔 ○○ 자리를 알려 준다.
 템플릿의 {{…}} 자리가 남아 있으면 채우다 만 문서이므로 오류로 본다(○○는 일부러 비운 자리라 목록만).
+대체텍스트(개체 설명)가 비었거나 "그림입니다." 같은 기본값인 그림·도형도 알려 준다(오류는 아님).
 
 사용: python3 check_hwpx.py 파일.hwpx [원본.hwpx]
   원본을 함께 주면 글자 말고 바뀐 것(서식·표 구조)이 없는지도 비교한다.
@@ -11,7 +12,7 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
-from hwpx_common import MIMETYPE, section_names, t_preview_text, utf8_stdio
+from hwpx_common import MIMETYPE, alt_text_issues, section_names, t_preview_text, utf8_stdio
 
 HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 HH = "{http://www.hancom.co.kr/hwpml/2011/head}"
@@ -105,6 +106,7 @@ def main():
     if not secs:
         err("본문(section) 없음")
     all_text = []
+    alt_issues = []
     for si, s in enumerate(secs):
         root = roots.get(s)
         if root is None:
@@ -141,6 +143,7 @@ def main():
             if len(cover) != rc * cc:
                 err(f"표 칸 수가 맞지 않음: {len(cover)} / {rc}x{cc}")
         all_text += text_of(root)
+        alt_issues += alt_text_issues(root)
 
     if len(sys.argv) == 3:
         zo = zipfile.ZipFile(sys.argv[2])
@@ -173,6 +176,11 @@ def main():
         print(f"채울 곳(○○) {len(holes)}군데:")
         for i, l in holes:
             print(f"  - {l.strip()[:60]}")
+    if alt_issues:
+        print(f"대체텍스트를 확인할 그림·도형 {len(alt_issues)}개(화면낭독기가 읽는 설명. 한글에서 개체 속성의 개체 설명문):")
+        for kind, text, why in alt_issues:
+            shown = text.splitlines()[0][:40] if text else ""
+            print(f"  * {kind}: {why}" + (f" ('{shown}')" if shown else ""))
     if errors:
         sys.exit(1)
     print("확인 통과")

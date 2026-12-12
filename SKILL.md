@@ -43,7 +43,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 글만 있는 짧은 공문·보고(양식 없음) | `make_hwpx.py spec.json` | `qa_hwpx.py 결과.hwpx` |
 | 표·칸 합치기·항목 깊이·쪽 나누기가 있는 글 문서 | `make_hwpx_blocks.py spec.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 긴 보고서·계획서 초안(표·항목이 많은 글) | Markdown으로 쓰고 `make_hwpx_blocks.py 원고.md 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
-| 서식 문서(회의록·이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py` ([서식 문서](references/forms.md)) | `qa_hwpx.py 결과.hwpx --render out/` |
+| 서식 문서(회의록·이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서·개인정보 수집·이용 동의서) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py` ([서식 문서](references/forms.md)) | `qa_hwpx.py 결과.hwpx --render out/` |
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 있는 문서에 항목 줄 더하기·지우기("○ 하나 더 넣어 줘") | `para_hwpx.py 문서.hwpx --list` → `para_hwpx.py 문서.hwpx 결과.hwpx ops.json` | `qa_hwpx.py 결과.hwpx` |
@@ -56,6 +56,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 개인정보 번호를 가린 사본(밖으로 보내기 전), 이름·주소까지면 `--names` | `redact_hwpx.py 문서.hwpx 가린본.hwpx [--names]` (먼저 `--dry-run`) | 결과 JSON `saved`·`remaining`, `qa_hwpx.py 가린본.hwpx --origin 문서.hwpx` |
 | "(인)" 자리에 도장·서명 그림 놓기 | `seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png` | `qa_hwpx.py 날인본.hwpx --render out/` |
 | 견본 문서의 로고·사진 바꾸기 | `image_hwpx.py list` → `replace` | `qa_hwpx.py 결과.hwpx --origin 원본.hwpx` |
+| `.hwpx`를 Markdown으로(위키·메일·다른 AI에 넘길 때) | `export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta]` | 결과 `.md`를 열어 표·항목 확인 |
 
 ### 기존 문서 읽기·분석
 
@@ -66,13 +67,14 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 - 라벨 옆 빈칸 후보: `python3 scripts/fill_cells_hwpx.py preview 양식.hwpx labels.json` (읽기 전용)
 - 예시 문서의 문단 종류·글꼴: `python3 scripts/like_hwpx.py 예시.hwpx --show`
 - 두 문서의 글자 차이: `python3 scripts/difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md`
+- Markdown으로 옮기기: `python3 scripts/export_md.py 문서.hwpx -o 문서.md`. 큰 글자는 `#` 제목, 항목 깊이는 목록, 합친 칸이 있는 표는 HTML 표, 그림은 대체텍스트로 옮긴다. 내보낸 `.md`는 `make_hwpx_blocks.py`로 다시 `.hwpx`가 된다.
 
 ## 도구 요약
 
 ### 새 문서
 
 - `make_hwpx.py spec.json`: `{"output": "기안문.hwpx", "title": "기안문", "paragraphs": ["기안문", "", "1. 목적: ...", "  가. ...", "", "끝."]}`. 한 줄이 한 문단, `""`는 빈 줄, 공백 두 칸이 한 단계. 대항목(`1.`)은 자동으로 굵게+앞 빈 줄. 제목 문단은 `{"text": "...", "style": "title"}`(그 밖에 `bold`, `center`). 정식 공문 `"doc_type": "formal"`, 내부 보고 `"doc_type": "report"`는 [make_hwpx 명세](references/make-hwpx-spec.md). 네트워크 없이 돈다(`assets/Skeleton.hwpx`).
-- `make_hwpx_blocks.py spec.json 결과.hwpx`: `{"blocks": [...]}`. 문자열은 본문 한 문단, 제목 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`, 항목 깊이 `"level"`, 표 `{"table": {"widths": [...], "header_row": true, "rows": [[...]]}}`(칸 합치기 `colspan`·`rowspan`, 긴 표는 쪽마다 나뉨, 표 너비·자리·행 높이 `width_mm`·`position`·`heights_mm`), `{"blank": 1}`, `{"page_break": true}`. 전체 형식은 `--help`, 문서 유형별 예시는 [gongmun.md](references/gongmun.md).
+- `make_hwpx_blocks.py spec.json 결과.hwpx`: `{"blocks": [...]}`. 문자열은 본문 한 문단, 제목 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`, 항목 깊이 `"level"`, 표 `{"table": {"widths": [...], "header_row": true, "rows": [[...]]}}`(칸 합치기 `colspan`·`rowspan`, 긴 표는 쪽마다 나뉨, 표 너비·자리·행 높이 `width_mm`·`position`·`heights_mm`), `{"blank": 1}`, `{"page_break": true}`. 문서요지·키워드는 `"summary"`, `"keywords"`(또는 `--summary`, `--keywords 가,나`). 전체 형식은 `--help`, 문서 유형별 예시는 [gongmun.md](references/gongmun.md).
 - Markdown 원고: `make_hwpx_blocks.py 원고.md 결과.hwpx [--title 제목]`. `#` 제목, `##`·`###` 굵은 문단, `1.` `가.` `1)` `가)` `(1)` `(가)` `①`로 깊이, `- 항목`(공백 2칸마다 한 단계), `**굵게**`, 파이프 표(칸 안 `\|`·`<br>`), `<!-- pagebreak -->`. `--print-spec`으로 바꾼 명세를 보고 칸 합치기·열 너비가 필요하면 JSON으로 다듬는다.
 - `hwpx_diagrams.py spec.json`: **도식·그래프를 명시적으로 요청할 때만.** 한글 표·도형으로 그려 받는 사람이 고칠 수 있다. 형식은 스크립트 docstring과 [도식 명세](references/diagrams.md). 출력 JSON의 `lint`가 FAIL이면 `lint_output`을 보고 고친다.
 - 공문서 유형별 생성기(`gonmun.py` 표준 기안문, `yoyak.py` 요약보고, `geomto.py` 기본계획, `build_problem_answer_sheet.py` 문제지, `build_hwpx.py --template ...`)는 [도구 상세](references/tools.md). 템플릿(`gonmun2025`, `minutes`, `report`, `proposal`, `press-release.hwpx`)은 `{{…}}` 자리 표시 견본이다. `map_preflight.py dump`로 키를 보고 `fill_hwpx.py`로 모두 바꾼다. 보도자료의 회색 그림 자리는 `image_hwpx.py`로 사용자 기관 로고로 바꾸거나 한글에서 지운다.
@@ -81,7 +83,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 - `fill_hwpx.py 양식.hwpx pairs.json 결과.hwpx`: pairs는 `[["○○기관", "oo초등학교"], ...]`. 키는 `map_preflight.py dump 양식.hwpx`에 보이는 글자 그대로 쓴다. 키가 하나라도 없으면 아무것도 쓰지 않고 exit 2(혼동 문자면 실제 원문을 제안), 쓴 뒤에는 원문 잔재를 검사한다.
 - `fill_cells_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx map.json`: map은 `{"cells": {"S0.T0.R1.C1": "3학년 2반"}, "replace": {"○○○": "홍길동"}}`. 라벨 칸이 아니라 그 옆 빈칸 주소에 넣는다(후보는 `preview`, [양식 사전점검](references/form-preflight.md)). 줄바꿈은 `\n`. 없는 주소·키가 있으면 아무것도 저장하지 않고 exit 2.
-- `fill_fields_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx values.json`: 한글의 누름틀(클릭하여 입력)을 이름으로 채운다. values는 `{"제목": "...", "본문": "1. ...\n2. ..."}`. 없는 이름이 있으면 저장하지 않고 exit 2. 「행정 효율과 협업 촉진에 관한 규정 시행규칙」 별지 서식인 일반기안문·간이기안문이 `templates/standard-forms/`에, 예시 값이 `examples/forms/gian*-fields.json`에 있다.
+- `fill_fields_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx values.json`: 한글의 누름틀(클릭하여 입력)을 이름으로 채운다. values는 `{"제목": "...", "본문": "1. ...\n2. ..."}`. 없는 이름이 있으면 저장하지 않고 exit 2. 「행정업무의 운영 및 혁신에 관한 규정 시행규칙」(옛 「행정 효율과 협업 촉진에 관한 규정 시행규칙」) 별지 서식인 일반기안문·간이기안문이 `templates/standard-forms/`에, 예시 값이 `examples/forms/gian*-fields.json`에 있다.
 - 명단·목록이 양식 표의 행보다 많으면 `fill_cells_hwpx.py` map에 `"rows": {"S0.T1": {"after": 2, "values": [["2", "김철수"], ...]}}`를 넣는다. R2 행을 본떠 아래에 행을 더한다(세로 합친 칸이 걸치면 exit 2). [채우기 상세](references/fill.md)
 - 세 도구 모두 바꾼 문단의 줄 배치 캐시를 스스로 지우고 미리보기를 새로 만든다(원본 썸네일이 남지 않음). `--allow-unmatched`, 서식이 따라가는 규칙 등은 [채우기 상세](references/fill.md).
 - 구형 `.hwp`: `hwp2hwpx.py 양식.hwp` 또는 `convert_hwp.py 양식.hwp`로 바꾼 뒤 채운다. 같은 이름의 `.hwpx`가 있으면 멈춘다(`--force`). 배포용·암호 문서는 한글에서 "다른 이름으로 저장 → HWPX"를 부탁한다.
@@ -93,7 +95,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--letter]] [--review] [--writing] [--render out/]
 ```
 
-- `"ok": true`여야 전달한다. 실패 이유는 `errors`, 남은 `○○`는 `placeholders`. 템플릿의 `{{…}}`가 남아 있으면 실패한다. 양식을 채웠으면 `--origin`으로 서식·표 구조가 바뀌지 않았는지 꼭 비교한다.
+- `"ok": true`여야 전달한다. 실패 이유는 `errors`, 남은 `○○`는 `placeholders`, 설명(대체텍스트)이 비었거나 "그림입니다."뿐인 그림·도형은 `alt_text`(실패는 아님. 한글의 개체 설명문에 무엇을 보여 주는 그림인지 적는다). 템플릿의 `{{…}}`가 남아 있으면 실패한다. 양식을 채웠으면 `--origin`으로 서식·표 구조가 바뀌지 않았는지 꼭 비교한다.
 - `--official`(공문 표기·요일·금액 한글 병기·맞춤법), `--review`(구조·수치·개인정보·예산 식과 표 합계), `--writing`(보고서·계획서의 AI 문체 상투어와 왜→무엇→어떻게 구성), `--render`(쪽별 그림)는 참고(`advisory`)이며 `ok`를 바꾸지 않는다. 새로 쓴 보고서·계획서는 `--writing`의 error를 고쳐서 전달한다([보고서 검수](references/tools.md#보고서-검수-윤문구성예산수치), [구성 뼈대](references/gongmun.md#보고서계획서-구성-왜--무엇을--어떻게)). 사용자가 준 문장이나 양식 원래 표기에서 나온 지적은 고치지 말고 알리기만 한다.
 - 표·도식이 있거나 쪽 수가 중요하면 `--render`로 쪽별 PNG를 직접 본다. rhwp 렌더는 근사치이며 최종 확인은 한컴에서 한다.
 - XML을 직접 고쳤거나 python-hwpx로 만든 파일은 `fix_namespaces.py`, `finalize_hwpx.py --strip-linesegarray`를 먼저 거친다. 확정 문구·전후 비교·참고문헌·예산 검산·자동 조판 같은 필요할 때만 쓰는 도구는 [도구 상세](references/tools.md).
@@ -103,6 +105,8 @@ python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--let
 - 항목 기호 `1.` → `가.` → `1)` → `가)` → `(1)` → `(가)` → `①` → `㉮`, 하위 단계마다 2타 들여쓰기.
 - 날짜 `2026. 12. 10.`(요일은 `2026. 12. 10.(목)`), 시간 `09:00`(24시간제), 금액 `금13,500원(금일만삼천오백원)`.
 - 본문 다음 줄에 붙임, 마지막에 `끝.`. 문서번호·등록번호는 지어내지 말고 `○○`.
+- 문서요지와 키워드를 문서 정보(설명·키워드)에 넣는다(「행정업무의 운영 및 혁신에 관한 규정」 제5조제2항제1호, 2026. 10. 2. 시행). `make_hwpx_blocks.py`·`make_hwpx.py`는 명세의 `summary`·`keywords`, `build_hwpx.py`는 `--summary`·`--keywords`. 비어 있으면 `--official`이 알린다.
+- 개인정보를 받는 서식에는 목적·수집 항목·보유 및 이용 기간·동의 거부 권리와 거부 시 불이익을 모두 적는다(「개인정보 보호법」 제15조제2항). 견본은 `examples/forms/consent.json`, 빠진 항목은 `--official`이 알린다.
 - 두문·결문·보도자료 구조 등 전체 규칙은 [공문서 작성 규칙](references/official-rules.md). 글꼴·크기·여백·표 모양을 정할 때는 법정값과 실제 결재 문서 실측값을 가른 [서식 수치](references/gongmun-typography.md).
 
 ## 전달
