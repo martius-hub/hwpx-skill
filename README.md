@@ -61,7 +61,7 @@ SKILL.md                  스킬 정의(규칙, 요청→스크립트 라우팅,
 scripts/
   make_hwpx.py            새 문서 생성(고정 서식: 본문 12pt, 제목 16pt 굵게, doc_type 생략(기본)/formal/report)
   fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할·빈칸 컨트롤 무관, 치환 사전검증 게이트, 미리보기 갱신)
-  make_hwpx_blocks.py     표·항목 깊이·쪽 나누기가 있는 글 문서 생성, Markdown 원고도 받음, 쪽 번호·문서요지·키워드(표준 라이브러리만)
+  make_hwpx_blocks.py     표·항목 깊이·쪽 나누기가 있는 글 문서 생성, Markdown 원고도 받음, 쪽 번호·문서요지·키워드, 칸 글자색·바탕색·세로 정렬, 별표 서식 선(표준 라이브러리만)
   export_md.py            .hwpx → Markdown(제목·항목 깊이·합친 칸 표·그림 대체텍스트, 다시 make_hwpx_blocks로 되돌릴 수 있음, 표준 라이브러리만)
   fill_cells_hwpx.py      표 칸·문단을 주소(S0.T1.R2.C1)로 채우기(표준 라이브러리만, 실패 시 저장 안 함, 미리보기 갱신)
   fill_fields_hwpx.py     누름틀(클릭하여 입력)을 이름으로 채우기(표준 라이브러리만, 실패 시 저장 안 함, 미리보기 갱신)
@@ -113,13 +113,13 @@ templates/
   minutes/ report/ proposal/   회의록·보고서·사업 계획 양식({{…}} 자리 표시)
   yoyak/ geomto/          요약보고·기본계획 서식(header.xml)만. yoyak.py·geomto.py로 만듦
   press-release.hwpx      보도자료 견본(글은 {{…}} 자리 표시, 로고 자리는 회색 빈 그림)
-  standard-forms/         누름틀이 든 표준 일반기안문·간이기안문 서식(fill_fields_hwpx.py로 채움)
+  standard-forms/         누름틀이 든 표준 일반기안문·간이기안문 서식(fill_fields_hwpx.py로 채움, 일반기안문 붙임 칸에는 붙임 줄 전체를 넣음)
 assets/
   problem-answer-reference.hwpx   문제-답안지 참조 문서
 references/               도구 상세·양식 채우기·공문서 규칙·서식 문서·명세 예시·사전점검·글 점검·조판·rhwp 호환성
 examples/                 활동지·형성평가지 JSON 예제
   forms/                  서식 문서 명세 15종(회의록·이력서·견적서·청구서·재직/경력증명서·품의서·지출결의서·출장 신청서/복명서·위임장·근로계약서·신청서·개인정보 동의서·가정통신문), 견적 검산 예시, 표준 기안문 누름틀 예시 값
-tests/                    회귀 테스트(python -m unittest discover -s tests)
+tests/                    회귀 테스트(python -m unittest discover -s tests). Node가 있으면 서식 예시 15종의 렌더 쪽 수도 고정해 본다
 licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 ```
 
@@ -131,7 +131,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 양식 채우기 | `python3 scripts/fill_hwpx.py 양식.hwpx replacements.json 결과.hwpx` |
 | 치환 사전검증만 | `python3 scripts/map_preflight.py check --map replacements.json 양식.hwpx` |
 | 표·단계 문서 | `python3 scripts/make_hwpx_blocks.py spec.json 결과.hwpx` (예시는 `references/gongmun.md`) |
-| 서식 문서 | `python3 scripts/make_hwpx_blocks.py examples/forms/quote.json 견적서.hwpx` (유형·규칙은 `references/forms.md`) |
+| 서식 문서 | `python3 scripts/make_hwpx_blocks.py examples/forms/quote.json 견적서.hwpx` (유형·규칙은 `references/forms.md`. 표에 `"lines": "form"`을 주면 별표 서식처럼 안쪽 회색 선, 칸에 `"color"`·`"fill"`·`"valign"`) |
 | Markdown 원고로 | `python3 scripts/make_hwpx_blocks.py 원고.md 결과.hwpx` (`--print-spec`으로 바꾼 명세 미리 보기) |
 | Markdown으로 내보내기 | `python3 scripts/export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta]` |
 | 주소로 칸 채우기 | `python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx map.json` |
@@ -168,6 +168,6 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 - 윤문·구성·예산·수치 검수(`slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`), `gonmun_lint.py`의 보탠 규칙과 낱말표, 생성기의 묶음 빈칸 규칙, `fill_cells_hwpx.py preview`의 라벨 정규화, `fill_fields_hwpx.py`의 누름틀 처리, `check_privacy.py`의 번호 무늬 일부, `redact_hwpx.py`·`pii_rules.py`·`pii_names.py`의 가리기(이름·주소 포함), `integrity.py`의 저장 무결성 검사, `para_hwpx.py`의 문단 더하기·지우기, `references/gongmun-typography.md`·`references/form-preflight.md`의 서식 수치와 양식 판독 사례, `memo_hwpx.py`의 메모, `seal_hwpx.py`의 도장 배치, `image_hwpx.py`의 그림 바꾸기, `fill_cells_hwpx.py`의 행 더하기, `make_hwpx_blocks.py`의 붙여 넣은 원고 정리, `pua.py`의 한컴 기호 표는 [kordoc](https://github.com/chrisryugj/kordoc)(MIT License, Copyright (c) 2026 chrisryugj)의 TypeScript 규칙을 Python으로 옮긴 것이다. 라이선스 전문은 `licenses/kordoc-LICENSE.txt`, 항목별 출처는 `THIRD_PARTY_NOTICES.md`에 있다.
 - `templates/press-release.hwpx`는 공공누리 제1유형(출처표시) 행정안전부 보도자료에서 모양만 남긴 견본이다. 글은 모두 자리 표시로, 공공누리 대상이 아닌 상징·슬로건 등 그림은 회색 빈 그림으로 바꿨다(`THIRD_PARTY_NOTICES.md`).
 - `assets/Skeleton.hwpx`는 [python-hwpx](https://github.com/airmang/python-hwpx) 7.3.1의 뼈대 파일 그대로이며(Apache-2.0, Copyright 2025-2026 airmang), 라이선스와 NOTICE는 `licenses/python-hwpx-LICENSE.txt`, `licenses/python-hwpx-NOTICE.txt`에 있다.
-- `templates/standard-forms/`의 일반기안문·간이기안문 서식과 `examples/forms/gian*-fields.json` 예시 값은 [rhwp](https://github.com/edwardkim/rhwp)(MIT License, Copyright 2025-2026 Edward Kim)의 표준 기안문 자산으로, kordoc 저장소를 거쳐 가져왔다. 라이선스 전문은 `licenses/rhwp-forms-LICENSE.txt`.
+- `templates/standard-forms/`의 일반기안문·간이기안문 서식과 `examples/forms/gian*-fields.json` 예시 값은 [rhwp](https://github.com/edwardkim/rhwp)(MIT License, Copyright 2025-2026 Edward Kim)의 표준 기안문 자산으로, kordoc 저장소를 거쳐 가져왔다. 일반기안문은 붙임 칸 뒤 고정 글 "1부.  끝."을 빼 붙임 줄 전체를 칸 값으로 받게 고쳤다(`THIRD_PARTY_NOTICES.md`). 라이선스 전문은 `licenses/rhwp-forms-LICENSE.txt`.
 - `scripts/vendor/rhwp/`는 rhwp 0.9.2의 WASM 빌드(npm `@rhwp/core`)로, 라이선스는 `scripts/vendor/rhwp/LICENSE`, WASM에 들어간 서드파티 고지는 `scripts/vendor/rhwp/notices/`를 따른다.
 - hangeul-gosu에서 가져오지 않은 부분(렌더러·쪽 채움과 그 준비 도구 `setup_renderer`, 그림 생성, MCP 서버, 활동지 설계서, extract.py)과 선별 이유는 커밋 기록과 `scripts/gosu/README.md`에 있다.
