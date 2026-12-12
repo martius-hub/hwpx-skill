@@ -263,9 +263,7 @@ class Regression(unittest.TestCase):
                 self.run_ok('verify_hwpx.py', out)
                 checked = run('check_hwpx.py', out)
                 slots = re.findall(r'\{\{[^{}]+\}\}', checked.stdout)
-                if not slots:                                  # proposal: 자리 표시 없는 본보기
-                    self.assertEqual(checked.returncode, 0, checked.stdout)
-                    continue
+                self.assertTrue(slots, f'{name}: 자리 표시가 없습니다')
                 self.assertEqual(checked.returncode, 1, checked.stdout)   # 채우다 만 문서는 실패
                 self.assertIn('채우지 않은 템플릿 자리', checked.stdout)
                 self.assertNotIn('YYYY년', checked.stdout)              # 날짜 자리도 공문 꼴
@@ -276,8 +274,15 @@ class Regression(unittest.TestCase):
                 filled = self.dir / f'{name}-filled.hwpx'
                 self.run_ok('fill_hwpx.py', out, pairs, filled)
                 self.assertIn('확인 통과', self.run_ok('check_hwpx.py', filled, out))
-        self.run_ok('verify_hwpx.py', root / 'press-release.hwpx')
-        self.run_ok('check_hwpx.py', root / 'press-release.hwpx')
+        press = root / 'press-release.hwpx'
+        self.run_ok('verify_hwpx.py', press)
+        checked = run('check_hwpx.py', press)                # 자리 표시 견본이라 채우기 전에는 실패
+        self.assertEqual(checked.returncode, 1, checked.stdout)
+        self.assertIn('{{제목: 핵심 메시지}}', checked.stdout)
+        with zipfile.ZipFile(press) as z:                     # 실제 기사·기관 글과 그림 이름이 남지 않는다
+            body = z.read('Contents/section0.xml').decode('utf-8') + z.read('Preview/PrvText.txt').decode('utf-8')
+        for word in ('행정안전부', '행안부', '원스톱', '하남시', '로고'):
+            self.assertNotIn(word, body)
         for args in [('gonmun.py', '--sample', '--output'), ('yoyak.py', '--sample', '-o'),
                      ('geomto.py', '--sample', '-o')]:
             with self.subTest(generator=args[0]):
@@ -581,14 +586,15 @@ class Regression(unittest.TestCase):
     def test_fill_hwpx_drops_lineseg_of_changed_paragraphs_only(self):
         from lxml import etree
         hp = '{http://www.hancom.co.kr/hwpml/2011/paragraph}'
-        long_text = (' 이번 공모는 행정서비스를 이용하기 위해 여러 기관을 방문해야 했던 국민 불편을 줄이고, '
-                     '한 번의 신청으로 행정서비스를 이용할 수 있도록 노력한 지방정부의 우수사례를 발굴해 '
-                     '전국으로 확산하기 위해 마련됐다. ')
-        cell_text = '원스톱행정서비스추진단 과제발굴과'
+        long_text, cell_text = '보도시점', '담당 부서'   # 캐시가 남아 있는 칸 문단 둘
         doc, out = self.dir / 'press.hwpx', self.dir / 'filled.hwpx'
         shutil.copy(SCRIPTS.parent / 'templates' / 'press-release.hwpx', doc)
+        dump = self.run_ok('map_preflight.py', 'dump', doc)
+        slots = sorted(set(re.findall(r'\{\{[^{}]+\}\}', dump)))
+        self.assertGreater(len(slots), 20)                  # 실제 기사 글 대신 자리 표시만 있다
         pairs = self.dir / 'pairs.json'
-        pairs.write_text(json.dumps([[long_text, ' ○○'], [cell_text, '○○과']], ensure_ascii=False),
+        pairs.write_text(json.dumps([[long_text, '배포 시점'], [cell_text, '담당 부서·과']]
+                                    + [[k, '○○'] for k in slots], ensure_ascii=False),
                          encoding='utf-8')
         report = json.loads(self.run_ok('fill_hwpx.py', doc, pairs, out))
         self.assertEqual(report['lineseg_removed'], 2)
@@ -619,6 +625,29 @@ class Regression(unittest.TestCase):
         self.assertEqual(changed, 2)
         self.assertIn('VALID HWPX', self.run_ok('verify_hwpx.py', out))
         self.assertIn('확인 통과', self.run_ok('check_hwpx.py', out, doc))
+
+    def test_render_warns_when_no_korean_font(self):
+        import render_hwpx
+        with patch.object(render_hwpx.sys, 'platform', 'linux'), \
+                patch.object(render_hwpx.shutil, 'which', return_value='/usr/bin/fc-list'), \
+                patch.object(render_hwpx.subprocess, 'run') as fake:
+            fake.return_value.stdout = 'DejaVu Sans\nLiberation Serif\n'
+            self.assertIn('fonts-noto-cjk', render_hwpx._font_warning())
+            fake.return_value.stdout = 'DejaVu Sans\nNoto Sans CJK KR\n'
+            self.assertIsNone(render_hwpx._font_warning())
+
+    def test_borderless_title_cell_beside_approval_box(self):
+        out = self.dir / 'poomui.hwpx'
+        self.run_ok('make_hwpx_blocks.py', SCRIPTS.parent / 'examples' / 'forms' / 'poomui.json', out)
+        with zipfile.ZipFile(out) as z:
+            section = z.read('Contents/section0.xml').decode('utf-8')
+            header = z.read('Contents/header.xml').decode('utf-8')
+        first = section[section.index('<hp:tbl'):section.index('</hp:tbl>')]
+        title = re.search(r'<hp:tc [^>]*borderFillIDRef="(\d+)"[^>]*>.*?</hp:tc>', first).group(0)
+        self.assertIn('품 의 서', title)                     # 제목과 결재 상자가 한 표의 같은 줄
+        self.assertIn('borderFillIDRef="1"', title[:200])   # 제목 칸은 테두리 없음
+        self.assertIn('결', first)
+        self.assertIn('height="2200"', header)              # 칸별 글자 크기(22pt)
 
     def test_form_examples_pass_qa(self):
         forms = SCRIPTS.parent / 'examples' / 'forms'
@@ -1048,8 +1077,10 @@ class Regression(unittest.TestCase):
         self.assertNotIn('BinData/image2.PNG', names)
         self.assertIn('href="BinData/image2.jpg" media-type="image/jpeg"', hpf)
         self.assertIn('dimwidth="90000" dimheight="18000"', section)
-        qa = json.loads(self.run_ok('qa_hwpx.py', out, '--origin', src))
-        self.assertTrue(qa['ok'], qa['errors'])
+        qa = json.loads(run('qa_hwpx.py', out, '--origin', src).stdout)
+        # 견본의 {{…}} 자리만 남고(채우기 전이라) 그림 교체로 생긴 서식·구조 오류는 없다
+        self.assertTrue(qa['errors'])
+        self.assertTrue(all(e.startswith('채우지 않은 템플릿 자리') for e in qa['errors']), qa['errors'])
         mapping.write_text(json.dumps({'image99': 'logo.jpg'}), encoding='utf-8')
         self.assertEqual(run('image_hwpx.py', 'replace', src, self.dir / 'x.hwpx', mapping).returncode, 2)
         self.assertFalse((self.dir / 'x.hwpx').exists())

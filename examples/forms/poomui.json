@@ -3,9 +3,8 @@
  "blocks": [
   {
    "table": {
-    "width_mm": 78,
-    "position": "right",
     "widths": [
+     80,
      8,
      23,
      23,
@@ -20,10 +19,20 @@
      "center",
      "center",
      "center",
+     "center",
      "center"
     ],
     "rows": [
      [
+      {
+       "text": "품 의 서",
+       "rowspan": 2,
+       "border": false,
+       "size": 22,
+       "bold": true,
+       "font": 1,
+       "align": "center"
+      },
       {
        "text": "결\n재",
        "rowspan": 2,
@@ -59,12 +68,7 @@
    }
   },
   {
-   "text": "품 의 서",
-   "align": "center",
-   "size": 22,
-   "bold": true,
-   "font": 1,
-   "space_after": 8
+   "blank": 1
   },
   {
    "table": {

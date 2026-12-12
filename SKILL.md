@@ -75,7 +75,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 - `make_hwpx_blocks.py spec.json 결과.hwpx`: `{"blocks": [...]}`. 문자열은 본문 한 문단, 제목 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`, 항목 깊이 `"level"`, 표 `{"table": {"widths": [...], "header_row": true, "rows": [[...]]}}`(칸 합치기 `colspan`·`rowspan`, 긴 표는 쪽마다 나뉨, 표 너비·자리·행 높이 `width_mm`·`position`·`heights_mm`), `{"blank": 1}`, `{"page_break": true}`. 전체 형식은 `--help`, 문서 유형별 예시는 [gongmun.md](references/gongmun.md).
 - Markdown 원고: `make_hwpx_blocks.py 원고.md 결과.hwpx [--title 제목]`. `#` 제목, `##`·`###` 굵은 문단, `1.` `가.` `1)` `가)` `(1)` `(가)` `①`로 깊이, `- 항목`(공백 2칸마다 한 단계), `**굵게**`, 파이프 표(칸 안 `\|`·`<br>`), `<!-- pagebreak -->`. `--print-spec`으로 바꾼 명세를 보고 칸 합치기·열 너비가 필요하면 JSON으로 다듬는다.
 - `hwpx_diagrams.py spec.json`: **도식·그래프를 명시적으로 요청할 때만.** 한글 표·도형으로 그려 받는 사람이 고칠 수 있다. 형식은 스크립트 docstring과 [도식 명세](references/diagrams.md). 출력 JSON의 `lint`가 FAIL이면 `lint_output`을 보고 고친다.
-- 공문서 유형별 생성기(`gonmun.py` 표준 기안문, `yoyak.py` 요약보고, `geomto.py` 기본계획, `build_problem_answer_sheet.py` 문제지, `build_hwpx.py --template ...`)는 [도구 상세](references/tools.md). 템플릿 주의: `proposal`에는 실제 사업 제안서 본문이, `press-release.hwpx`에는 실제 행안부 보도자료와 상징·로고가 들어 있다. 모양 참고로만 쓰고 글·로고를 모두 바꾼다.
+- 공문서 유형별 생성기(`gonmun.py` 표준 기안문, `yoyak.py` 요약보고, `geomto.py` 기본계획, `build_problem_answer_sheet.py` 문제지, `build_hwpx.py --template ...`)는 [도구 상세](references/tools.md). 템플릿(`gonmun2025`, `minutes`, `report`, `proposal`, `press-release.hwpx`)은 `{{…}}` 자리 표시 견본이다. `map_preflight.py dump`로 키를 보고 `fill_hwpx.py`로 모두 바꾼다. 보도자료의 회색 그림 자리는 `image_hwpx.py`로 사용자 기관 로고로 바꾸거나 한글에서 지운다.
 
 ### 양식 채우기 (원본은 절대 덮어쓰지 않는다)
 

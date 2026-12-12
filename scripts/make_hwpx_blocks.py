@@ -40,7 +40,7 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
         "heights_mm": [null, 40, null],        # 선택: 행마다 최소 높이(mm). null은 글자 높이대로
         "rows": [["구분", "내용"], ["일시", "2026. 12. 9.(수) 14:00"],
                  [{"text": "합친 칸", "colspan": 2, "align": "center", "bold": true, "fill": true}]]
-    }}
+    }}                                     # 칸 선택 키: "size", "font", "border": false(테두리 없는 칸)
   ]
 }
 """
@@ -340,10 +340,11 @@ class Doc:
                                            (aligns[ci] if ci < len(aligns) else "left"))
                 w = sum(colw[ci:ci + cs])
                 lines = str(c.get("text", "")).split("\n")
-                ps = "".join(self.para({"text": ln, "align": align, "bold": bold, "size": size,
+                ps = "".join(self.para({"text": ln, "align": align, "bold": bold,
+                                        "size": float(c.get("size", size)), "font": c.get("font", 0),
                                         "hang": False, "line_spacing": 130}, in_cell=True)
                              for ln in lines)
-                bf = 4 if fill else 3
+                bf = 1 if c.get("border") is False else (4 if fill else 3)
                 tcs.append(
                     f'<hp:tc name="" header="{1 if is_head else 0}" hasMargin="0" protect="0" '
                     f'editable="0" dirty="0" borderFillIDRef="{bf}">'
