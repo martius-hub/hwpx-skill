@@ -1,0 +1,243 @@
+{
+ "title": "출장 신청서",
+ "summary": "○○ 업무 협의를 위한 출장의 기간·출장지·목적과 예상 여비를 결재받는 출장 신청서",
+ "keywords": [
+  "출장 신청",
+  "여비",
+  "출장지"
+ ],
+ "blocks": [
+  {
+   "table": {
+    "widths": [
+     80,
+     8,
+     23,
+     23,
+     23
+    ],
+    "size": 10,
+    "heights_mm": [
+     null,
+     16
+    ],
+    "align": [
+     "center",
+     "center",
+     "center",
+     "center",
+     "center"
+    ],
+    "rows": [
+     [
+      {
+       "text": "출 장 신 청 서",
+       "rowspan": 2,
+       "border": false,
+       "size": 22,
+       "bold": true,
+       "font": 1,
+       "align": "center"
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "결\n재",
+       "rowspan": 2
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "담당"
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "검토"
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "승인"
+      }
+     ],
+     [
+      "",
+      "",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "table": {
+    "widths": [
+     20,
+     26,
+     27,
+     27
+    ],
+    "header_row": true,
+    "size": 11,
+    "align": [
+     "center",
+     "center",
+     "center",
+     "center"
+    ],
+    "rows": [
+     [
+      "연번",
+      "소속",
+      "직위",
+      "성명"
+     ],
+     [
+      "1",
+      "○○",
+      "○○",
+      "○○○"
+     ],
+     [
+      "2",
+      "○○",
+      "○○",
+      "○○○"
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "table": {
+    "widths": [
+     22,
+     78
+    ],
+    "size": 11,
+    "align": [
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "출장 기간"
+      },
+      "2026. ○○. ○○.(○)∼○○. ○○.(○) (○박 ○일)"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "출장지"
+      },
+      "○○ (○○기관)"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "출장 목적"
+      },
+      "○○ 업무 협의"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "주요 일정"
+      },
+      "○○:○○ ○○ / ○○:○○ ○○"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "교통편"
+      },
+      "○○"
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "예상 여비",
+   "bold": true
+  },
+  {
+   "table": {
+    "widths": [
+     20,
+     20,
+     20,
+     20,
+     20
+    ],
+    "header_row": true,
+    "size": 10,
+    "align": [
+     "right",
+     "right",
+     "right",
+     "right",
+     "right"
+    ],
+    "rows": [
+     [
+      "운임",
+      "일비",
+      "식비",
+      "숙박비",
+      "합계"
+     ],
+     [
+      "○○",
+      "○○",
+      "○○",
+      "○○",
+      "○○"
+     ]
+    ]
+   }
+  },
+  {
+   "text": "※ 여비는 「공무원 여비 규정」 또는 기관의 여비 기준에 따라 계산한다.",
+   "size": 10
+  },
+  {
+   "blank": 1
+  },
+  "위와 같이 출장을 신청합니다.",
+  {
+   "blank": 1
+  },
+  {
+   "text": "2026. ○○. ○○.",
+   "align": "center"
+  },
+  {
+   "text": "신청자  ○○  ○○○  (인)",
+   "align": "right"
+  }
+ ]
+}

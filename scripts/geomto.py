@@ -375,7 +375,8 @@ def build_section(meta: dict, title: str, blocks: list, images: list) -> str:
     return "\n".join(P)
 
 
-def generate_text(text: str, out: Path, *, base_dir: Path = Path("."), metadata_date: str | None = None) -> Path:
+def generate_text(text: str, out: Path, *, base_dir: Path = Path("."), metadata_date: str | None = None,
+                  summary=None, keywords=None) -> Path:
     """Generate from in-memory Markdown while resolving images from base_dir."""
     meta, body = parse_front_matter(text)
     meta["_base"] = Path(base_dir)
@@ -385,14 +386,18 @@ def generate_text(text: str, out: Path, *, base_dir: Path = Path("."), metadata_
     images: list = []
     section = build_section(meta, title, blocks, images)
     header = yoyak.patched_header(int(meta.get("줄간격") or LINE_SPACING), HEADER, LINE_SPACING, LS_PARAS)
-    write_hwpx(out, header, section, title, images, metadata_date or meta.get("작성", "") or meta.get("결재일자", ""))
+    from hwpx_common import doc_info_from
+    summary, keywords = doc_info_from(meta, summary, keywords)
+    write_hwpx(out, header, section, title, images, metadata_date or meta.get("작성", "") or meta.get("결재일자", ""),
+               summary, keywords)
     return out
 
 
-def generate(md_path: Path, out: Path) -> Path:
+def generate(md_path: Path, out: Path, summary=None, keywords=None) -> Path:
     return generate_text(
         md_path.read_text(encoding="utf-8"),
         out,
+        summary=summary, keywords=keywords,
         base_dir=md_path.parent,
     )
 
@@ -400,6 +405,8 @@ def generate(md_path: Path, out: Path) -> Path:
 SAMPLE = """---
 부제: - 공공기관 실무자의 AI 활용 역량 강화를 위한 -
 작성: 2026. 8. 21. ○○추진단 홍길동
+요지: 공공기관 실무자의 AI 활용 역량 강화를 위한 도입 기본계획
+키워드: AI 활용, 역량 강화, 기본계획
 표지: true
 기관: ○○시
 부서: ○○추진단
@@ -465,6 +472,8 @@ def main() -> int:
     ap.add_argument("-o", "--output", default="기본계획.hwpx")
     ap.add_argument("--sample", action="store_true", help="샘플 마크다운으로 생성")
     ap.add_argument("--emit-sample", action="store_true", help="샘플 마크다운을 표준출력으로")
+    ap.add_argument("--summary", help="문서요지(문서 정보 '설명'). 머리글 '요지:' 보다 앞선다")
+    ap.add_argument("--keywords", help="키워드(쉼표로 구분). 머리글 '키워드:' 보다 앞선다")
     a = ap.parse_args()
     if a.emit_sample:
         sys.stdout.write(SAMPLE)
@@ -472,10 +481,10 @@ def main() -> int:
     if a.sample:
         tmp = Path(a.output).with_suffix(".sample.md")
         tmp.write_text(SAMPLE, encoding="utf-8")
-        generate(tmp, Path(a.output))
+        generate(tmp, Path(a.output), a.summary, a.keywords)
         tmp.unlink()
     elif a.input:
-        generate(Path(a.input), Path(a.output))
+        generate(Path(a.input), Path(a.output), a.summary, a.keywords)
     else:
         ap.error("입력 마크다운이 필요하다 (또는 --sample)")
     print(f"WROTE {a.output}")

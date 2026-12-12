@@ -20,7 +20,7 @@ The following files are copies or adaptations of that project's files:
 - `scripts/package_inspection.py`, `scripts/typeset_checks.py` — 패키지·조판 점검
 - `scripts/hwpx_helpers.py`
 - `templates/base/Preview/PrvImage.png` — restored from upstream (commit cb0caea)
-- `templates/` 전체 (base, geomto, gonmun, gonmun2025, minutes, proposal, report, yoyak)
+- `templates/base`, `templates/geomto`, `templates/gonmun`, `templates/yoyak` (gonmun2025·minutes·proposal·report는 아래 Adapted)
 - `assets/problem-answer-reference.hwpx` — 문제지/답안지 생성기의 복제 원본
 - `tests/fixtures/labor_template.hwp` — HWP 변환 회귀 테스트용 표준근로계약서 샘플 (upstream `tests/fixtures/labor_template.hwp`, commit cb0caea)
 
@@ -33,10 +33,17 @@ The following files are copies or adaptations of that project's files:
 - `scripts/render_hwpx.py`, `scripts/page_review.py`, `scripts/rhwp_render.mjs`
   include local changes to page rendering, diagnostics, or version guidance.
 - `scripts/fix_namespaces.py` and `scripts/rhwp_convert.mjs` include local CLI help.
-- `scripts/finalize_hwpx.py`, `scripts/munche_lint.py`, `scripts/build_hwpx.py`, `scripts/gonmun.py`,
-  `scripts/yoyak.py` and `scripts/geomto.py` add only a `utf8_stdio()` call at the start of the
+- `scripts/finalize_hwpx.py` and `scripts/munche_lint.py` add only a `utf8_stdio()` call at the start of the
   `__main__` block, so Korean output does not stop with UnicodeEncodeError under a Windows code page.
   The rest of each file is unchanged from upstream.
+- `scripts/build_hwpx.py`, `scripts/gonmun.py`, `scripts/yoyak.py` and `scripts/geomto.py` add the same
+  `utf8_stdio()` call, plus local changes: 문서요지·키워드 (`--summary`, `--keywords`, and the `요지`·`키워드`
+  input keys) written to the document information, sample values for them, and in `build_hwpx.py` the
+  refusal of overlay folders without a body.
+- `templates/proposal`, `templates/report`, `templates/minutes` and `templates/gonmun2025`: placeholders
+  rewritten as `{{…}}` keys and date slots as `YYYY. MM. DD.`; `proposal` and `report` carry a page-number
+  control (bottom centre, `- 1 -`) instead of the fixed `- 1 -` text paragraph; the `gonmun2025` paragraph
+  line spacing was adjusted.
 
 - `scripts/typeset.py` from `cb0caea` is opt-in for new documents and writes only to a new path. It includes the upstream glyph-width and table rules adapted from hangeul-gosu (MIT notice below).
 
@@ -65,7 +72,7 @@ yoorrard/hangeul-gosu (MIT), the same project vendored under `scripts/gosu/`.
 - File: `templates/press-release.hwpx`
 - Source: 행정안전부 보도자료 「“복잡한 민원은 한 번에, 국민 편의는 더 크게” 행안부, 원스톱 행정서비스 우수 지방정부 선정」 (2026. 12. 10.)
 - Terms: the document carries the 공공누리 제1유형(출처표시) mark: reuse, including modification and commercial use, with attribution to 행정안전부.
-- Local changes: only the layout is kept. Every headline, body paragraph, note, department name and table entry was replaced with `{{…}}` placeholders, the case table was cut from 10 rows to 3, and the contact officials' names and numbers are `○○○` and `○○○-○○○-○○○○`. The 행정안전부 symbol, the government slogan logo and the two footer marks (`BinData/image1`–`image4`), which 공공누리 does not license, were replaced with blank grey images, and the picture captions naming the original files were cleared.
+- Local changes: only the layout is kept. Every headline, body paragraph, note, department name and table entry was replaced with `{{…}}` placeholders, the case table was cut from 10 rows to 3, and the contact officials' names and numbers are separate `{{책임자 성명}}`, `{{책임자 전화}}`, `{{담당자 성명}}`, `{{담당자 전화}}` keys. The 행정안전부 symbol, the government slogan logo and the two footer marks (`BinData/image1`–`image4`), which 공공누리 does not license, were replaced with blank grey images, and the picture captions naming the original files were replaced with generic alt text (기관 로고, 정부 슬로건, 대한민국 정책브리핑 바로가기, 공공누리 제1유형 표시).
 
 ## edwardkim/rhwp
 

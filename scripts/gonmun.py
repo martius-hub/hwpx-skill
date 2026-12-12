@@ -379,6 +379,20 @@ def _header_for(meta, output):
     return tmp, tmp
 
 
+def doc_info_args(meta):
+    """입력 JSON 의 "요지"·"키워드"(또는 summary·keywords)를 build_hwpx.py 인자로."""
+    from hwpx_common import doc_info_from
+    summary, keywords = doc_info_from(meta)
+    if isinstance(keywords, (list, tuple)):
+        keywords = ", ".join(keywords)
+    args = []
+    if summary:
+        args += ["--summary", str(summary)]
+    if keywords:
+        args += ["--keywords", str(keywords)]
+    return args
+
+
 def generate(meta, output, *, env=None):
     section_xml = build_section(meta)
     tmp_sec = Path(output).with_suffix(".section.tmp.xml")
@@ -386,7 +400,7 @@ def generate(meta, output, *, env=None):
     header, tmp_hdr = _header_for(meta, output)
     subprocess.run([sys.executable, str(SKILL_DIR / "scripts/build_hwpx.py"),
                     "--header", str(header), "--section", str(tmp_sec),
-                    "--title", meta.get("제목", "기안문"), "--output", str(output)],
+                    "--title", meta.get("제목", "기안문"), "--output", str(output), *doc_info_args(meta)],
                    check=True, capture_output=True, env=env)
     subprocess.run([sys.executable, str(SKILL_DIR / "scripts/fix_namespaces.py"), str(output)],
                    check=True, capture_output=True, env=env)
@@ -403,6 +417,8 @@ SAMPLE = {
     "수신": "○○광역시장(자치행정과장)",
     "경유": "",
     "제목": "2026년 공문서 작성 표준화 교육 안내",
+    "요지": "공문서 작성 표준화 교육의 일정과 대상을 알리고 참석자 명단 제출을 요청함",
+    "키워드": ["공문서 작성", "표준화 교육", "참석자 명단"],
     "발신명의": "행정안전부장관",
     "결재": [
         {"직위": "주무관", "성명": "홍길동", "일자": ""},
@@ -437,6 +453,8 @@ def main():
     ap.add_argument("--emit-template", action="store_true",
                     help="플레이스홀더 템플릿(templates/gonmun2025/section0.xml) 재생성")
     ap.add_argument("--sample", action="store_true", help="샘플 기안문 생성")
+    ap.add_argument("--summary", help="문서요지(문서 정보 '설명'). 입력 JSON 의 \"요지\" 보다 앞선다")
+    ap.add_argument("--keywords", help="키워드(쉼표로 구분). 입력 JSON 의 \"키워드\" 보다 앞선다")
     args = ap.parse_args()
 
     if args.emit_template:
@@ -448,7 +466,11 @@ def main():
         print("WROTE", GONMUN2025_SECTION)
         return
 
-    meta = SAMPLE if args.sample else json.loads(Path(args.input).read_text(encoding="utf-8"))
+    meta = dict(SAMPLE) if args.sample else json.loads(Path(args.input).read_text(encoding="utf-8"))
+    if args.summary is not None:
+        meta["요지"] = args.summary
+    if args.keywords is not None:
+        meta["키워드"] = args.keywords
     out = generate(meta, args.output)
     print("WROTE", out)
 

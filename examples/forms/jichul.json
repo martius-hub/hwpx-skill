@@ -1,0 +1,303 @@
+{
+ "title": "지출결의서",
+ "summary": "○○ 구입 대금의 예산 과목, 지출 금액, 지출 내역과 증빙을 결재받는 지출결의서",
+ "keywords": [
+  "지출결의서",
+  "예산 집행",
+  "증빙"
+ ],
+ "blocks": [
+  {
+   "table": {
+    "widths": [
+     80,
+     8,
+     23,
+     23,
+     23
+    ],
+    "size": 10,
+    "heights_mm": [
+     null,
+     16
+    ],
+    "align": [
+     "center",
+     "center",
+     "center",
+     "center",
+     "center"
+    ],
+    "rows": [
+     [
+      {
+       "text": "지 출 결 의 서",
+       "rowspan": 2,
+       "border": false,
+       "size": 22,
+       "bold": true,
+       "font": 1,
+       "align": "center"
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "결\n재",
+       "rowspan": 2
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "담당"
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "검토"
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "결재"
+      }
+     ],
+     [
+      "",
+      "",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "table": {
+    "widths": [
+     18,
+     32,
+     18,
+     32
+    ],
+    "size": 11,
+    "align": [
+     "center",
+     "left",
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "문서번호"
+      },
+      "○○-○○",
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "결의일자"
+      },
+      "2026. ○○. ○○."
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "회계연도"
+      },
+      "2026",
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "결의부서"
+      },
+      "○○"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "예산과목"
+      },
+      {
+       "text": "○○(관) - ○○(항) - ○○(목)",
+       "colspan": 3
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "지출금액"
+      },
+      {
+       "text": "금○○원(금○○원)",
+       "colspan": 3,
+       "bold": true
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "적요"
+      },
+      {
+       "text": "○○ 구입 대금 지급(관련: 품의 ○○-○○)",
+       "colspan": 3
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "채주"
+      },
+      {
+       "text": "○○(사업자등록번호 ○○○-○○-○○○○○)",
+       "colspan": 3
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "입금 계좌"
+      },
+      {
+       "text": "○○은행 ○○○-○○○○-○○○○ (예금주 ○○)",
+       "colspan": 3
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "지출 내역",
+   "bold": true
+  },
+  {
+   "table": {
+    "widths": [
+     8,
+     30,
+     18,
+     10,
+     17,
+     17
+    ],
+    "header_row": true,
+    "size": 10,
+    "align": [
+     "center",
+     "left",
+     "left",
+     "right",
+     "right",
+     "right"
+    ],
+    "rows": [
+     [
+      "연번",
+      "품명",
+      "규격",
+      "수량",
+      "단가(원)",
+      "금액(원)"
+     ],
+     [
+      "1",
+      "○○",
+      "○○",
+      "○",
+      "○○",
+      "○○"
+     ],
+     [
+      "2",
+      "○○",
+      "○○",
+      "○",
+      "○○",
+      "○○"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "합계",
+       "colspan": 5
+      },
+      {
+       "text": "○○",
+       "bold": true,
+       "align": "right"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "table": {
+    "widths": [
+     18,
+     82
+    ],
+    "size": 11,
+    "align": [
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "증빙서류"
+      },
+      "세금계산서 [  ]   카드 매출전표 [  ]   거래명세서 [  ]   영수증 [  ]   검수조서 [  ]"
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  "위와 같이 지출하고자 합니다.",
+  {
+   "blank": 1
+  },
+  {
+   "text": "2026. ○○. ○○.",
+   "align": "center"
+  },
+  {
+   "text": "결의자  ○○  ○○○  (인)",
+   "align": "right"
+  }
+ ]
+}

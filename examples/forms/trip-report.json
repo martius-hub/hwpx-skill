@@ -1,0 +1,180 @@
+{
+ "title": "출장 복명서",
+ "summary": "○○ 출장의 기간·출장지와 주요 협의 내용, 결과 및 건의 사항을 보고하는 출장 복명서",
+ "keywords": [
+  "출장 복명",
+  "출장 결과",
+  "건의 사항"
+ ],
+ "blocks": [
+  {
+   "table": {
+    "widths": [
+     80,
+     8,
+     23,
+     23,
+     23
+    ],
+    "size": 10,
+    "heights_mm": [
+     null,
+     16
+    ],
+    "align": [
+     "center",
+     "center",
+     "center",
+     "center",
+     "center"
+    ],
+    "rows": [
+     [
+      {
+       "text": "출 장 복 명 서",
+       "rowspan": 2,
+       "border": false,
+       "size": 22,
+       "bold": true,
+       "font": 1,
+       "align": "center"
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "결\n재",
+       "rowspan": 2
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "담당"
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "검토"
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "승인"
+      }
+     ],
+     [
+      "",
+      "",
+      ""
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "table": {
+    "widths": [
+     22,
+     78
+    ],
+    "size": 11,
+    "align": [
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "출장자"
+      },
+      "○○ ○○ ○○○, ○○ ○○○"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "출장 기간"
+      },
+      "2026. ○○. ○○.(○)∼○○. ○○.(○) (○박 ○일)"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "출장지"
+      },
+      "○○ (○○기관)"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "출장 목적"
+      },
+      "○○ 업무 협의"
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "1. 주요 내용",
+   "level": 0,
+   "bold": true
+  },
+  {
+   "text": "가. ○○",
+   "level": 1
+  },
+  {
+   "text": "나. ○○",
+   "level": 1
+  },
+  {
+   "text": "2. 출장 결과",
+   "level": 0,
+   "bold": true
+  },
+  {
+   "text": "가. ○○",
+   "level": 1
+  },
+  {
+   "text": "3. 건의 사항",
+   "level": 0,
+   "bold": true
+  },
+  {
+   "text": "가. ○○",
+   "level": 1
+  },
+  {
+   "blank": 1
+  },
+  "붙임  출장 자료 1부.  끝.",
+  {
+   "blank": 1
+  },
+  {
+   "text": "2026. ○○. ○○.",
+   "align": "center"
+  },
+  {
+   "text": "복명자  ○○  ○○○  (인)",
+   "align": "right"
+  }
+ ]
+}

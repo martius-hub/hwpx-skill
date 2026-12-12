@@ -1,0 +1,227 @@
+{
+ "title": "○○ 신청서",
+ "font": "돋움체",
+ "title_font": "HY견고딕",
+ "size": 10,
+ "line_spacing": 130,
+ "margins_mm": {
+  "top": 20,
+  "bottom": 10,
+  "left": 20,
+  "right": 20,
+  "header": 0,
+  "footer": 0
+ },
+ "summary": "○○ 신청인의 인적 사항과 신청 내용을 적어 ○○기관에 내는 신청서(시행규칙 별표4 일반 서식 기준)",
+ "keywords": [
+  "신청서",
+  "별지 서식",
+  "신청인"
+ ],
+ "blocks": [
+  {
+   "text": "(앞쪽)",
+   "align": "right",
+   "size": 9
+  },
+  {
+   "text": "○○ 신청서",
+   "align": "center",
+   "size": 16,
+   "bold": true,
+   "font": 1,
+   "space_after": 4
+  },
+  {
+   "table": {
+    "widths": [
+     25,
+     25,
+     25,
+     25
+    ],
+    "size": 9,
+    "align": [
+     "left",
+     "left",
+     "left",
+     "left"
+    ],
+    "rows": [
+     [
+      "접수번호",
+      "접수일",
+      "처리일",
+      "처리기간  ○○일"
+     ]
+    ]
+   }
+  },
+  {
+   "table": {
+    "widths": [
+     14,
+     16,
+     34,
+     14,
+     22
+    ],
+    "size": 10,
+    "align": [
+     "center",
+     "center",
+     "left",
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "신청인",
+       "rowspan": 3
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "성명"
+      },
+      "",
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "생년월일"
+      },
+      ""
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "주소"
+      },
+      {
+       "text": "",
+       "colspan": 3
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "전화번호"
+      },
+      "",
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "전자우편"
+      },
+      ""
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "신청 내용",
+       "rowspan": 2
+      },
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "○○"
+      },
+      {
+       "text": "",
+       "colspan": 3
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "○○"
+      },
+      {
+       "text": "",
+       "colspan": 3
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  "「○○법」 제○조 및 같은 법 시행규칙 제○조에 따라 위와 같이 신청합니다.",
+  {
+   "blank": 1
+  },
+  {
+   "text": "2026년    월    일",
+   "align": "right"
+  },
+  {
+   "text": "신청인                    (서명 또는 인)",
+   "align": "right"
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "○○기관의 장 귀하",
+   "size": 13,
+   "bold": true
+  },
+  {
+   "blank": 1
+  },
+  {
+   "table": {
+    "widths": [
+     18,
+     82
+    ],
+    "size": 10,
+    "align": [
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "첨부서류"
+      },
+      "1. ○○ 1부\n2. ○○ 1부"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "수수료"
+      },
+      "○○원"
+     ]
+    ]
+   }
+  },
+  {
+   "text": "처리 절차: 신청서 작성 → 접수(○○기관) → 검토 → 결재 → 결과 통지",
+   "size": 9
+  }
+ ]
+}

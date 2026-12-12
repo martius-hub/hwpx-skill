@@ -180,7 +180,7 @@ python3 scripts/build_problem_answer_sheet.py --input-json 문제.json --output 
 python3 scripts/build_hwpx.py --template minutes --output 회의록.hwpx  # 템플릿 직접 조립
 ```
 
-`--sample` 없이 쓰려면 각 스크립트의 `--help`와 입력 형식을 본다. 샘플의 가상 기관·사업 내용은 사용자 문서에 남기지 않는다. 문제지 생성기는 scenes 가 3개 이상이어야 하고, 빠진 항목을 기본 문장으로 채우므로 입력 항목을 모두 채운다. build_hwpx.py의 `--template`에는 본문까지 있는 폴더(gonmun2025, gonmun, minutes, report, proposal)를 쓴다. yoyak·geomto는 `--section`을 함께 줄 때만 받는다. make_hwpx.py/gosu는 일반 문서·도식용이고, 이 생성기들은 공문서 유형에 특화되어 있다.
+`--sample` 없이 쓰려면 각 스크립트의 `--help`와 입력 형식을 본다. 문서요지·키워드는 `gonmun.py` 입력 JSON의 `"요지"`·`"키워드"`, `yoyak.py`·`geomto.py` Markdown 머리글의 `요지:`·`키워드:`, 또는 세 도구 모두 `--summary`·`--keywords`로 넣는다. `templates/proposal`·`report`는 아래 가운데 `- 1 -` 쪽 번호 컨트롤이 들어 있어 쪽이 늘어도 번호가 맞는다. 샘플의 가상 기관·사업 내용은 사용자 문서에 남기지 않는다. 문제지 생성기는 scenes 가 3개 이상이어야 하고, 빠진 항목을 기본 문장으로 채우므로 입력 항목을 모두 채운다. build_hwpx.py의 `--template`에는 본문까지 있는 폴더(gonmun2025, gonmun, minutes, report, proposal)를 쓴다. yoyak·geomto는 `--section`을 함께 줄 때만 받는다. make_hwpx.py/gosu는 일반 문서·도식용이고, 이 생성기들은 공문서 유형에 특화되어 있다.
 
 템플릿별 주의:
 - `gonmun`, `gonmun2025`, `minutes`, `report`: 본문이 `{{제목}}` 같은 자리 표시다. 조립한 뒤 `map_preflight.py dump`로 키를 보고 `fill_hwpx.py`로 `{{…}}`를 모두 바꾼다(모르는 값은 `○○`). `{{…}}`가 하나라도 남으면 `check_hwpx.py`·`qa_hwpx.py`가 실패한다. 날짜 자리(`{{YYYY. MM. DD.}}` 꼴)에는 `2026. 12. 10.` 꼴로 넣는다.

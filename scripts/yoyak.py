@@ -495,7 +495,8 @@ def patched_header(ls: int, header: Path = None, base_ls: int = None, paras: tup
 T_RE = re.compile(r"<hp:t>(.*?)</hp:t>", re.S)
 
 
-def write_hwpx(out: Path, header: str, section: str, title: str, images: list, date_text: str) -> None:
+def write_hwpx(out: Path, header: str, section: str, title: str, images: list, date_text: str,
+               summary=None, keywords=None) -> None:
     texts = [html.unescape(re.sub(r"<[^>]+>", "", t)) for t in T_RE.findall(section)]
     prv = "\n".join(t for t in texts if t.strip())
     hpf = (BASE / "Contents" / "content.hpf").read_text(encoding="utf-8")
@@ -506,6 +507,9 @@ def write_hwpx(out: Path, header: str, section: str, title: str, images: list, d
                     f'media-type="{CONTENT_MIME.get(p.suffix.lower(), "image/png")}" isEmbeded="1"/>'
                     for iid, p in images)
     hpf = hpf.replace("</opf:manifest>", items + "</opf:manifest>")
+    if summary or keywords:          # 문서 정보의 설명·키워드(행정업무규정 제5조제2항제1호)
+        from hwpx_common import set_doc_info
+        hpf = set_doc_info(hpf, summary or None, keywords or None)
 
     entries = [("mimetype", (BASE / "mimetype").read_bytes()),
                ("version.xml", (BASE / "version.xml").read_bytes()),
@@ -533,7 +537,8 @@ def _iso_date(s: str) -> str:
     return "2000-01-01T00:00:00Z"
 
 
-def generate_text(text: str, out: Path, *, base_dir: Path = Path("."), metadata_date: str | None = None) -> Path:
+def generate_text(text: str, out: Path, *, base_dir: Path = Path("."), metadata_date: str | None = None,
+                  summary=None, keywords=None) -> Path:
     """Generate from in-memory Markdown while resolving images from base_dir."""
     meta, body = parse_front_matter(text)
     meta["_base"] = Path(base_dir)
@@ -543,21 +548,26 @@ def generate_text(text: str, out: Path, *, base_dir: Path = Path("."), metadata_
     images: list = []
     section = build_section(meta, title, blocks, images)
     header = patched_header(int(meta.get("줄간격") or LINE_SPACING))
-    write_hwpx(out, header, section, title, images, metadata_date or meta.get("보고일", ""))
+    from hwpx_common import doc_info_from
+    summary, keywords = doc_info_from(meta, summary, keywords)
+    write_hwpx(out, header, section, title, images, metadata_date or meta.get("보고일", ""), summary, keywords)
     return out
 
 
-def generate(md_path: Path, out: Path) -> Path:
+def generate(md_path: Path, out: Path, summary=None, keywords=None) -> Path:
     return generate_text(
         md_path.read_text(encoding="utf-8"),
         out,
         base_dir=md_path.parent,
+        summary=summary, keywords=keywords,
     )
 
 
 SAMPLE = """---
 기관: ○○시 ○○추진단
 보고일: 2026. 8. 21.(금)
+요지: ○○시 공공 AX 실습교육의 운영 현황과 향후 계획을 보고함
+키워드: 공공 AX, 실습교육, 운영 현황
 결재: 추진단장 홍길동(1234) / 정책팀장 김철수(1235)
 ---
 # 「○○시 공공 AX 실습교육」 운영 현황 보고
@@ -595,6 +605,8 @@ def main() -> int:
     ap.add_argument("-o", "--output", default="요약보고.hwpx")
     ap.add_argument("--sample", action="store_true", help="샘플 마크다운으로 생성")
     ap.add_argument("--emit-sample", action="store_true", help="샘플 마크다운을 표준출력으로")
+    ap.add_argument("--summary", help="문서요지(문서 정보 '설명'). 머리글 '요지:' 보다 앞선다")
+    ap.add_argument("--keywords", help="키워드(쉼표로 구분). 머리글 '키워드:' 보다 앞선다")
     a = ap.parse_args()
     if a.emit_sample:
         sys.stdout.write(SAMPLE)
@@ -602,10 +614,10 @@ def main() -> int:
     if a.sample:
         tmp = Path(a.output).with_suffix(".sample.md")
         tmp.write_text(SAMPLE, encoding="utf-8")
-        generate(tmp, Path(a.output))
+        generate(tmp, Path(a.output), a.summary, a.keywords)
         tmp.unlink()
     elif a.input:
-        generate(Path(a.input), Path(a.output))
+        generate(Path(a.input), Path(a.output), a.summary, a.keywords)
     else:
         ap.error("입력 마크다운이 필요하다 (또는 --sample)")
     print(f"WROTE {a.output}")

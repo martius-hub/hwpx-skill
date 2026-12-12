@@ -1,0 +1,345 @@
+{
+ "title": "가정통신문",
+ "size": 11,
+ "line_spacing": 150,
+ "margins_mm": {
+  "top": 15,
+  "bottom": 12,
+  "left": 20,
+  "right": 20,
+  "header": 0,
+  "footer": 0
+ },
+ "summary": "○○ 행사의 일시·장소·준비물을 안내하고 참가 여부와 개인정보 수집·이용 동의를 회신받는 가정통신문",
+ "keywords": [
+  "가정통신문",
+  "참가 신청",
+  "회신서"
+ ],
+ "blocks": [
+  {
+   "table": {
+    "widths": [
+     45,
+     55
+    ],
+    "size": 10,
+    "align": [
+     "left",
+     "right"
+    ],
+    "rows": [
+     [
+      {
+       "text": "○○학교 가정통신문",
+       "border": false,
+       "bold": true,
+       "size": 12
+      },
+      {
+       "text": "발행일 2026. ○○. ○○.\n담당 ○○부 ○○○ (☎ ○○○-○○○○)",
+       "border": false,
+       "align": "right"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "text": "○○ 행사 참가 안내",
+   "align": "center",
+   "size": 18,
+   "bold": true,
+   "font": 1,
+   "space_after": 6
+  },
+  "학부모님 가정에 건강과 행복이 가득하시기를 바랍니다. 우리 학교에서는 ○○을(를) 위하여 아래와 같이 ○○ 행사를 운영하고자 합니다. 자녀가 참가할 수 있도록 관심을 가져 주시기 바랍니다.",
+  {
+   "blank": 1
+  },
+  {
+   "text": "1. 행사 개요",
+   "level": 0,
+   "bold": true
+  },
+  {
+   "table": {
+    "widths": [
+     22,
+     78
+    ],
+    "size": 10,
+    "align": [
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "일시"
+      },
+      "2026. ○○. ○○.(○) ○○:○○∼○○:○○"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "장소"
+      },
+      "○○"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "대상"
+      },
+      "○학년 ○○명"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "내용"
+      },
+      "○○"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "준비물"
+      },
+      "○○"
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "비용"
+      },
+      "금○○원(금○○원)"
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "2. 협조 사항",
+   "level": 0,
+   "bold": true
+  },
+  {
+   "text": "가. 아래 회신서를 2026. ○○. ○○.(○)까지 담임 선생님께 내 주시기 바랍니다.",
+   "level": 1
+  },
+  {
+   "text": "나. 궁금한 점은 ○○부(☎ ○○○-○○○○)로 문의하여 주시기 바랍니다.",
+   "level": 1
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "2026. ○○. ○○.",
+   "align": "center"
+  },
+  {
+   "text": "○○학교장  (직인생략)",
+   "align": "center",
+   "size": 14,
+   "bold": true
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "✂ - - - - - - - - - - - - - - - - - 자르는 선 - - - - - - - - - - - - - - - - -",
+   "align": "center",
+   "size": 9
+  },
+  {
+   "text": "○○ 행사 참가 회신서",
+   "align": "center",
+   "size": 15,
+   "bold": true,
+   "font": 1,
+   "space_after": 6
+  },
+  {
+   "table": {
+    "widths": [
+     18,
+     32,
+     18,
+     32
+    ],
+    "size": 10,
+    "align": [
+     "center",
+     "center",
+     "center",
+     "center"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "학년·반·번호"
+      },
+      "○학년 ○반 ○번",
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "학생 성명"
+      },
+      ""
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "참가 여부"
+      },
+      {
+       "text": "참가함  [  ]        참가하지 않음  [  ]",
+       "colspan": 3
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "개인정보 수집·이용 동의",
+   "bold": true,
+   "size": 10
+  },
+  {
+   "table": {
+    "widths": [
+     26,
+     74
+    ],
+    "size": 10,
+    "align": [
+     "center",
+     "left"
+    ],
+    "rows": [
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "수집·이용 목적"
+      },
+      {
+       "text": "○○ 행사 참가자 확인 및 비상 연락",
+       "bold": true
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "수집 항목"
+      },
+      {
+       "text": "학생 성명, 학년·반·번호, 보호자 성명·연락처",
+       "bold": true
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "보유 및 이용 기간"
+      },
+      {
+       "text": "행사 종료 후 ○개월",
+       "bold": true
+      }
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "동의 거부 권리 및\n거부 시 불이익"
+      },
+      "동의하지 않을 권리가 있습니다. 다만, 동의하지 않으면 행사 참가가 어려울 수 있습니다."
+     ],
+     [
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "동의 여부"
+      },
+      {
+       "text": "동의함  [  ]        동의하지 않음  [  ]",
+       "align": "center"
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "table": {
+    "widths": [
+     22,
+     18,
+     32,
+     28
+    ],
+    "size": 10,
+    "align": [
+     "center",
+     "center",
+     "center",
+     "center"
+    ],
+    "rows": [
+     [
+      "2026.    .    .",
+      {
+       "fill": true,
+       "bold": true,
+       "align": "center",
+       "text": "보호자"
+      },
+      "",
+      "(서명 또는 인)"
+     ]
+    ]
+   }
+  },
+  {
+   "blank": 1
+  },
+  {
+   "text": "○○학교장 귀하",
+   "size": 13,
+   "bold": true
+  }
+ ]
+}

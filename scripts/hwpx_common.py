@@ -116,6 +116,15 @@ def _keywords_text(value):
     return ", ".join(str(v).strip() for v in value if str(v).strip())
 
 
+def doc_info_from(meta, summary=None, keywords=None):
+    """명세·머리글(meta)의 요지·키워드. 한글 키(요지·키워드)와 영문 키(summary·keywords)를 함께 받고,
+    summary/keywords 인자(명령행)가 있으면 그것이 앞선다."""
+    meta = meta or {}
+    s = summary if summary is not None else meta.get("요지", meta.get("summary"))
+    k = keywords if keywords is not None else meta.get("키워드", meta.get("keywords"))
+    return s, k
+
+
 def set_doc_info(hpf, summary=None, keywords=None):
     """content.hpf(bytes/str)의 문서 정보에 요지(description)·키워드(keyword)를 쓴다. None은 그대로 둔다."""
     text = hpf.decode("utf-8") if isinstance(hpf, bytes) else hpf
