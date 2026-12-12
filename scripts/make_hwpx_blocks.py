@@ -43,7 +43,12 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
         "heights_mm": [null, 40, null],        # 선택: 행마다 최소 높이(mm). null은 글자 높이대로
         "rows": [["구분", "내용"], ["일시", "2026. 12. 9.(수) 14:00"],
                  [{"text": "합친 칸", "colspan": 2, "align": "center", "bold": true, "fill": true}]]
-    }}                                     # 칸 선택 키: "size", "font", "border": false(테두리 없는 칸)
+    }}                                     # 칸 선택 키: "size", "font", "color": "#808080"(글자색),
+                                           #   "fill": true(회색) 또는 "#DDEBF7"(바탕색), "valign": top/center/bottom,
+                                           #   "border": false(없음) 또는 "bottom"(아래 선만)
+                                           # 표 선택 키: "lines": "form"(별표 서식처럼 안쪽 회색 선,
+                                           #   위아래 바깥 검정 굵은 선, 좌우 바깥 선 없음)
+                                           # 글자 조각과 문단에도 "color" 를 쓸 수 있다
   ]
 }
 """
@@ -66,6 +71,17 @@ MARKER_RE = re.compile(
 LEVEL_OF = [(re.compile(r"^\d+\.\s"), 0), (re.compile(r"^[가-하]\.\s"), 1), (re.compile(r"^\d+\)\s"), 2),
             (re.compile(r"^[가-하]\)\s"), 3), (re.compile(r"^\(\d+\)\s"), 4), (re.compile(r"^\([가-하]\)\s"), 5),
             (re.compile(r"^[①-⑳]\s"), 6)]
+HEAD_FILL = "#E5E5E5"      # 칸 "fill": true 의 회색
+FORM_GRAY = "#A6A6A6"      # 표 "lines": "form" 의 안쪽 선
+VALIGN = {"top": "TOP", "center": "CENTER", "bottom": "BOTTOM"}
+
+
+def hex_color(value, what):
+    if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(value or "")):
+        raise SystemExit(f'{what}은 "#RRGGBB" 꼴로 씁니다: {value!r}')
+    return str(value).upper()
+
+
 PAGE_NUM_POS = {"bottom_center": "BOTTOM_CENTER", "bottom_right": "BOTTOM_RIGHT", "bottom_left": "BOTTOM_LEFT",
                 "top_center": "TOP_CENTER", "top_right": "TOP_RIGHT", "top_left": "TOP_LEFT"}
 MD_TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
@@ -249,19 +265,52 @@ class Doc:
         self.m = {k: int(round(v * MM)) for k, v in m.items()}
         self.page_w, self.page_h = 59528, 84186  # A4
         self.body_w = self.page_w - self.m["left"] - self.m["right"]
-        self.char_prs = []   # (size, bold, font, underline)
+        self.char_prs = []   # (size, bold, font, underline, color)
         self.para_prs = []   # (align, left, intent, prev, next, line, keep_with_next)
         self.char_pr(self.size, False, 0)
         self.para_pr("justify", 0, 0, 0, 0)
+        # 테두리·바탕 모양: 1 없음, 2 없음(바탕 none), 3 검정 실선, 4 검정 실선+회색 바탕. 그 밖은 쓰는 대로 더한다.
+        solid, none = ("SOLID", "0.12 mm", "#000000"), ("NONE", "0.12 mm", "#000000")
+        self.border_fills = [((none,) * 4, None), ((none,) * 4, "none"),
+                             ((solid,) * 4, None), ((solid,) * 4, HEAD_FILL)]
         self.tbl_id = 1000000
         self.preview = []
 
     # ---------- 스타일 등록 ----------
-    def char_pr(self, size, bold, font, underline=False):
-        key = (float(size), bool(bold), int(font), bool(underline))
+    def char_pr(self, size, bold, font, underline=False, color="#000000"):
+        key = (float(size), bool(bold), int(font), bool(underline), hex_color(color, "글자색"))
         if key not in self.char_prs:
             self.char_prs.append(key)
         return self.char_prs.index(key)
+
+    def border_fill(self, sides, fill=None):
+        """sides: (왼, 오른, 위, 아래) 각 (종류, 굵기, 색). borderFill id(1부터)."""
+        key = (tuple(sides), fill)
+        if key not in self.border_fills:
+            self.border_fills.append(key)
+        return self.border_fills.index(key) + 1
+
+    def cell_border(self, c, t, ri, ci, rs, cs, nrow, ncol, fill):
+        """칸 테두리. 칸 "border": false(없음)·"bottom"(아래만), 표 "lines": "form"(별표4: 안쪽 회색,
+        위아래 검정 굵게, 좌우 바깥 없음)."""
+        black = ("SOLID", "0.12 mm", "#000000")
+        none = ("NONE", "0.12 mm", "#000000")
+        border = c.get("border", True)
+        if border is False:
+            sides = (none,) * 4
+        elif border == "bottom":
+            sides = (none, none, none, black)
+        elif border is not True:
+            raise SystemExit('칸 border 는 true, false, "bottom" 가운데 하나입니다')
+        elif t.get("lines", "black") == "form":
+            gray, thick = ("SOLID", "0.12 mm", FORM_GRAY), ("SOLID", "0.4 mm", "#000000")
+            sides = (none if ci == 0 else gray, none if ci + cs == ncol else gray,
+                     thick if ri == 0 else gray, thick if ri + rs == nrow else gray)
+        elif t.get("lines", "black") == "black":
+            sides = (black,) * 4
+        else:
+            raise SystemExit('표 lines 는 "black" 또는 "form" 입니다')
+        return self.border_fill(sides, fill)
 
     def para_pr(self, align, left, intent, prev, nxt, line=None, keep=False):
         key = (ALIGN.get(align, "JUSTIFY"), int(left), int(intent), int(prev), int(nxt),
@@ -271,13 +320,13 @@ class Doc:
         return self.para_prs.index(key)
 
     # ---------- 본문 ----------
-    def runs_xml(self, text, size, bold, font, underline=False):
+    def runs_xml(self, text, size, bold, font, underline=False, color="#000000"):
         if isinstance(text, str):
             text = [{"text": text}]
         out = []
         for r in text:
             cid = self.char_pr(r.get("size", size), r.get("bold", bold), r.get("font", font),
-                               r.get("underline", underline))
+                               r.get("underline", underline), r.get("color", color))
             out.append(f'<hp:run charPrIDRef="{cid}"><hp:t>{t_xml(r.get("text", ""))}</hp:t></hp:run>')
         return "".join(out)
 
@@ -309,7 +358,7 @@ class Doc:
                            float(b.get("space_after", 0)) * 100, b.get("line_spacing"), keep)
         pb = ' pageBreak="1"' if b.get("page_break_before") else ' pageBreak="0"'
         body = self.runs_xml(text, size, b.get("bold", False), b.get("font", 0),
-                             b.get("underline", False))
+                             b.get("underline", False), b.get("color", "#000000"))
         if first:
             # 구역 정보 run 은 첫 글 run 과 같은 글자 모양을 쓴다. 다르면 rhwp 가
             # 첫 줄 앞부분을 구역 run 의 모양(본문 크기)으로 그린다.
@@ -362,20 +411,25 @@ class Doc:
                         occupied.add((ri + dr, ci + dc))
                 is_head = t.get("header_row") and ri == 0
                 fill = c.get("fill", is_head)
+                fill = HEAD_FILL if fill is True else (hex_color(fill, "칸 바탕색") if fill else None)
                 bold = c.get("bold", bool(is_head))
+                valign = VALIGN.get(c.get("valign", "center"))
+                if valign is None:
+                    raise SystemExit("칸 valign 은 top, center, bottom 가운데 하나입니다")
                 align = c.get("align") or ("center" if is_head else
                                            (aligns[ci] if ci < len(aligns) else "left"))
                 w = sum(colw[ci:ci + cs])
                 lines = str(c.get("text", "")).split("\n")
                 ps = "".join(self.para({"text": ln, "align": align, "bold": bold,
                                         "size": float(c.get("size", size)), "font": c.get("font", 0),
+                                        "color": c.get("color", "#000000"),
                                         "hang": False, "line_spacing": 130}, in_cell=True)
                              for ln in lines)
-                bf = 1 if c.get("border") is False else (4 if fill else 3)
+                bf = self.cell_border(c, t, ri, ci, rs, cs, len(rows), ncol, fill)
                 tcs.append(
                     f'<hp:tc name="" header="{1 if is_head else 0}" hasMargin="0" protect="0" '
                     f'editable="0" dirty="0" borderFillIDRef="{bf}">'
-                    f'<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" '
+                    f'<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="{valign}" '
                     f'linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" '
                     f'hasTextRef="0" hasNumRef="0">{ps}</hp:subList>'
                     f'<hp:cellAddr colAddr="{ci}" rowAddr="{ri}"/>'
@@ -390,7 +444,8 @@ class Doc:
         nrow = len(rows)
         tbl = (f'<hp:tbl id="{self.tbl_id}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" '
                f'textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="1" '
-               f'rowCnt="{nrow}" colCnt="{ncol}" cellSpacing="0" borderFillIDRef="3" noAdjust="0">'
+               f'rowCnt="{nrow}" colCnt="{ncol}" cellSpacing="0" '
+               f'borderFillIDRef="{1 if t.get("lines") == "form" else 3}" noAdjust="0">'
                f'<hp:sz width="{tbl_w}" widthRelTo="ABSOLUTE" height="{sum(row_hs)}" '
                f'heightRelTo="ABSOLUTE" protect="0"/>'
                # 글자처럼 취급하지 않는 흐름 표라야 쪽 경계에서 칸 단위로 나뉘고 머리 행이
@@ -489,22 +544,22 @@ class Doc:
                 f'strokeVariation="1" armStyle="1" letterform="1" midline="1" xHeight="1"/></hh:font>'
                 for i, f in enumerate(self.fonts)) + "</hh:fontface>" for lang in LANGS)
 
-        def border(i, line, fill):
-            sides = "".join(f'<hh:{s} type="{line}" width="0.12 mm" color="#000000"/>'
-                            for s in ("leftBorder", "rightBorder", "topBorder", "bottomBorder"))
+        def border(i, sides, fill):
+            sides = "".join(f'<hh:{s} type="{kind}" width="{width}" color="{color}"/>'
+                            for s, (kind, width, color) in
+                            zip(("leftBorder", "rightBorder", "topBorder", "bottomBorder"), sides))
             fb = (f'<hc:fillBrush><hc:winBrush faceColor="{fill}" hatchColor="#999999" alpha="0"/>'
                   f'</hc:fillBrush>') if fill else ""
             return (f'<hh:borderFill id="{i}" threeD="0" shadow="0" centerLine="NONE" '
                     f'breakCellSeparateLine="0"><hh:slash type="NONE" Crooked="0" isCounter="0"/>'
                     f'<hh:backSlash type="NONE" Crooked="0" isCounter="0"/>{sides}'
                     f'<hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>{fb}</hh:borderFill>')
-        borders = (border(1, "NONE", None) + border(2, "NONE", "none") +
-                   border(3, "SOLID", None) + border(4, "SOLID", "#E5E5E5"))
+        borders = "".join(border(i + 1, sides, fill) for i, (sides, fill) in enumerate(self.border_fills))
 
         cps = []
-        for i, (size, bold, font, ul) in enumerate(self.char_prs):
+        for i, (size, bold, font, ul, color) in enumerate(self.char_prs):
             cps.append(
-                f'<hh:charPr id="{i}" height="{int(size * 100)}" textColor="#000000" shadeColor="none" '
+                f'<hh:charPr id="{i}" height="{int(size * 100)}" textColor="{color}" shadeColor="none" '
                 f'useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="2">'
                 f'<hh:fontRef {mk_lang_attrs(font)}/><hh:ratio {mk_lang_attrs(100)}/>'
                 f'<hh:spacing {mk_lang_attrs(0)}/><hh:relSz {mk_lang_attrs(100)}/>'
@@ -540,7 +595,7 @@ class Doc:
                 '<hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>'
                 '<hh:refList>'
                 f'<hh:fontfaces itemCnt="7">{fonts}</hh:fontfaces>'
-                f'<hh:borderFills itemCnt="4">{borders}</hh:borderFills>'
+                f'<hh:borderFills itemCnt="{len(self.border_fills)}">{borders}</hh:borderFills>'
                 f'<hh:charProperties itemCnt="{len(cps)}">{"".join(cps)}</hh:charProperties>'
                 '<hh:tabProperties itemCnt="1"><hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/>'
                 '</hh:tabProperties>'

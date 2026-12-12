@@ -94,9 +94,12 @@ the WASM, starting at `notices/THIRD_PARTY_LICENSES.md`) is kept unchanged at
 운영 및 혁신에 관한 규정 시행규칙」, formerly 「행정 효율과 협업 촉진에 관한 규정 시행규칙」, 별지 제1·2호서식 with click-here fields) and their example values
 `examples/forms/gian-fields.json` and `gian-simple-fields.json` are rhwp's standard form assets
 (Copyright 2025-2026 Edward Kim, MIT), taken from chrisryugj/kordoc `templates/` (v4.25.79), where they
-are redistributed under `THIRD_PARTY/rhwp-forms.txt`. The `.hwpx` files are unchanged; the example
-values are copied with the date range written as `∼` without spaces and the contact details
-replaced by `○○` placeholders. Retained license text: [`licenses/rhwp-forms-LICENSE.txt`](licenses/rhwp-forms-LICENSE.txt)
+are redistributed under `THIRD_PARTY/rhwp-forms.txt`. `gian-simple.hwpx` is unchanged. In `gian.hwpx`
+the fixed text `  1부.  끝.` after the 붙임 field was removed and the field's guide text changed to
+`예: 계획서 1부.  끝.`, so the field value carries the whole attachment line (none, one, or several
+attachments). The example values are copied with the date range written as `∼` without spaces, the
+contact details replaced by `○○` placeholders, and the 붙임 value in `gian-fields.json` written as
+`시범사업 계획서 1부.  끝.`. Retained license text: [`licenses/rhwp-forms-LICENSE.txt`](licenses/rhwp-forms-LICENSE.txt)
 
 ## chrisryugj/kordoc
 
