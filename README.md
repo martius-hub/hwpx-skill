@@ -41,6 +41,7 @@ cd hwpx-skill
 | [gongmun.md](references/gongmun.md) | 기안문·가정통신문·계획서·보고서·회의록 뼈대와 명세 예시 |
 | [forms.md](references/forms.md) | 서식 문서(회의록·이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서) 명세와 작성 규칙 |
 | [make-hwpx-spec.md](references/make-hwpx-spec.md) | `make_hwpx.py`의 정식 공문·내부 보고(`doc_type`) 명세 |
+| [gongmun-typography.md](references/gongmun-typography.md) | 글꼴·크기·여백·표 모양: 법정값과 실제 결재 문서 실측값, 두문·결문 표 |
 | [diagrams.md](references/diagrams.md) | 도식·그래프 종류와 명세 뼈대 |
 
 선택 점검: [확정 문구·수정 전후 비교·참고문헌](references/text-review.md).
@@ -67,7 +68,8 @@ scripts/
   memo_hwpx.py            문구에 한글 메모 달기, 공문 표기·AI 문체 지적을 메모로 단 검토본(--lint)
   seal_hwpx.py            "(인)" 자리에 도장·서명 그림을 글 앞 개체로 놓기(표·쪽이 늘지 않음)
   image_hwpx.py           문서 안 그림 목록·바꾸기(틀 유지, 원본 크기·자르기 맞춤)
-  check_hwpx.py           서식 번호 참조·표 칸 수·남은 ○○ 검사(표준 라이브러리만)
+  integrity.py            고친 결과를 원본과 견주는 저장 무결성 검사(채우기·편집 도구가 저장 직후 호출)
+  check_hwpx.py           서식 번호 참조·표 칸 수·남은 ○○ 목록, 채우지 않은 템플릿 자리 {{…}}는 오류(표준 라이브러리만)
   verify_hwpx.py          패키지·XML 검증(표준 라이브러리만)
   qa_hwpx.py              verify+check(+선택 점검)를 한 번에 돌려 JSON 보고서 하나로(표준 라이브러리만)
   hwpx_diagrams.py        도식·그래프 문서 생성(명시 요청 시에만)
@@ -76,11 +78,11 @@ scripts/
   like_hwpx.py            예시 문서 모양 그대로 새 문서
   para_hwpx.py            있는 문서에 같은 기호 문단을 본떠 문단 더하기·지우기
   map_preflight.py        치환 맵 사전검증(채우기 전에 안 맞을 키·헷갈리는 키·잔여 플레이스홀더 탐지)
-  build_hwpx.py           템플릿 + XML 오버라이드로 문서 조립
+  build_hwpx.py           템플릿 + XML 오버라이드로 문서 조립(본문 없는 서식 폴더는 빈 문서를 만들지 않고 멈춤)
   validate.py             HWPX 구조 검증(선택: 레이아웃·한컴 검사)
   finalize_hwpx.py        생성·치환 후 최종 품질 점검(구조/레이아웃/표기)
   fix_namespaces.py       템플릿 XML 네임스페이스 접두어 정규화(ns0 → hp 등)
-  render_hwpx.py          페이지 렌더링(한컴 있으면 한컴 PDF, pdftoppm 있으면 PNG까지; 없으면 rhwp SVG, Chromium 있으면 PDF·PNG까지)
+  render_hwpx.py          페이지 렌더링(한컴 있으면 한컴 PDF, pdftoppm 있으면 PNG까지; 없으면 rhwp SVG, Chromium 있으면 PDF·PNG까지, 한국어 글꼴이 없으면 warnings로 안내)
   page_review.py          렌더된 페이지 사실 추출(채움률·하단 여백·꼬리 줄; render_hwpx.py가 호출)
   typeset.py              새로 만든 문서의 선택 자동 조판
   check_locked.py         확정 문구 누락·변경 점검
@@ -95,7 +97,7 @@ scripts/
   budget_lint.py          원고·문서 안 산출근거 식(단가 × 수량 = 금액)·표 합계 재계산, 외화·증감 기준 표기
   number_lint.py          본문 수치 ↔ 표 수치 대조(확인 목록)
   gonmun.py / yoyak.py / geomto.py / build_problem_answer_sheet.py  양식별 문서 생성기
-  hwpx_helpers.py / hwpx_common.py / hwpx_edit.py / pii_rules.py / pua.py / document_model.py / doc_lines.py / atomic_io.py /
+  hwpx_helpers.py / hwpx_common.py / hwpx_edit.py / pii_rules.py / pii_names.py / pua.py / document_model.py / doc_lines.py / atomic_io.py /
   typeset_checks.py / review_text.py / package_inspection.py /
   hancom_worker.py / hwpx_export_patch.py   내부 라이브러리
   rhwp_render.mjs / rhwp_convert.mjs   rhwp WASM 렌더·변환 래퍼(node)
@@ -105,15 +107,17 @@ scripts/
     engine/  presets/  template/  tools/  LICENSE  README.md
 templates/
   base/                   모든 양식이 깔고 쓰는 빈 문서 바탕(build_hwpx.py가 사용, --template로 고르지 않음)
-  gonmun/ gonmun2025/     공문서(기안문) 양식
-  proposal/ report/ yoyak/ geomto/ minutes/   제안서·보고서·요약·검토·회의록 양식
-  press-release.hwpx      보도자료 견본({{…}} 자리 표시, 채우기 방식으로 사용)
+  gonmun2025/             기안문 양식({{…}} 자리 표시, gonmun.py도 이 서식을 씀)
+  gonmun/                 옛 꼴 기안문(수 신 :, - 아 래 -). 받은 문서가 그 꼴일 때만
+  minutes/ report/ proposal/   회의록·보고서·사업 계획 양식({{…}} 자리 표시)
+  yoyak/ geomto/          요약보고·기본계획 서식(header.xml)만. yoyak.py·geomto.py로 만듦
+  press-release.hwpx      보도자료 견본(글은 {{…}} 자리 표시, 로고 자리는 회색 빈 그림)
   standard-forms/         누름틀이 든 표준 일반기안문·간이기안문 서식(fill_fields_hwpx.py로 채움)
 assets/
   problem-answer-reference.hwpx   문제-답안지 참조 문서
 references/               도구 상세·양식 채우기·공문서 규칙·서식 문서·명세 예시·사전점검·글 점검·조판·rhwp 호환성
 examples/                 활동지·형성평가지 JSON 예제
-  forms/                  서식 문서 명세(회의록·이력서·견적서·청구서·재직/경력증명서·품의서), 견적 검산 예시, 표준 기안문 누름틀 예시 값
+  forms/                  서식 문서 명세(회의록·이력서·견적서·청구서·재직/경력증명서·품의서: 제목·결재 상자 한 줄), 견적 검산 예시, 표준 기안문 누름틀 예시 값
 tests/                    회귀 테스트(python -m unittest discover -s tests)
 licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 ```
@@ -135,7 +139,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 누름틀 채우기 | `python3 scripts/fill_fields_hwpx.py fill templates/standard-forms/gian.hwpx 기안.hwpx examples/forms/gian-fields.json` |
 | 검증(한 번에) | `python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official] [--review] [--writing] [--render out/]` |
 | 검증(따로) | `python3 scripts/verify_hwpx.py 결과.hwpx` 후 `python3 scripts/check_hwpx.py 결과.hwpx [원본.hwpx]` |
-| 템플릿으로 조립 | `python3 scripts/build_hwpx.py --template gonmun2025 --output 결과.hwpx` |
+| 템플릿으로 조립 | `python3 scripts/build_hwpx.py --template gonmun2025 --output 틀.hwpx` → `map_preflight.py dump 틀.hwpx`로 `{{…}}` 키 확인 → `fill_hwpx.py`로 모두 채움(남으면 검증 실패) |
 | 구조 검증·마무리 | `python3 scripts/validate.py 결과.hwpx` / `python3 scripts/finalize_hwpx.py 결과.hwpx --strip-linesegarray --layout` (편집·치환 뒤 줄 배치 캐시 제거) |
 | 페이지 렌더 검증 | `python3 scripts/render_hwpx.py 결과.hwpx --output-dir out/` (쪽별 PNG와 `out/render.json`의 `page_review` 확인) |
 | 공문서 검수 | `python3 scripts/gonmun_lint.py --hwpx 결과.hwpx` |
@@ -151,7 +155,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 예시 모양 복제 | `python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 | 문단 더하기·지우기 | `python3 scripts/para_hwpx.py 문서.hwpx 결과.hwpx ops.json` (`--list`로 주소 보기) |
 
-의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`와 윤문·구성·예산·수치 검수기는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더에서 PDF·쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 필요하다(없으면 SVG만 나온다). 한국어 글꼴이 없는 리눅스에서는 PNG의 숫자·기호가 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다. 한 번에 설치하려면 `pip install -r requirements.txt`. `make_hwpx.py`는 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 뼈대로 쓰므로 네트워크가 필요 없다.
+의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`와 윤문·구성·예산·수치 검수기는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더에서 PDF·쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 필요하다(없으면 SVG만 나온다). 한국어 글꼴이 없는 리눅스에서는 PNG의 숫자·기호가 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다(없으면 `render_hwpx.py` 결과의 `warnings`가 알려 준다). 한 번에 설치하려면 `pip install -r requirements.txt`. `make_hwpx.py`는 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 뼈대로 쓰므로 네트워크가 필요 없다.
 
 도식(SWOT, 조직도, 로드맵, 간트, 순환, 피라미드, 막대·꺾은선 그래프 등)은 그림이 아니라 한글 표·도형 개체라서 받는 사람이 한글에서 글자·값·색을 고칠 수 있다. 막대 길이는 값에 비례한다.
 
@@ -160,6 +164,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 - `scripts/gosu/` 아래 엔진·도구는 [hangeul-gosu](https://github.com/yoorrard/hangeul-gosu) v3.9.0(MIT License)과 같다(v3.8.0에서 가져왔고, v3.9.0은 렌더러 준비만 바뀌어 가져온 파일에 차이가 없다). 저작권은 원저작자에게 있으며 라이선스 전문은 `scripts/gosu/LICENSE`를 따른다.
 - 치환 사전검증·렌더 검증·변환·린트·템플릿 도구 상당수(`map_preflight.py`, `build_hwpx.py`, `validate.py`, `finalize_hwpx.py`, `fix_namespaces.py`, `render_hwpx.py`, `page_review.py`, `convert_hwp.py`, `gonmun_lint.py`, `munche_lint.py`, 양식별 생성기와 관련 라이브러리)와 `templates/`, `assets/problem-answer-reference.hwpx`는 [jkf87/hwpx-skill](https://github.com/jkf87/hwpx-skill)(MIT License, Copyright (c) 2026 jkf87)에서 가져왔다. 라이선스 전문은 `licenses/jkf87-hwpx-skill-LICENSE.txt`, 가져온 항목·제외 항목·수정 내역은 `THIRD_PARTY_NOTICES.md`에 있다.
 - 윤문·구성·예산·수치 검수(`slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`), `gonmun_lint.py`의 보탠 규칙과 낱말표, 생성기의 묶음 빈칸 규칙, `fill_cells_hwpx.py preview`의 라벨 정규화, `fill_fields_hwpx.py`의 누름틀 처리, `check_privacy.py`의 번호 무늬 일부, `redact_hwpx.py`·`pii_rules.py`·`pii_names.py`의 가리기(이름·주소 포함), `integrity.py`의 저장 무결성 검사, `para_hwpx.py`의 문단 더하기·지우기, `references/gongmun-typography.md`·`references/form-preflight.md`의 서식 수치와 양식 판독 사례, `memo_hwpx.py`의 메모, `seal_hwpx.py`의 도장 배치, `image_hwpx.py`의 그림 바꾸기, `fill_cells_hwpx.py`의 행 더하기, `make_hwpx_blocks.py`의 붙여 넣은 원고 정리, `pua.py`의 한컴 기호 표는 [kordoc](https://github.com/chrisryugj/kordoc)(MIT License, Copyright (c) 2026 chrisryugj)의 TypeScript 규칙을 Python으로 옮긴 것이다. 라이선스 전문은 `licenses/kordoc-LICENSE.txt`, 항목별 출처는 `THIRD_PARTY_NOTICES.md`에 있다.
+- `templates/press-release.hwpx`는 공공누리 제1유형(출처표시) 행정안전부 보도자료에서 모양만 남긴 견본이다. 글은 모두 자리 표시로, 공공누리 대상이 아닌 상징·슬로건 등 그림은 회색 빈 그림으로 바꿨다(`THIRD_PARTY_NOTICES.md`).
 - `assets/Skeleton.hwpx`는 [python-hwpx](https://github.com/airmang/python-hwpx) 7.3.1의 뼈대 파일 그대로이며(Apache-2.0, Copyright 2025-2026 airmang), 라이선스와 NOTICE는 `licenses/python-hwpx-LICENSE.txt`, `licenses/python-hwpx-NOTICE.txt`에 있다.
 - `templates/standard-forms/`의 일반기안문·간이기안문 서식과 `examples/forms/gian*-fields.json` 예시 값은 [rhwp](https://github.com/edwardkim/rhwp)(MIT License, Copyright 2025-2026 Edward Kim)의 표준 기안문 자산으로, kordoc 저장소를 거쳐 가져왔다. 라이선스 전문은 `licenses/rhwp-forms-LICENSE.txt`.
 - `scripts/vendor/rhwp/`는 rhwp 0.9.2의 WASM 빌드(npm `@rhwp/core`)로, 라이선스는 `scripts/vendor/rhwp/LICENSE`, WASM에 들어간 서드파티 고지는 `scripts/vendor/rhwp/notices/`를 따른다.
