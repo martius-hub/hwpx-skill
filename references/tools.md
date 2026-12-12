@@ -117,6 +117,23 @@ ops.json은 위에서부터 차례로 하고, 주소는 모두 원본 기준이�
 
 이어서 `python3 scripts/check_hwpx.py FILE.hwpx [원본.hwpx]` 로 서식 번호(charPr·paraPr·borderFill·style) 참조가 header.xml 에 모두 있는지, 표 칸 수가 맞는지 본다. `확인 통과` 가 나와야 한다. 남은 `○○` 자리도 목록으로 나온다. 양식을 채웠으면 원본을 함께 주어 서식·표 구조가 바뀌지 않았는지 비교한다. (verify·validate 로는 잡히지 않는 서식 번호 오류를 잡는다.)
 
+설명(대체텍스트, 한글의 개체 설명문)이 없거나 한글 기본값("그림입니다.", "사각형입니다.", "원본 그림의 이름: …")뿐인 그림·도형도 `대체텍스트를 확인할 그림·도형` 아래 `  * ` 줄로 알린다(`qa_hwpx.py`의 `alt_text`). 오류는 아니다. 화면낭독기가 읽으므로 무엇을 보여 주는지 짧게 적는다(예: "학교 전경 사진", "2026년 예산 추이 그래프"). 글이 든 글상자와 선은 보지 않는다.
+
+## Markdown으로 내보내기: scripts/export_md.py
+
+```bash
+python3 scripts/export_md.py 문서.hwpx                          # 화면에 출력
+python3 scripts/export_md.py 문서.hwpx -o 문서.md --assets img --meta
+```
+
+- 제목: 본문보다 25% 이상 큰 글자 문단을 크기 순서대로 `#`·`##`·`###`.
+- 항목 깊이: 문단 왼쪽 여백 순서로 단계를 매겨 0단계는 문단, 그 아래는 `-` 목록(2칸씩). 한 번에 한 단계씩만 들여 써서 코드 블록이 되지 않는다. `1.` `가.` `1)`은 `1\.` `1\)`로 적어 Markdown이 번호를 다시 매기지 않게 한다.
+- 표: 합친 칸이 없으면 파이프 표, 있으면 `rowspan`·`colspan`을 살린 HTML `<table>`. 칸 안 여러 문단은 `<br>`.
+- 그림: `--assets`를 주면 그림 파일을 꺼내 `![설명](img/image1.png)`, 아니면 `[그림: 설명]`. 설명은 대체텍스트.
+- `--meta`: 문서 정보의 제목·요지·키워드를 YAML 머리글로.
+- 머리말·꼬리말·쪽 번호·각주는 싣지 않는다. 글자 모양(색·글꼴)과 쪽 배치는 옮기지 않는다.
+- 내보낸 `.md`는 `make_hwpx_blocks.py 문서.md 새문서.hwpx`로 다시 만들 수 있다(이스케이프와 목록 안 항목 기호를 알아듣는다).
+
 ## 필요할 때만 쓰는 도구
 
 | 상황 | 명령 | 자세히 |
@@ -211,7 +228,12 @@ Windows에 한컴이 설치되어 있으면 `powershell -File scripts/convert_hw
 python3 scripts/gonmun_lint.py --hwpx 문서.hwpx     # 날짜·시간·금액·붙임 표기 (2025 행정업무운영 편람)
                                                     # + 요일 대조, 금액 한글 병기 대조, 기간 대시·물결표 띄움, 두음법칙,
                                                     #   외래어·맞춤법·차별 표현·공공언어, '끝.'·붙임 2타 (kordoc 이식)
+                                                    # + 옛 규정 이름(OLD_LAW_NAME), 개인정보 동의서 고지 4항목
+                                                    #   (CONSENT_NOTICE_MISSING), 문서 정보의 문서요지·키워드
+                                                    #   (DOC_SUMMARY_MISSING·DOC_KEYWORD_MISSING, --hwpx 일 때만)
 python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·피동 등) 검문
 ```
 
-공문서를 만들거나 채운 뒤 돌려서 표기법 오류를 잡는다.
+공문서를 만들거나 채운 뒤 돌려서 표기법 오류를 잡는다. 문서 전체에 대한 지적(문서 정보·동의서 고지)은 `"scope": "document"`가 붙고, `memo_hwpx.py --lint`는 이것을 메모로 달지 않는다.
+
+문서요지·키워드: 「행정업무의 운영 및 혁신에 관한 규정」 제5조제2항제1호(2026. 5. 19. 개정, 2026. 10. 2. 시행)는 전자문서를 "개방형 문서 형식으로 문서요지와 키워드를 포함하여" 작성하라고 한다. 한글의 파일 > 문서 정보 > 설명·키워드 칸이 `Contents/content.hpf`의 `description`·`keyword`다. 넣는 방법: `make_hwpx_blocks.py`·`make_hwpx.py` 명세의 `"summary"`, `"keywords"`(목록 또는 쉼표 글), `make_hwpx_blocks.py --summary … --keywords 가,나`, `build_hwpx.py --summary … --keywords …`. 채우기 도구는 원본의 문서 정보를 그대로 둔다.

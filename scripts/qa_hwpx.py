@@ -19,7 +19,7 @@
   --render D  render_hwpx.py 쪽별 그림을 D 에 만든다(Node.js 18+ 필요). 그림은 직접 눈으로 본다.
 
 표준 라이브러리만 쓴다(선택 점검이 부르는 도구는 각자의 의존성이 필요하다).
-출력: {"file", "ok", "errors": [check 오류], "placeholders": [채울 ○○ 문단],
+출력: {"file", "ok", "errors": [check 오류], "placeholders": [채울 ○○ 문단], "alt_text": [설명을 확인할 그림·도형],
        "required": [...], "advisory": [...]}
 각 항목: {"name", "ok", "exit", "output"}; 도구가 없거나 실행하지 못하면 "error".
 """
@@ -112,10 +112,11 @@ def main():
     lines = required[1].get("output", "").splitlines()
     start = next((i + 1 for i, line in enumerate(lines) if line.startswith("채울 곳(○○)")), len(lines))
     placeholders = [line.strip()[2:] for line in lines[start:] if line.startswith("  - ")]
+    alt_text = [line.strip()[2:] for line in lines if line.startswith("  * ")]
     errors = [line[len("오류:"):].strip() for line in lines if line.startswith("오류:")]
     ok = all(e["ok"] for e in required)
     report = {"file": path, "ok": ok, "errors": errors, "placeholders": placeholders,
-              "required": required, "advisory": advisory}
+              "alt_text": alt_text, "required": required, "advisory": advisory}
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if ok else 1
 

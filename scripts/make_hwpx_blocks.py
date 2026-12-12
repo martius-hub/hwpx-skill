@@ -2,7 +2,7 @@
 r"""JSON 명세로 새 .hwpx 파일을 만든다 (표준 라이브러리만 사용).
 
 사용: python3 make_hwpx_blocks.py spec.json out.hwpx
-      python3 make_hwpx_blocks.py 원고.md out.hwpx [--title 제목] [--print-spec]
+      python3 make_hwpx_blocks.py 원고.md out.hwpx [--title 제목] [--summary 요지] [--keywords 키워드1,키워드2] [--print-spec]
 
 Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-spec 은 바꾼 명세(JSON)만 출력한다.
   # 제목            가운데 16pt 굵게(제목 글꼴), 문서 속성 제목으로도 쓴다(--title 이 우선)
@@ -20,6 +20,8 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
 명세 형식 (모든 키는 생략 가능, blocks만 필수):
 {
   "title": "문서 속성에 들어갈 제목",
+  "summary": "문서요지: 무엇을 왜 하는지 한두 문장(문서 정보 '설명' 칸)",
+  "keywords": ["키워드", "두세 개"],      # 문서 정보 '키워드' 칸(행정업무규정 제5조제2항제1호)
   "font": "함초롬바탕",          # 본문 글꼴
   "title_font": "함초롬돋움",    # font_idx 1 로 쓰는 글꼴 (제목용)
   "size": 12,                     # 본문 글자 크기(pt)
@@ -66,15 +68,24 @@ LEVEL_OF = [(re.compile(r"^\d+\.\s"), 0), (re.compile(r"^[가-하]\.\s"), 1), (r
 MD_TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
 
+MD_ESC = re.compile(r"\\([!-/:-@\[-`{-~])")      # CommonMark 역슬래시 이스케이프(ASCII 문장부호)
+
+
+def md_unmark(text):
+    """줄 앞 항목 기호의 이스케이프(export_md.py 가 쓰는 1\\. 가\\) \\(1) \\- \\>)를 푼다."""
+    text = re.sub(r"^(\d+|[가-하])\\([.)])", r"\1\2", text)
+    return re.sub(r"^\\([(\-*+>#|])", r"\1", text)
+
+
 def md_inline(text):
-    r"""**굵게** 를 run 목록으로. 굵은 곳이 없으면 문자열 그대로. \* \| \\ 는 글자로."""
+    r"""**굵게** 를 run 목록으로. 굵은 곳이 없으면 문자열 그대로. \* \| \\ \. 같은 이스케이프는 글자로."""
     parts = []
     for i, piece in enumerate(re.split(r"(?<!\\)\*\*", text)):
-        piece = re.sub(r"\\([*|\\_`#])", r"\1", piece)
+        piece = MD_ESC.sub(r"\1", piece)
         if piece:
             parts.append({"text": piece, "bold": True} if i % 2 else {"text": piece})
     if len(re.findall(r"(?<!\\)\*\*", text)) % 2:      # 짝이 안 맞는 ** 는 글자 그대로
-        return re.sub(r"\\([*|\\_`#])", r"\1", text)
+        return MD_ESC.sub(r"\1", text)
     if not any(p.get("bold") for p in parts):
         return "".join(p["text"] for p in parts)
     return parts
@@ -194,8 +205,15 @@ def markdown_to_spec(md, title=None):
         indent = len(line.expandtabs(2)) - len(line.expandtabs(2).lstrip(" "))
         bullet = re.match(r"^[-*+]\s+(.*)$", stripped)
         if bullet:
-            blocks.append({"text": md_inline("- " + bullet.group(1)), "level": indent // 2})
+            item = md_unmark(bullet.group(1))
+            level = next((lv for rx, lv in LEVEL_OF if rx.match(item)), None)
+            if level is not None or item != bullet.group(1) or MARKER_RE.match(item):
+                # 목록 안에 항목 기호가 이미 있으면(가. 1) ※ …, export_md.py 출력) 기호를 겹치지 않는다
+                blocks.append({"text": md_inline(item), "level": indent // 2 if level is None else level})
+            else:
+                blocks.append({"text": md_inline("- " + bullet.group(1)), "level": indent // 2})
             continue
+        stripped = md_unmark(stripped)
         level = next((lv for rx, lv in LEVEL_OF if rx.match(stripped)), None)
         if level is not None:
             blocks.append({"text": md_inline(stripped), "level": level})
@@ -520,6 +538,9 @@ class Doc:
         section = self.section()          # 먼저 만들어야 스타일 목록이 채워진다
         header = self.header()
         title = esc(self.spec.get("title", ""))
+        keywords = self.spec.get("keywords", "")
+        if isinstance(keywords, (list, tuple)):
+            keywords = ", ".join(str(k).strip() for k in keywords if str(k).strip())
         files = [
             ("version.xml",
              f'{XML_DECL}<hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" '
@@ -543,7 +564,9 @@ class Doc:
             ("Contents/content.hpf",
              f'{XML_DECL}<opf:package {NS_DECL} version="" unique-identifier="" id="">'
              f'<opf:metadata><opf:title>{title}</opf:title><opf:language>ko</opf:language>'
-             '<opf:meta name="creator" content="text"></opf:meta></opf:metadata>'
+             '<opf:meta name="creator" content="text"></opf:meta>'
+             f'<opf:meta name="description" content="text">{esc(self.spec.get("summary", ""))}</opf:meta>'
+             f'<opf:meta name="keyword" content="text">{esc(keywords)}</opf:meta></opf:metadata>'
              '<opf:manifest>'
              '<opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>'
              '<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>'
@@ -561,18 +584,26 @@ def main():
     args = sys.argv[1:]
     print_spec = "--print-spec" in args
     args = [a for a in args if a != "--print-spec"]
-    title = None
-    if "--title" in args:
-        k = args.index("--title")
+    def option(name):
+        if name not in args:
+            return None
+        k = args.index(name)
         if k + 1 >= len(args):
-            sys.exit("--title 뒤에 제목이 필요합니다.")
-        title = args[k + 1]
+            sys.exit(f"{name} 뒤에 값이 필요합니다.")
+        value = args[k + 1]
         del args[k:k + 2]
+        return value
+    title = option("--title")
+    summary, keywords = option("--summary"), option("--keywords")
     is_md = bool(args) and args[0].lower().endswith((".md", ".markdown"))
     if len(args) != (1 if print_spec else 2) or ((print_spec or title) and not is_md):
         sys.exit(__doc__)
     with open(args[0], encoding="utf-8-sig") as f:
         spec = markdown_to_spec(f.read(), title) if is_md else json.load(f)
+    if summary is not None:
+        spec["summary"] = summary
+    if keywords is not None:
+        spec["keywords"] = [k.strip() for k in keywords.split(",") if k.strip()]
     if print_spec:
         print(json.dumps(spec, ensure_ascii=False, indent=2))
         return

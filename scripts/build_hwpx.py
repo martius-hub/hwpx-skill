@@ -60,6 +60,9 @@ STANDALONE_HINT = {
 }
 
 
+from hwpx_common import set_doc_info  # noqa: E402  (scripts/ 안에서 실행)
+
+
 def validate_xml(filepath: Path) -> None:
     """Check that an XML file is well-formed. Raises on error."""
     try:
@@ -213,6 +216,8 @@ def build(
     creator: str | None,
     output: Path,
     metadata_date: str | None = None,
+    summary: str | None = None,
+    keywords: str | None = None,
 ) -> None:
     """Main build logic."""
 
@@ -262,6 +267,9 @@ def build(
 
         # 4. Update metadata
         update_metadata(work / "Contents" / "content.hpf", title, creator, metadata_date)
+        if summary is not None or keywords is not None:
+            hpf = work / "Contents" / "content.hpf"
+            hpf.write_bytes(set_doc_info(hpf.read_bytes(), summary, keywords))
 
         # 5. Validate all XML files
         for xml_file in work.rglob("*.xml"):
@@ -318,6 +326,14 @@ def main() -> None:
         help="Document creator (updates content.hpf metadata)",
     )
     parser.add_argument(
+        "--summary",
+        help="문서요지(문서 정보 '설명' 칸, 행정업무규정 제5조제2항제1호)",
+    )
+    parser.add_argument(
+        "--keywords",
+        help="키워드, 쉼표로 구분(문서 정보 '키워드' 칸)",
+    )
+    parser.add_argument(
         "--output", "-o",
         type=Path,
         required=True,
@@ -332,6 +348,8 @@ def main() -> None:
         title=args.title,
         creator=args.creator,
         output=args.output,
+        summary=args.summary,
+        keywords=args.keywords,
     )
 
 
