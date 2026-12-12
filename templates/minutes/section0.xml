@@ -107,7 +107,7 @@
             <hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="33450" fieldName="">
               <hp:p id="1000000011" paraPrIDRef="22" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">
                 <hp:run charPrIDRef="0">
-                  <hp:t>{{YYYY년 MM월 DD일 HH:MM}}</hp:t>
+                  <hp:t>{{YYYY. MM. DD.(요일) HH:MM}}</hp:t>
                 </hp:run>
                 <hp:linesegarray>
                   <hp:lineseg textpos="0" vertpos="0" vertsize="1000" textheight="1000" baseline="850" spacing="300" horzpos="0" horzsize="33450" flags="393216"/>

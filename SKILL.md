@@ -75,7 +75,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 - `make_hwpx_blocks.py spec.json 결과.hwpx`: `{"blocks": [...]}`. 문자열은 본문 한 문단, 제목 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`, 항목 깊이 `"level"`, 표 `{"table": {"widths": [...], "header_row": true, "rows": [[...]]}}`(칸 합치기 `colspan`·`rowspan`, 긴 표는 쪽마다 나뉨, 표 너비·자리·행 높이 `width_mm`·`position`·`heights_mm`), `{"blank": 1}`, `{"page_break": true}`. 전체 형식은 `--help`, 문서 유형별 예시는 [gongmun.md](references/gongmun.md).
 - Markdown 원고: `make_hwpx_blocks.py 원고.md 결과.hwpx [--title 제목]`. `#` 제목, `##`·`###` 굵은 문단, `1.` `가.` `1)` `가)` `(1)` `(가)` `①`로 깊이, `- 항목`(공백 2칸마다 한 단계), `**굵게**`, 파이프 표(칸 안 `\|`·`<br>`), `<!-- pagebreak -->`. `--print-spec`으로 바꾼 명세를 보고 칸 합치기·열 너비가 필요하면 JSON으로 다듬는다.
 - `hwpx_diagrams.py spec.json`: **도식·그래프를 명시적으로 요청할 때만.** 한글 표·도형으로 그려 받는 사람이 고칠 수 있다. 형식은 스크립트 docstring과 [도식 명세](references/diagrams.md). 출력 JSON의 `lint`가 FAIL이면 `lint_output`을 보고 고친다.
-- 공문서 유형별 생성기(`gonmun.py` 표준 기안문, `yoyak.py` 요약보고, `geomto.py` 기본계획, `build_problem_answer_sheet.py` 문제지, `build_hwpx.py --template ...`)는 [도구 상세](references/tools.md). 템플릿 주의: `proposal`에는 실제 사업 제안서 본문이, `press-release.hwpx`에는 실제 행안부 보도자료와 상징·로고가 들어 있다. 모양 참고로만 쓰고 글·로고를 모두 바꾼다.
+- 공문서 유형별 생성기(`gonmun.py` 표준 기안문, `yoyak.py` 요약보고, `geomto.py` 기본계획, `build_problem_answer_sheet.py` 문제지, `build_hwpx.py --template ...`)는 [도구 상세](references/tools.md). 템플릿(`gonmun2025`, `minutes`, `report`, `proposal`, `press-release.hwpx`)은 `{{…}}` 자리 표시 견본이다. `map_preflight.py dump`로 키를 보고 `fill_hwpx.py`로 모두 바꾼다. 보도자료의 회색 그림 자리는 `image_hwpx.py`로 사용자 기관 로고로 바꾸거나 한글에서 지운다.
 
 ### 양식 채우기 (원본은 절대 덮어쓰지 않는다)
 
@@ -93,7 +93,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--letter]] [--review] [--writing] [--render out/]
 ```
 
-- `"ok": true`여야 전달한다. 실패 이유는 `errors`, 남은 `○○`는 `placeholders`. 양식을 채웠으면 `--origin`으로 서식·표 구조가 바뀌지 않았는지 꼭 비교한다.
+- `"ok": true`여야 전달한다. 실패 이유는 `errors`, 남은 `○○`는 `placeholders`. 템플릿의 `{{…}}`가 남아 있으면 실패한다. 양식을 채웠으면 `--origin`으로 서식·표 구조가 바뀌지 않았는지 꼭 비교한다.
 - `--official`(공문 표기·요일·금액 한글 병기·맞춤법), `--review`(구조·수치·개인정보·예산 식과 표 합계), `--writing`(보고서·계획서의 AI 문체 상투어와 왜→무엇→어떻게 구성), `--render`(쪽별 그림)는 참고(`advisory`)이며 `ok`를 바꾸지 않는다. 새로 쓴 보고서·계획서는 `--writing`의 error를 고쳐서 전달한다([보고서 검수](references/tools.md#보고서-검수-윤문구성예산수치), [구성 뼈대](references/gongmun.md#보고서계획서-구성-왜--무엇을--어떻게)). 사용자가 준 문장이나 양식 원래 표기에서 나온 지적은 고치지 말고 알리기만 한다.
 - 표·도식이 있거나 쪽 수가 중요하면 `--render`로 쪽별 PNG를 직접 본다. rhwp 렌더는 근사치이며 최종 확인은 한컴에서 한다.
 - XML을 직접 고쳤거나 python-hwpx로 만든 파일은 `fix_namespaces.py`, `finalize_hwpx.py --strip-linesegarray`를 먼저 거친다. 확정 문구·전후 비교·참고문헌·예산 검산·자동 조판 같은 필요할 때만 쓰는 도구는 [도구 상세](references/tools.md).

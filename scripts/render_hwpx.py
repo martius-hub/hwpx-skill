@@ -133,6 +133,27 @@ def _rhwp_preview_copy(source: Path, target: Path) -> int:
     return changed
 
 
+# rhwp SVG의 글꼴 목록에 든 한국어 글꼴(rhwp-compatibility.md). 하나도 없으면 숫자·기호가
+# 이모지 글꼴로 그려져 PNG에서 가늘게 찌그러진다(문서 오류가 아니다).
+KOREAN_FONTS = ("Noto Sans CJK KR", "Noto Serif CJK KR", "Malgun Gothic", "맑은 고딕", "Batang", "바탕",
+                "HCR Batang", "함초롬바탕", "AppleGothic", "Apple SD Gothic Neo")
+
+
+def _font_warning() -> str | None:
+    """Linux 등에서 fc-list에 한국어 글꼴이 하나도 없으면 안내 문장을 돌려준다."""
+    if sys.platform in ("win32", "darwin") or not shutil.which("fc-list"):
+        return None
+    try:
+        names = subprocess.run(["fc-list", ":", "family"], capture_output=True,
+                               encoding="utf-8", errors="replace", timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if any(f in names for f in KOREAN_FONTS):
+        return None
+    return ("한국어 글꼴이 없어 PNG의 숫자·기호가 가늘게 찌그러져 보일 수 있다(문서 오류 아님). "
+            "Debian·Ubuntu는 fonts-noto-cjk를 설치하면 바로 맞게 그려진다.")
+
+
 def _render_rhwp(source: Path, output: Path) -> dict:
     """Extend the Node diagnostics with page review and available page images."""
     from page_review import review_pages
@@ -179,6 +200,9 @@ def _render_rhwp(source: Path, output: Path) -> dict:
     report["page_svgs"] = [str(p) for p in svgs]
     report["page_review"] = review_pages(source, svgs)
     report["page_images"] = []
+    warning = _font_warning()
+    if warning:
+        report.setdefault("warnings", []).append(warning)
     chrome = _find_chrome()
     pdf = output / "document.pdf"
     stage = "chrome"

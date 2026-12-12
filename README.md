@@ -107,7 +107,7 @@ templates/
   base/                   모든 양식이 깔고 쓰는 빈 문서 바탕(build_hwpx.py가 사용, --template로 고르지 않음)
   gonmun/ gonmun2025/     공문서(기안문) 양식
   proposal/ report/ yoyak/ geomto/ minutes/   제안서·보고서·요약·검토·회의록 양식
-  press-release.hwpx      보도자료 샘플(채우기 방식으로 사용)
+  press-release.hwpx      보도자료 견본({{…}} 자리 표시, 채우기 방식으로 사용)
   standard-forms/         누름틀이 든 표준 일반기안문·간이기안문 서식(fill_fields_hwpx.py로 채움)
 assets/
   problem-answer-reference.hwpx   문제-답안지 참조 문서

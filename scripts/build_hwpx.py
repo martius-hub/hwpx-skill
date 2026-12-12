@@ -52,6 +52,13 @@ AVAILABLE_TEMPLATES = sorted(
     if p.is_dir() and p.name != "base"
 ) if TEMPLATES_DIR.is_dir() else ["gonmun", "report", "minutes"]
 
+# 조립(overlay)으로 쓰지 않는 폴더: 전용 생성기나 채우기 도구로 안내한다.
+STANDALONE_HINT = {
+    "yoyak": "요약보고는 scripts/yoyak.py로 만든다(본문 section0.xml을 직접 줄 때만 --section).",
+    "geomto": "기본계획·검토보고는 scripts/geomto.py로 만든다(본문 section0.xml을 직접 줄 때만 --section).",
+    "standard-forms": "표준 기안문 서식(gian.hwpx, gian-simple.hwpx)은 scripts/fill_fields_hwpx.py로 바로 채운다.",
+}
+
 
 def validate_xml(filepath: Path) -> None:
     """Check that an XML file is well-formed. Raises on error."""
@@ -225,6 +232,17 @@ def build(
                 raise SystemExit(
                     f"Template '{template}' not found. "
                     f"Available: {', '.join(AVAILABLE_TEMPLATES)}"
+                )
+            overlay_xml = {p.name for p in overlay_dir.iterdir() if p.is_file() and p.suffix == ".xml"}
+            if not overlay_xml:
+                raise SystemExit(
+                    f"'{template}' 폴더는 조립용 템플릿이 아닙니다(XML 없음). "
+                    + STANDALONE_HINT.get(template, "폴더 안의 .hwpx를 직접 쓴다.")
+                )
+            if "section0.xml" not in overlay_xml and not section_override:
+                raise SystemExit(
+                    f"'{template}' 템플릿에는 서식(header.xml)만 있어 본문이 빈 문서가 됩니다. "
+                    + STANDALONE_HINT.get(template, "--section으로 본문 section0.xml을 함께 준다.")
                 )
             for overlay_file in overlay_dir.iterdir():
                 if overlay_file.is_file() and overlay_file.suffix == ".xml":

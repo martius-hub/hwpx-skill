@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """만든 .hwpx가 깨지지 않았는지 확인하고, 비워 둔 ○○ 자리를 알려 준다.
+템플릿의 {{…}} 자리가 남아 있으면 채우다 만 문서이므로 오류로 본다(○○는 일부러 비운 자리라 목록만).
 
 사용: python3 check_hwpx.py 파일.hwpx [원본.hwpx]
   원본을 함께 주면 글자 말고 바뀐 것(서식·표 구조)이 없는지도 비교한다.
@@ -15,6 +16,7 @@ from hwpx_common import MIMETYPE, section_names, t_preview_text, utf8_stdio
 HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 HH = "{http://www.hancom.co.kr/hwpml/2011/head}"
 errors = []
+TEMPLATE_SLOT = re.compile(r"\{\{[^{}]{1,40}\}\}")
 
 
 def err(msg):
@@ -161,6 +163,10 @@ def main():
                 if a != b:
                     err(f"{s}: 글자 말고 구조·서식이 원본과 달라졌습니다")
 
+    stubs = [m for l in all_text for m in TEMPLATE_SLOT.findall(l)]
+    if stubs:
+        shown = ", ".join(dict.fromkeys(stubs))
+        err(f"채우지 않은 템플릿 자리 {len(stubs)}군데: {shown[:200]} (fill_hwpx.py로 모두 바꾸고, 모르는 값은 ○○)")
     holes = [(i, l) for i, l in enumerate(all_text) if "○○" in l]
     print(f"문단 {len(all_text)}개, 글자 {sum(len(l) for l in all_text)}자")
     if holes:

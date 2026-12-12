@@ -65,8 +65,7 @@ yoorrard/hangeul-gosu (MIT), the same project vendored under `scripts/gosu/`.
 - File: `templates/press-release.hwpx`
 - Source: 행정안전부 보도자료 「“복잡한 민원은 한 번에, 국민 편의는 더 크게” 행안부, 원스톱 행정서비스 우수 지방정부 선정」 (2026. 12. 10.)
 - Terms: the document carries the 공공누리 제1유형(출처표시) mark: reuse, including modification and commercial use, with attribution to 행정안전부.
-- Not covered by that mark: the 행정안전부 symbol (`BinData/image1`) and the government slogan logo (`BinData/image2`) are government symbols, which 공공누리 does not license. They stay only so the sample shows the real layout; documents made from it for any other organization must remove or replace them.
-- Local change: the names and phone numbers of the two contact officials were replaced with `○○○` and `○○○-○○○-○○○○`.
+- Local changes: only the layout is kept. Every headline, body paragraph, note, department name and table entry was replaced with `{{…}}` placeholders, the case table was cut from 10 rows to 3, and the contact officials' names and numbers are `○○○` and `○○○-○○○-○○○○`. The 행정안전부 symbol, the government slogan logo and the two footer marks (`BinData/image1`–`image4`), which 공공누리 does not license, were replaced with blank grey images, and the picture captions naming the original files were cleared.
 
 ## edwardkim/rhwp
 

@@ -101,5 +101,5 @@ python3 scripts/image_hwpx.py replace 문서.hwpx 새문서.hwpx map.json  # {"i
 - 그림 틀(문서 안 크기·자리·글 감싸기)은 그대로 두고 그림만 바꾼다. 형식이 바뀌면 `BinData` 파일 확장자와 `content.hpf`의 href·media-type을 함께 고친다.
 - 그 그림을 쓰는 개체마다 원본 그림 크기(`imgDim`)와 자르기(`imgClip`)를 새 그림 전체로 맞추고, 한컴이 쓰는 그림 설명("원본 그림의 이름…")도 새 파일 이름으로 바꾼다. `check_hwpx.py`의 원본 대조는 `imgDim`·`imgClip` 차이를 서식 변경으로 치지 않는다.
 - 틀과 새 그림의 가로세로 비율이 2% 넘게 다르면 `warnings`로 알린다. 비율이 같은 그림을 쓰거나 한글에서 그림 비율을 다시 맞춘다.
-- 보도자료 견본(`templates/press-release.hwpx`)의 행정안전부 상징·슬로건은 이것으로 사용자 기관 것으로 바꾸거나, 쓸 것이 없으면 한글에서 지운다.
+- 보도자료 견본(`templates/press-release.hwpx`)의 회색 그림 자리(image1 로고, image2 슬로건, image3·image4 바닥 표시)는 이것으로 사용자 기관 것으로 바꾸거나, 쓸 것이 없으면 한글에서 지운다.
 - 동작은 kordoc(MIT) `src/roundtrip/image-swap-hwpx.ts`를 옮겼다.
