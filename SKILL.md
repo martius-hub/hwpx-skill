@@ -93,7 +93,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--letter]] [--review] [--writing] [--render out/]
 ```
 
-- `"ok": true`여야 전달한다. 실패 이유는 `errors`, 남은 `○○`는 `placeholders`. 양식을 채웠으면 `--origin`으로 서식·표 구조가 바뀌지 않았는지 꼭 비교한다.
+- `"ok": true`여야 전달한다. 실패 이유는 `errors`, 남은 `○○`는 `placeholders`. 템플릿의 `{{…}}`가 남아 있으면 실패한다. 양식을 채웠으면 `--origin`으로 서식·표 구조가 바뀌지 않았는지 꼭 비교한다.
 - `--official`(공문 표기·요일·금액 한글 병기·맞춤법), `--review`(구조·수치·개인정보·예산 식과 표 합계), `--writing`(보고서·계획서의 AI 문체 상투어와 왜→무엇→어떻게 구성), `--render`(쪽별 그림)는 참고(`advisory`)이며 `ok`를 바꾸지 않는다. 새로 쓴 보고서·계획서는 `--writing`의 error를 고쳐서 전달한다([보고서 검수](references/tools.md#보고서-검수-윤문구성예산수치), [구성 뼈대](references/gongmun.md#보고서계획서-구성-왜--무엇을--어떻게)). 사용자가 준 문장이나 양식 원래 표기에서 나온 지적은 고치지 말고 알리기만 한다.
 - 표·도식이 있거나 쪽 수가 중요하면 `--render`로 쪽별 PNG를 직접 본다. rhwp 렌더는 근사치이며 최종 확인은 한컴에서 한다.
 - XML을 직접 고쳤거나 python-hwpx로 만든 파일은 `fix_namespaces.py`, `finalize_hwpx.py --strip-linesegarray`를 먼저 거친다. 확정 문구·전후 비교·참고문헌·예산 검산·자동 조판 같은 필요할 때만 쓰는 도구는 [도구 상세](references/tools.md).

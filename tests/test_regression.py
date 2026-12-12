@@ -250,12 +250,32 @@ class Regression(unittest.TestCase):
     def test_templates_and_generators(self):
         root = SCRIPTS.parent / 'templates'
         names = sorted(p.name for p in root.iterdir() if p.is_dir() and p.name != 'base')
+        standalone = {'yoyak', 'geomto', 'standard-forms'}     # 서식만 있거나 조립용이 아닌 폴더
         for name in names:
             with self.subTest(template=name):
                 out = self.dir / f'{name}.hwpx'
+                if name in standalone:
+                    refused = run('build_hwpx.py', '--template', name, '--output', out)
+                    self.assertNotEqual(refused.returncode, 0, refused.stdout)
+                    self.assertFalse(out.exists())
+                    continue
                 self.run_ok('build_hwpx.py', '--template', name, '--output', out)
                 self.run_ok('verify_hwpx.py', out)
-                self.run_ok('check_hwpx.py', out)
+                checked = run('check_hwpx.py', out)
+                slots = re.findall(r'\{\{[^{}]+\}\}', checked.stdout)
+                if not slots:                                  # proposal: 자리 표시 없는 본보기
+                    self.assertEqual(checked.returncode, 0, checked.stdout)
+                    continue
+                self.assertEqual(checked.returncode, 1, checked.stdout)   # 채우다 만 문서는 실패
+                self.assertIn('채우지 않은 템플릿 자리', checked.stdout)
+                self.assertNotIn('YYYY년', checked.stdout)              # 날짜 자리도 공문 꼴
+                dump = run('map_preflight.py', 'dump', out).stdout
+                keys = sorted(set(re.findall(r'\{\{[^{}]+\}\}', dump)))
+                pairs = self.dir / f'{name}-pairs.json'
+                pairs.write_text(json.dumps([[k, '○○'] for k in keys], ensure_ascii=False), encoding='utf-8')
+                filled = self.dir / f'{name}-filled.hwpx'
+                self.run_ok('fill_hwpx.py', out, pairs, filled)
+                self.assertIn('확인 통과', self.run_ok('check_hwpx.py', filled, out))
         self.run_ok('verify_hwpx.py', root / 'press-release.hwpx')
         self.run_ok('check_hwpx.py', root / 'press-release.hwpx')
         for args in [('gonmun.py', '--sample', '--output'), ('yoyak.py', '--sample', '-o'),
