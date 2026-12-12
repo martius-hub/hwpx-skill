@@ -857,6 +857,10 @@ class Regression(unittest.TestCase):
         self.assertIn('lineBreak', section)
         self.assertRegex(section, r'fieldBegin[^>]*name="제목"[^>]*dirty="1"|fieldBegin[^>]*dirty="1"[^>]*name="제목"')
         self.assertIn('시범사업', preview)
+        self.assertEqual(filled['붙임'], '시범사업 계획서 1부.  끝.')
+        texts = ''.join(re.findall(r'<hp:t>([^<]*)</hp:t>', section))
+        self.assertEqual(texts.count('1부.  끝.'), 1)            # 고정 꼬리 없이 값에만 있다
+        self.assertNotIn('<hp:t>  1부.  끝.</hp:t>', section)
         values = self.dir / 'bad.json'
         values.write_text(json.dumps({'없는이름': 'x'}, ensure_ascii=False), encoding='utf-8')
         out = self.dir / 'bad.hwpx'
@@ -1231,6 +1235,60 @@ class Regression(unittest.TestCase):
         self.assertIn('![기관 로고](img/image1.JPG)', text)
         self.assertTrue((self.dir / 'out' / 'img' / 'image1.JPG').exists())
         self.assertFalse(re.search(r'(?:\A|\n\n) +- ', text))       # 목록은 들여 쓰지 않고 시작한다(코드 블록 방지)
+
+    def test_blocks_table_colors_valign_and_form_lines(self):
+        spec = self.dir / 'styled.json'
+        spec.write_text(json.dumps({'blocks': [
+            {'text': [{'text': '신청인 '}, {'text': '(서명 또는 인)', 'color': '#808080'}]},
+            {'table': {'lines': 'form', 'rows': [
+                ['성명', {'text': '위', 'valign': 'top', 'color': '#c00000'}],
+                [{'text': '바탕', 'fill': '#DDEBF7'}, {'text': '서명', 'border': 'bottom'}],
+                ['가', '나']]}},
+            {'table': {'rows': [[{'text': '머리', 'fill': True}, '보통']]}}]}, ensure_ascii=False),
+            encoding='utf-8')
+        doc = self.dir / 'styled.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        self.run_ok('check_hwpx.py', doc)
+        with zipfile.ZipFile(doc) as z:
+            header = z.read('Contents/header.xml').decode('utf-8')
+            section = z.read('Contents/section0.xml').decode('utf-8')
+        self.assertIn('textColor="#808080"', header)
+        self.assertIn('textColor="#C00000"', header)          # 소문자도 받아 대문자로 적는다
+        fills = re.findall(r'<hh:borderFill id="(\d+)"', header)
+        self.assertEqual(fills, [str(i) for i in range(1, len(fills) + 1)])
+        self.assertIn(f'<hh:borderFills itemCnt="{len(fills)}">', header)
+        self.assertIn('faceColor="#DDEBF7"', header)
+        self.assertIn('faceColor="#E5E5E5"', header)
+        self.assertIn('color="#A6A6A6"', header)               # 서식 표 안쪽 회색 선
+        self.assertIn('width="0.4 mm"', header)                # 위아래 굵은 선
+        self.assertIn('vertAlign="TOP"', section)
+        self.assertEqual(re.findall(r'<hp:tbl [^>]*borderFillIDRef="(\d+)"', section), ['1', '3'])
+        for bad, word in (({'text': 'x', 'color': 'red'}, '#RRGGBB'), ({'text': 'x', 'valign': 'middle'}, 'valign'),
+                          ({'text': 'x', 'border': 'top'}, 'border')):
+            spec.write_text(json.dumps({'blocks': [{'table': {'rows': [[bad]]}}]}), encoding='utf-8')
+            result = subprocess.run([sys.executable, str(SCRIPTS / 'make_hwpx_blocks.py'), str(spec), str(doc)],
+                                    capture_output=True, text=True, encoding='utf-8')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(word, result.stderr)
+
+    @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
+    def test_form_examples_page_count_baseline(self):
+        # 서식 예시가 몇 쪽으로 그려지는지 고정한다. 채움률은 보지 않고 쪽 수만 본다.
+        expected = {name: 1 for name in (
+            'application', 'career-cert', 'consent', 'employment-cert', 'gajeong', 'invoice', 'jichul',
+            'labor-contract', 'minutes', 'poomui', 'proxy', 'quote', 'trip-report', 'trip-request')}
+        expected['resume'] = 2                                  # 쪽 나누기 뒤 자기소개서
+        forms = SCRIPTS.parent / 'examples' / 'forms'
+        actual = {p.stem for p in forms.glob('*.json')
+                  if p.stem != 'quote-check' and not p.stem.endswith('-fields')}
+        self.assertEqual(actual, set(expected), '새 서식 예시는 여기에 쪽 수를 적는다')
+        for name, pages in sorted(expected.items()):
+            with self.subTest(form=name):
+                doc = self.dir / f'{name}.hwpx'
+                self.run_ok('make_hwpx_blocks.py', forms / f'{name}.json', doc)
+                with patch('render_hwpx._find_chrome', return_value=None):
+                    report = render_document(doc, self.dir / f'render-{name}', expected_pages=pages, engine='rhwp')
+                self.assertEqual(report.get('pages'), pages, report.get('page_count_check'))
 
     def test_blocks_page_number_and_keep_with_next(self):
         spec = self.dir / 'pn.json'

@@ -73,6 +73,8 @@ python3 scripts/fill_fields_hwpx.py fill 양식.hwpx 양식_작성.hwpx values.j
 | `gian.hwpx` | 일반기안문(별지 제1호서식) | 행정기관명·수신자·경유·제목·본문·붙임·발신명의·수신자명단·기안자·검토자·결재권자·협조자·시행번호·시행일·접수번호·접수일·우편번호·주소·홈페이지·전화번호·팩스번호·전자우편·공개구분 | `examples/forms/gian-fields.json` |
 | `gian-simple.hwpx` | 간이기안문(별지 제2호서식) | 생산등록번호·등록일·결재일·공개구분·결재직위1~4·협조자·제목·요약설명·작성일·작성기관 | `examples/forms/gian-simple-fields.json` |
 
+`gian.hwpx`의 `붙임` 칸에는 붙임 줄 전체를 넣는다. 1개면 `계획서 1부.  끝.`, 둘 이상이면 `1. 계획서 1부.\n      2. 신청서 1부.  끝.`(둘째 줄은 `붙임  ` 자리만큼 공백으로 들인다). 붙임이 없으면 칸을 비우고 본문 끝에 `  끝.`을 붙인다(`붙임` 글자는 남으니 한글에서 그 줄을 지운다).
+
 예시 값 파일을 복사해 고친 뒤 `fill`로 채우고 `qa_hwpx.py 결과.hwpx --origin templates/standard-forms/gian.hwpx --official`로 확인한다. 모르는 번호·이름은 `○○`로 남긴다. 서식 파일은 rhwp(MIT, Copyright 2025-2026 Edward Kim)의 표준 기안문 자산을 kordoc을 거쳐 가져왔다.
 
 ## 도장·서명 그림 놓기: scripts/seal_hwpx.py
