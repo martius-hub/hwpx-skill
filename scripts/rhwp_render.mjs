@@ -14,6 +14,55 @@ import url from "node:url";
 
 const scriptDir = path.dirname(url.fileURLToPath(import.meta.url));
 
+// Bundled OFL fonts (scripts/vendor/fonts, THIRD_PARTY_NOTICES.md): a 바탕
+// substitute for serif stacks and Pretendard, already named in rhwp's sans
+// stacks. rhwp lays out and positions every glyph itself, so these change only
+// how glyphs look, never line or page breaks.
+const PUBLIC_BATANG = "RHWP Public Batang";
+const PRETENDARD = "Pretendard";
+const BUNDLED_FONTS = [
+  [PUBLIC_BATANG, path.join(scriptDir, "vendor", "fonts", "RHWPPublicBatang-Regular.woff2")],
+  [PRETENDARD, path.join(scriptDir, "vendor", "fonts", "Pretendard-Regular.woff2")],
+];
+const BATANG_NAMES = new Set(["Batang", "바탕", "Haansoft Batang", "BatangChe", "바탕체"]);
+const quoted = (family) => `&apos;${family}&apos;`;
+
+
+function addBundledFonts(svg, families) {
+  // Serif stacks: the 바탕 substitute right after the Batang names, so an
+  // installed Batang still wins and Nanum/Noto/emoji fonts come after it.
+  // Sans stacks: Pretendard before rhwp's serif and emoji fallbacks, and the
+  // 바탕 substitute last for symbols Pretendard lacks (∼, ◎), not emoji fonts.
+  return svg.replace(/font-family="([^"]*)"/g, (whole, stack) => {
+    const names = stack.split(",");
+    const bare = () => names.map((name) => name.trim().replace(/^(&apos;|'|&quot;)|(&apos;|'|&quot;)$/g, ""));
+    const generic = bare()[names.length - 1];
+    const before = (pattern) => {
+      const index = bare().findIndex((name, at) => at > 0 && pattern.test(name));
+      return index < 0 ? names.length - 1 : index;
+    };
+    if (generic === "serif" && families.has(PUBLIC_BATANG) && !bare().includes(PUBLIC_BATANG)) {
+      // Index 0 is the requested face itself (바탕, 함초롬바탕, ...).
+      let at = -1;
+      for (const [index, name] of bare().entries()) {
+        if (index > 0 && /^(Nanum|Apple|Noto|HCR |함초롬|RHWP|Segoe UI Emoji)/.test(name)) break;
+        if (BATANG_NAMES.has(name)) at = index;
+      }
+      names.splice(at < 0 ? before(/^(Noto|HCR |RHWP|Segoe UI Emoji)/) : at + 1, 0, quoted(PUBLIC_BATANG));
+    } else if (generic === "sans-serif") {
+      if (families.has(PRETENDARD) && !bare().includes(PRETENDARD)) {
+        names.splice(before(/^(HCR Batang|함초롬바탕|RHWP|Segoe UI Emoji)/), 0, quoted(PRETENDARD));
+      }
+      if (families.has(PUBLIC_BATANG) && !bare().includes(PUBLIC_BATANG)) {
+        names.splice(before(/^(Segoe UI Emoji|Noto Emoji|Noto Color Emoji)$/), 0, quoted(PUBLIC_BATANG));
+      }
+    } else {
+      return whole;
+    }
+    return `font-family="${names.join(",")}"`;
+  });
+}
+
 
 function estimateTextWidth(font, text) {
   const match = String(font ?? "").match(/([0-9.]+)px/);
@@ -68,12 +117,14 @@ async function main() {
       ? document.pageCount()
       : JSON.parse(document.getDocumentInfo()).pageCount;
     fs.mkdirSync(outputDir, { recursive: true });
+    const bundled = BUNDLED_FONTS.filter(([, file]) => fs.existsSync(file));
+    const families = new Set(bundled.map(([family]) => family));
     const pageDetails = [];
     const scoped = [];
     let width = 793.7;
     let height = 1122.5;
     for (let page = 0; page < pages; page += 1) {
-      const svg = document.renderPageSvg(page);
+      const svg = addBundledFonts(document.renderPageSvg(page), families);
       const size = svgSize(svg);
       if (size && page === 0) {
         width = size.width;
@@ -86,7 +137,9 @@ async function main() {
     }
     const css = `@page{size:${width}px ${height}px;margin:0}`
       + "html,body{margin:0;padding:0;background:#fff}"
-      + "svg{display:block;break-after:page}";
+      + "svg{display:block;break-after:page}"
+      + bundled.map(([family, file]) => `@font-face{font-family:'${family}';`
+        + `src:url(${JSON.stringify(url.pathToFileURL(file).href)}) format('woff2')}`).join("");
     fs.writeFileSync(
       path.join(outputDir, "pages.html"),
       `<!doctype html><meta charset="utf-8"><style>${css}</style>${scoped.join("\n")}`,
@@ -107,6 +160,7 @@ async function main() {
       html: "pages.html",
       page_details: pageDetails,
       rhwp_version: rhwp.version(),
+      bundled_fonts: [...families],
       source_format: document.getSourceFormat(),
       validation_warnings: { count: warnings.count ?? entries.length, kinds },
     }));
