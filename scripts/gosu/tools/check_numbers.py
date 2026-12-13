@@ -7,11 +7,11 @@ python3 tools/check_numbers.py file.hwpx|file.txt
 2) 표에 '계', '합계' 줄이 있으면 그 위 줄들의 숫자를 더해 견준다. 비율 칸은 합이 100인지 본다.
 3) ○○, [확인], 빈 괄호처럼 채우지 않은 자리를 모아 보여 준다."""
 import sys, re, os
-import utf8io; utf8io.stdio()      # 윈도 기본 코드 페이지(cp949)에서도 한글 출력이 깨지지 않게
+import utf8io, dumptext; utf8io.stdio()      # 윈도 기본 코드 페이지(cp949)에서도 한글 출력이 깨지지 않게
 src = sys.argv[1]
 here = os.path.dirname(os.path.abspath(__file__))
 if not os.path.exists(src): sys.exit(f'파일이 없습니다: {src}')
-text = utf8io.run([sys.executable, os.path.join(here, 'dumptext.py'), src, '--pics']).stdout if src.endswith('.hwpx') \
+text = dumptext.extract(src, pics=True) if src.endswith('.hwpx') \
     else open(src, encoding='utf8').read()
 lines = [l for l in text.split('\n') if l.strip()]
 num = lambda s: float(s.replace(',', ''))

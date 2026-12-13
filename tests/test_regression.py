@@ -345,6 +345,37 @@ class Regression(unittest.TestCase):
         self.run_ok('build_problem_answer_sheet.py', '--input-json', sheet, '--output', out)
         self.run_ok('check_hwpx.py', out)
 
+    def test_hwpx_check_runs_tools_in_process_like_cli(self):
+        spec = self.dir / 'pii.json'
+        spec.write_text(json.dumps({'blocks': ['주민번호 900101-1234567, 연락처 010-1234-5678',
+                                               {'table': {'rows': [['구분', '인원'], ['가', '10'], ['계', '11']]}},
+                                               '○○ 확인']}, ensure_ascii=False), encoding='utf-8')
+        doc = self.dir / 'pii.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        report = self.run_ok('hwpx_check.py', doc, '--letter')
+        tools = SCRIPTS / 'gosu' / 'tools'
+        for name, script, extra in (('structure', 'lint_hwpx.py', []), ('numbers', 'check_numbers.py', []),
+                                    ('privacy', 'check_privacy.py', []), ('official', 'check_official.py', ['--letter'])):
+            alone = subprocess.run([sys.executable, str(tools / script), str(doc), *extra],
+                                   capture_output=True, encoding='utf-8', timeout=60)
+            # 같은 프로세스 안에서 실행해도 따로 실행했을 때와 출력이 같다
+            self.assertIn(f'##### {name} ({script}) #####\n' + (alone.stdout + alone.stderr).strip() + '\n', report)
+        self.assertIn('900101-1234567', report)
+        self.assertIn('금액·붙임·끝', report)
+        text = subprocess.run([sys.executable, str(tools / 'dumptext.py'), str(doc), '--pics'],
+                              capture_output=True, encoding='utf-8', timeout=60).stdout
+        self.assertIn('▦ 구분 | 인원', text)
+
+    def test_qa_letter_review_runs_official_once(self):
+        doc = self.make_example()
+        report = json.loads(self.run_ok('qa_hwpx.py', doc, '--official', '--letter', '--review'))
+        names = [e['name'] for e in report['advisory']]
+        self.assertNotIn('official-letter', names)
+        review = next(e for e in report['advisory'] if e['name'] == 'review')
+        self.assertIn('금액·붙임·끝', review['output'])
+        only = json.loads(self.run_ok('qa_hwpx.py', doc, '--official', '--letter'))
+        self.assertIn('official-letter', [e['name'] for e in only['advisory']])
+
     def test_checkers_on_generated_document(self):
         doc = self.make_example()
         self.run_ok('validate.py', doc)

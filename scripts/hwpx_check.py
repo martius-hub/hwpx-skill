@@ -15,10 +15,15 @@ Checks:
              (--letter also checks 금액 한글 병기, 붙임, 끝. for official letters)
 
 Findings are review hints, not verdicts; a person makes the final call.
+The checks run inside this process (one Python start-up instead of one per check);
+each still behaves as if called from the command line.
 """
+import contextlib
+import io
 import os
-import subprocess
+import runpy
 import sys
+import traceback
 
 from hwpx_common import utf8_stdio
 
@@ -31,6 +36,28 @@ CHECKS = [
     ("privacy", "check_privacy.py", False),
     ("official", "check_official.py", True),
 ]
+
+
+def run_check(script, argv):
+    """gosu/tools의 점검 도구를 이 프로세스 안에서 명령줄로 부른 것처럼 실행하고 화면 출력(stdout·stderr)을 돌려준다."""
+    path = os.path.join(TOOLS, script)
+    buf = io.StringIO()
+    saved_argv, saved_path = sys.argv, list(sys.path)
+    sys.argv = [path, *argv]
+    sys.path.insert(0, TOOLS)
+    try:
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            try:
+                runpy.run_path(path, run_name="__main__")
+            except SystemExit as e:      # sys.exit("메시지")는 명령줄에서처럼 메시지를 남긴다
+                if e.code is not None and not isinstance(e.code, int):
+                    print(e.code, file=sys.stderr)
+            except Exception:      # 한 도구가 죽어도 나머지 점검은 계속한다(따로 실행하던 때와 같다)
+                traceback.print_exc()
+    finally:
+        sys.argv = saved_argv
+        sys.path[:] = saved_path
+    return buf.getvalue()
 
 
 def main():
@@ -64,12 +91,7 @@ def main():
             continue
         if name == "structure" and not is_hwpx:
             continue      # 구조 점검은 .hwpx 패키지에만
-        cmd = [sys.executable, os.path.join(TOOLS, script), src]
-        if takes_letter and letter:
-            cmd.append("--letter")
-        # 점검 도구는 UTF-8로 출력하므로(utf8io) 지역 코드 페이지가 아니라 UTF-8로 읽는다
-        r = subprocess.run(cmd, capture_output=True, encoding="utf-8", errors="replace")
-        out = (r.stdout + r.stderr).strip()
+        out = run_check(script, [src, *(["--letter"] if takes_letter and letter else [])]).strip()
         ran.append(name)
         print(f"##### {name} ({script}) #####")
         print(out)

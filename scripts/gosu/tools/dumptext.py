@@ -4,11 +4,9 @@
 줄 앞 표시: ▦ 표의 한 줄(칸은 ' | ', 칸 안 문단은 ' / '),  ◇ 도형 안 글,  ◈ 표 캡션,  † 각주·미주. 머리말·꼬리말은 싣지 않는다."""
 import sys, zipfile, re
 import xml.etree.ElementTree as ET
-import utf8io; utf8io.stdio()      # 윈도 기본 코드 페이지(cp949)에서도 한글 출력이 깨지지 않게
+import utf8io
 HP = '{http://www.hancom.co.kr/hwpml/2011/paragraph}'
-PICS = '--pics' in sys.argv      # 줄 안 그림 자리에 ◘를 적는다(빈 괄호를 '채우지 않은 자리'로 잘못 보지 않게)
-z = zipfile.ZipFile(sys.argv[1])
-names = sorted(n for n in z.namelist() if re.match(r'Contents/section\d+\.xml', n))
+PICS = False      # 줄 안 그림 자리에 ◘를 적는다(빈 괄호를 '채우지 않은 자리'로 잘못 보지 않게). extract(pics=)가 정한다
 def ptext(p):
     out = []
     for run in p.findall(HP + 'run'):
@@ -50,7 +48,15 @@ def walk(el, depth, out):
                         for sl in dt.findall(HP + 'subList'):
                             sub = []; walk(sl, 0, sub)
                             if sub: out.append(('  ' * depth) + '◇ ' + ' / '.join(s.strip() for s in sub))
-for n in names:
-    root = ET.fromstring(z.read(n)); out = []
-    walk(root, 0, out)
-    print('\n'.join(out))
+def extract(path, pics=False):
+    """명령줄로 실행했을 때 찍는 글과 같은 글을 돌려준다(점검 도구가 따로 프로세스를 띄우지 않고 부른다)."""
+    global PICS
+    PICS = pics
+    with zipfile.ZipFile(path) as z:
+        names = sorted(n for n in z.namelist() if re.match(r'Contents/section\d+\.xml', n))
+        return ''.join('\n'.join(walk_out(ET.fromstring(z.read(n)))) + '\n' for n in names)
+def walk_out(root):
+    out = []; walk(root, 0, out); return out
+if __name__ == '__main__':
+    utf8io.stdio()      # 윈도 기본 코드 페이지(cp949)에서도 한글 출력이 깨지지 않게
+    sys.stdout.write(extract(sys.argv[1], '--pics' in sys.argv))

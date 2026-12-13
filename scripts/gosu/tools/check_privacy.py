@@ -8,52 +8,15 @@ python3 tools/check_privacy.py file.hwpx|file.txt
 번호 무늬 가운데 주민번호 검증·카드·계좌·여권·운전면허·사업자·+82는 kordoc(MIT) src/redact-rules.ts를 옮겼다.
 HWPX이면 문서에 든 그림 파일 수와 찍은 곳(GPS) 정보가 남은 사진도 알려 준다(사진 속 얼굴·이름표, 촬영·게시 동의, 삽화·아이콘의 라이선스는 templates/asset-ledger.md에 적어 확인한다)."""
 import sys, re, os, zipfile
-import utf8io; utf8io.stdio()      # 윈도 기본 코드 페이지(cp949)에서도 한글 출력이 깨지지 않게
+import utf8io, dumptext; utf8io.stdio()      # 윈도 기본 코드 페이지(cp949)에서도 한글 출력이 깨지지 않게
 src = sys.argv[1]
 here = os.path.dirname(os.path.abspath(__file__))
 if not os.path.exists(src): sys.exit(f'파일이 없습니다: {src}')
-text = utf8io.run([sys.executable, os.path.join(here, 'dumptext.py'), src]).stdout if src.endswith('.hwpx') \
+text = dumptext.extract(src) if src.endswith('.hwpx') \
     else open(src, encoding='utf8').read()
-import datetime
-DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-
-
-def _birth_ok(m):
-    """주민·외국인등록번호 앞 6자리가 날짜인지. 성별 자리 1·2·5·6은 1900년대, 3·4·7·8은 2000년대."""
-    front, g = m.group('front'), m.group('back')[0]
-    yy, mm, dd = int(front[:2]), int(front[2:4]), int(front[4:6])
-    year = (2000 if g in '3478' else 1900) + yy
-    if not 1 <= mm <= 12 or dd < 1 or year > datetime.date.today().year:
-        return False
-    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
-    return dd <= (29 if leap else 28) if mm == 2 else dd <= DAYS[mm - 1]
-
-
-def _digits(s):
-    return re.sub(r'\D', '', s)
-
-
-def _same(d):
-    return len(set(d)) <= 1
-
-
-def _luhn(m):
-    d = _digits(m.group(0))
-    total = 0
-    for i, ch in enumerate(reversed(d)):
-        n = int(ch) * (2 if i % 2 else 1)
-        total += n - 9 if n > 9 else n
-    return total % 10 == 0 and not _same(d)
-
-
-def _brn(m):
-    """사업자등록번호 검증 숫자(국세청 가중치 1,3,7,1,3,7,1,3,5)."""
-    d = [int(c) for c in _digits(m.group(0))]
-    if _same(d):
-        return False
-    w = [1, 3, 7, 1, 3, 7, 1, 3, 5]
-    total = sum(a * b for a, b in zip(w, d)) + d[8] * 5 // 10
-    return (10 - total % 10) % 10 == d[9]
+# 생년월일·Luhn·사업자 검증 숫자는 가리기 도구(redact_hwpx.py)와 같은 함수를 쓴다(scripts/pii_rules.py 한 곳에서 고친다)
+sys.path.insert(1, os.path.join(here, os.pardir, os.pardir))
+from pii_rules import _birth_ok, _digits, _same, _luhn, _brn      # noqa: E402
 
 
 def _account(m):

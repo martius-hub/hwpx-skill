@@ -11,7 +11,8 @@
 
 선택 점검(참고용, ok 에 영향 없음 — 사람이 판단할 힌트):
   --official  gonmun_lint.py 공문서 표기 검수(2025 편람, 요일·금액 한글 병기·맞춤법·외래어 포함)
-  --letter    --official 과 함께: 시행문(기안문) 전용 규칙도 본다(hwpx_check official --letter)
+  --letter    --official 과 함께: 시행문(기안문) 전용 규칙도 본다(hwpx_check official --letter).
+              --review 도 주면 별도 항목(official-letter) 없이 review 항목의 official 점검이 --letter 로 돈다
   --review    hwpx_check.py 구조·수치·개인정보·공문 표기 점검(lxml 필요),
               budget_lint.py 산출근거 식·표 합계 재계산, number_lint.py 본문 수치 ↔ 표 수치 대조
   --writing   slop_lint.py 윤문(AI 문체 상투어), logic_lint.py 구성(배경→방안→일정·기대효과 목표치).
@@ -95,11 +96,12 @@ def main():
     advisory = []
     if o["official"]:
         advisory.append(run_tool("official", "gonmun_lint.py", "--hwpx", path, "--format", "json"))
-        if o["letter"]:
+        if o["letter"] and not o["review"]:      # --review 가 있으면 그 안의 official 점검이 --letter 로 한 번만 돈다
             advisory.append(run_tool("official-letter", "hwpx_check.py", path, "--only", "official",
                                      "--letter"))
     if o["review"]:
-        advisory.append(run_tool("review", "hwpx_check.py", path))
+        letter = ["--letter"] if o["official"] and o["letter"] else []
+        advisory.append(run_tool("review", "hwpx_check.py", path, *letter))
         advisory.append(run_tool("budget", "budget_lint.py", path, "--json"))
         advisory.append(run_tool("numbers", "number_lint.py", path, "--json"))
     if o["writing"]:

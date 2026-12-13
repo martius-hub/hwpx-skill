@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """make_hwpx.py - build a real .hwpx (OWPML) document from a JSON spec.
 
-Runs in the workspace box (needs python3 + lxml + internet for first run).
+Runs in the workspace box (needs python3 + lxml; the bundled assets/Skeleton.hwpx means no network).
 
 Usage:
   python3 make_hwpx.py SPEC.json
@@ -55,7 +55,6 @@ from lxml import etree
 from hwpx_common import doc_info_from, set_doc_info
 from atomic_io import replace_file
 
-SKELETON_URL = "https://github.com/airmang/python-hwpx/raw/302e91e6/src/hwpx/data/Skeleton.hwpx"
 SKELETON_CACHE = os.path.expanduser("~/.cache/hwpx-skill/Skeleton.hwpx")
 # 저장소에 함께 넣은 뼈대(python-hwpx 7.3.1, Apache-2.0; THIRD_PARTY_NOTICES.md). 네트워크 없이 쓴다.
 SKELETON_BUNDLED = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "assets", "Skeleton.hwpx")
@@ -93,14 +92,8 @@ def _from_installed_package(dest):
     return False
 
 
-def _from_url(dest):
-    subprocess.run(["curl", "-fsSL", "-o", dest, SKELETON_URL], check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return _valid_skeleton(dest)
-
-
 def _from_pip_wheel(dest):
-    """GitHub이 막힌 환경용: PyPI에서 python-hwpx wheel만 받아 Skeleton.hwpx를 꺼낸다(설치 안 함)."""
+    """설치된 python-hwpx도 없을 때: PyPI에서 python-hwpx wheel만 받아 Skeleton.hwpx를 꺼낸다(설치 안 함)."""
     import glob, tempfile
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run([sys.executable, "-m", "pip", "download", SKELETON_PYPI,
@@ -126,7 +119,7 @@ def _bundled_ok():
 
 def get_skeleton():
     """저장소의 assets/Skeleton.hwpx(sha256 확인)를 먼저 쓴다. 없거나 바뀌었으면
-    캐시 → GitHub 고정 커밋(curl) → 설치된 python-hwpx → PyPI wheel(고정 버전) 순서로 구한다.
+    캐시 → 설치된 python-hwpx → PyPI wheel(고정 버전) 순서로 구한다.
     모두 같은 파일(python-hwpx 7.3.1의 Skeleton.hwpx)이므로 결과는 바뀌지 않는다."""
     if _bundled_ok():
         return os.path.normpath(SKELETON_BUNDLED)
@@ -135,8 +128,7 @@ def get_skeleton():
     os.makedirs(os.path.dirname(SKELETON_CACHE), exist_ok=True)
     tmp = SKELETON_CACHE + ".part"
     errors = []
-    for name, fetch in (("GitHub", _from_url),
-                        ("installed python-hwpx", _from_installed_package),
+    for name, fetch in (("installed python-hwpx", _from_installed_package),
                         ("PyPI wheel", _from_pip_wheel)):
         try:
             if fetch(tmp):
