@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""HWP → HWPX 변환 스크립트.
-
-claw-hwp와 동일한 vendored rhwp WASM 런타임을 사용하여 HWP(바이너리)를
-HWPX(개방형 XML)로 변환한다.
+"""HWP → HWPX 변환 스크립트(.hwp 변환의 단일 진입점).
 
 사용법:
-    python3 convert_hwp.py input.hwp [-o output.hwpx] [--force]
+    python3 convert_hwp.py input.hwp [-o output.hwpx] [--force] [--engine auto|hancom|rhwp|python-hwpx]
         (출력 .hwpx가 이미 있으면 멈춘다. --force를 주면 덮어쓴다.)
-    python3 convert_hwp.py input.hwp --info   # 문서 정보만 출력
+    python3 convert_hwp.py input.hwp --info   # 문서 정보만 출력(rhwp)
 
-의존성:
-    Node.js 18+
+엔진:
+    hancom       Windows의 한컴 한글(COM, convert_hwp_hancom.ps1). 가장 정확하다.
+    rhwp         저장소의 rhwp WASM(scripts/vendor/rhwp). Node.js 18+ 필요.
+    python-hwpx  python-hwpx 패키지(pip install python-hwpx).
+    auto(기본)   hancom → rhwp → python-hwpx 차례로, 쓸 수 있는 첫 엔진. 변환에 실패하면 다음 엔진으로 넘어가고
+                 고른 엔진과 건너뛴 이유를 알려 준다. 엔진을 직접 고르면 넘어가지 않는다.
+어느 엔진이든 validate.py·verify_hwpx.py 구조 검증을 통과해야 결과를 쓴다.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -29,6 +32,13 @@ from atomic_io import replace_file
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 RHWP_CONVERTER = SCRIPT_DIR / "rhwp_convert.mjs"
+RHWP_WASM = SCRIPT_DIR / "vendor" / "rhwp" / "rhwp_bg.wasm"
+HANCOM_CONVERTER = SCRIPT_DIR / "convert_hwp_hancom.ps1"
+PYTHON_HWPX_CONVERTER = SCRIPT_DIR / "gosu" / "tools" / "hwp2hwpx.py"
+ENGINES = ("hancom", "rhwp", "python-hwpx")
+# 가벼운 클론(README)에서 scripts/vendor를 빼고 받았을 때 알려 줄 명령
+VENDOR_HINT = ("scripts/vendor가 없습니다(가벼운 클론). 저장소 폴더에서 "
+               "`git sparse-checkout add scripts/vendor`로 받으세요")
 VALIDATOR = SCRIPT_DIR / "validate.py"
 # martius-hub/hwpx-skill adaptation: upstream ran its own fill_hwpx.py
 # `check --strict` here. This repo's fill_hwpx.py has a different CLI, so the
@@ -81,6 +91,7 @@ class CliArgs(NamedTuple):
     as_json: bool
     keep_char_borders: bool
     force: bool
+    engine: str
 
 
 class InfoResult(TypedDict):
@@ -136,48 +147,152 @@ def _output_mode(destination: Path) -> int:
     return 0o666 & ~previous_umask
 
 
+def _hancom_unavailable() -> str | None:
+    """한컴 COM 변환을 쓸 수 없으면 그 이유, 쓸 수 있으면 None."""
+    if os.name != "nt":
+        return "Windows가 아닙니다"
+    powershell = shutil.which("powershell") or shutil.which("pwsh")
+    if not powershell:
+        return "PowerShell이 없습니다"
+    try:
+        import winreg
+
+        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"HWPFrame.HwpObject"))
+    except OSError:
+        return "한컴 한글(HWPFrame.HwpObject)이 설치되어 있지 않습니다"
+    try:
+        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\HNC\HwpAutomation\Modules"))
+    except OSError:
+        return "한컴 자동화 보안 모듈(FilePathCheckDLL)이 등록되어 있지 않습니다"
+    return None
+
+
+def _rhwp_unavailable() -> str | None:
+    if not RHWP_WASM.is_file():
+        return VENDOR_HINT
+    if not shutil.which("node"):
+        return "Node.js 18+가 없습니다"
+    return None
+
+
+def _python_hwpx_unavailable() -> str | None:
+    # 저장소의 gosu/engine/hwpx.py와 이름이 같으므로 경로만 찾고 불러오지는 않는다
+    from importlib.util import find_spec
+
+    return None if find_spec("hwpx") else "python-hwpx가 없습니다(pip install python-hwpx)"
+
+
+UNAVAILABLE = {"hancom": _hancom_unavailable, "rhwp": _rhwp_unavailable,
+               "python-hwpx": _python_hwpx_unavailable}
+
+
+def _export_rhwp(source: Path, staging: Path) -> Path:
+    page_defs = _page_defs(source)
+    exported_path = staging / "exported.hwpx"
+    temporary = staging / "normalized.hwpx"
+    with exported_path.open("x+b") as exported_file:
+        _export_hwpx(source, exported_file)
+        NORMALIZE_EXPORTED_HWPX(exported_file, temporary, page_defs)
+    return temporary
+
+
+def _export_hancom(source: Path, staging: Path) -> Path:
+    out_dir = staging / "hancom"
+    powershell = shutil.which("powershell") or shutil.which("pwsh") or "powershell"
+    _ = _run_checked([powershell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                      "-File", str(HANCOM_CONVERTER), str(source.resolve()),
+                      "-OutputDirectory", str(out_dir)])
+    produced = out_dir / (source.stem + ".hwpx")
+    if not produced.is_file():
+        raise ConversionError("한컴 변환이 결과 파일을 만들지 않았습니다")
+    return produced
+
+
+def _export_python_hwpx(source: Path, staging: Path) -> Path:
+    produced = staging / "python-hwpx.hwpx"
+    _ = _run_checked([sys.executable, str(PYTHON_HWPX_CONVERTER), str(source.resolve()), str(produced)])
+    if not produced.is_file():
+        raise ConversionError("python-hwpx 변환이 결과 파일을 만들지 않았습니다")
+    return produced
+
+
+EXPORTERS = {"hancom": _export_hancom, "rhwp": _export_rhwp, "python-hwpx": _export_python_hwpx}
+
+
+def convert_report(
+    input_path: str | os.PathLike[str],
+    output_path: str | os.PathLike[str] | None = None,
+    engine: str = "auto",
+) -> dict[str, object]:
+    """HWP 파일을 HWPX로 변환하고 {"output", "engine", "skipped": [[엔진, 이유], ...]}를 돌려준다.
+
+    engine="auto"면 hancom → rhwp → python-hwpx 차례로 쓸 수 있는 엔진을 고르고, 변환이나 구조 검증에
+    실패하면 다음 엔진으로 넘어간다. 엔진을 직접 고르면 넘어가지 않고 ConversionError를 낸다.
+    """
+    if engine != "auto" and engine not in ENGINES:
+        raise ConversionError(f"unknown engine: {engine} (auto, {', '.join(ENGINES)})")
+    source = Path(input_path)
+    destination = Path(output_path) if output_path else source.with_suffix(".hwpx")
+    if source.resolve() == destination.resolve():
+        raise ConversionError("output path must differ from the input HWP path")
+    mode = _output_mode(destination)
+    skipped: list[list[str]] = []
+    for name in ENGINES if engine == "auto" else (engine,):
+        reason = UNAVAILABLE[name]()
+        if reason:
+            if engine != "auto":
+                raise ConversionError(f"{name} 엔진을 쓸 수 없습니다: {reason}")
+            skipped.append([name, reason])
+            continue
+        try:
+            with tempfile.TemporaryDirectory(
+                dir=destination.parent,
+                prefix=f".{destination.name}.",
+            ) as staging_name:
+                temporary = EXPORTERS[name](source, Path(staging_name))
+                _ = _run_checked([sys.executable, str(VALIDATOR), str(temporary)])
+                _ = _run_checked([sys.executable, str(STRICT_CHECKER), str(temporary)])
+                os.chmod(temporary, mode)
+                replace_file(temporary, destination)
+        except (ConversionError, OSError, ValueError) as e:
+            if engine != "auto":
+                raise
+            last = (str(e).strip().splitlines() or [""])[-1]
+            skipped.append([name, f"변환 실패: {last}"[:300]])
+            continue
+        return {"output": str(destination), "engine": name, "skipped": skipped}
+    detail = "; ".join(f"{n}: {r}" for n, r in skipped)
+    raise ConversionError(f"쓸 수 있는 변환 엔진이 없습니다 ({detail}). "
+                          "한글에서 '다른 이름으로 저장 → HWPX'로 저장해 달라고 하세요")
+
+
 def convert(
     input_path: str | os.PathLike[str],
     output_path: str | os.PathLike[str] | None = None,
     fix_char_borders: bool = True,
     fix_text_direction: bool = True,
+    engine: str = "auto",
 ) -> str:
     """HWP 파일을 HWPX로 변환.
 
     Args:
         input_path: 입력 .hwp 파일 경로
         output_path: 출력 .hwpx 파일 경로 (기본: 같은 이름 .hwpx)
-        fix_char_borders: 이전 API 호환용. rhwp 경로에서는 별도 보정을 하지 않음.
-        fix_text_direction: 이전 API 호환용. rhwp 경로에서는 별도 보정을 하지 않음.
+        fix_char_borders: 이전 API 호환용. 별도 보정을 하지 않음.
+        fix_text_direction: 이전 API 호환용. 별도 보정을 하지 않음.
+        engine: auto(기본)·hancom·rhwp·python-hwpx
     Returns:
         출력 파일 경로
     """
-    source = Path(input_path)
-    destination = Path(output_path) if output_path else source.with_suffix(".hwpx")
     _ = fix_char_borders, fix_text_direction
-    if source.resolve() == destination.resolve():
-        raise ConversionError("output path must differ from the input HWP path")
-    mode = _output_mode(destination)
-    page_defs = _page_defs(source)
-    with tempfile.TemporaryDirectory(
-        dir=destination.parent,
-        prefix=f".{destination.name}.",
-    ) as staging_name:
-        staging = Path(staging_name)
-        exported_path = staging / "exported.hwpx"
-        temporary = staging / "normalized.hwpx"
-        with exported_path.open("x+b") as exported_file:
-            _export_hwpx(source, exported_file)
-            NORMALIZE_EXPORTED_HWPX(exported_file, temporary, page_defs)
-        _ = _run_checked([sys.executable, str(VALIDATOR), str(temporary)])
-        _ = _run_checked([sys.executable, str(STRICT_CHECKER), str(temporary)])
-        os.chmod(temporary, mode)
-        replace_file(temporary, destination)
-    return str(destination)
+    return str(convert_report(input_path, output_path, engine)["output"])
 
 
 def info(input_path: str | os.PathLike[str]) -> InfoResult:
-    """HWP 파일의 메타데이터를 딕셔너리로 반환."""
+    """HWP 파일의 메타데이터를 딕셔너리로 반환(rhwp)."""
+    reason = _rhwp_unavailable()
+    if reason:
+        raise ConversionError(f"--info는 rhwp 엔진을 씁니다: {reason}")
     raw = _run_checked(["node", str(RHWP_CONVERTER), "--info", str(input_path)])
     fields = raw.splitlines()
     if len(fields) != 6:
@@ -201,9 +316,10 @@ def info(input_path: str | os.PathLike[str]) -> InfoResult:
 def _usage() -> str:
     return (
         "usage: convert_hwp.py INPUT [-o OUTPUT] [--force] [--info] [--json] "
-        "[--keep-char-borders]\n"
+        "[--keep-char-borders] [--engine auto|hancom|rhwp|python-hwpx]\n"
         "\nHWP(바이너리) → HWPX(개방형 XML) 변환\n"
         "출력 .hwpx가 이미 있으면 덮어쓰지 않고 멈춘다(--force: 덮어쓰기).\n"
+        "--engine auto(기본)는 hancom → rhwp → python-hwpx 차례로 쓸 수 있는 엔진을 고른다.\n"
     )
 
 
@@ -218,6 +334,7 @@ def _parse_cli(argv: list[str]) -> CliArgs | None:
     as_json = False
     keep_char_borders = False
     force = False
+    engine = "auto"
     index = 0
     while index < len(argv):
         argument = argv[index]
@@ -238,6 +355,13 @@ def _parse_cli(argv: list[str]) -> CliArgs | None:
             keep_char_borders = True
         elif argument == "--force":
             force = True
+        elif argument.startswith("--engine="):
+            engine = argument.split("=", 1)[1]
+        elif argument == "--engine":
+            index += 1
+            if index >= len(argv):
+                raise ConversionError("--engine requires a value")
+            engine = argv[index]
         elif argument.startswith("-"):
             raise ConversionError(f"unknown option: {argument}")
         elif input_path is None:
@@ -248,8 +372,10 @@ def _parse_cli(argv: list[str]) -> CliArgs | None:
 
     if input_path is None:
         raise ConversionError("input HWP path is required")
+    if engine != "auto" and engine not in ENGINES:
+        raise ConversionError(f"unknown engine: {engine} (auto, {', '.join(ENGINES)})")
     return CliArgs(
-        input_path, output_path, show_info, as_json, keep_char_borders, force
+        input_path, output_path, show_info, as_json, keep_char_borders, force, engine
     )
 
 
@@ -284,11 +410,8 @@ def main() -> int:
                     "  덮어쓰지 않았습니다. 다른 출력 경로를 -o로 주거나, "
                     "덮어쓰려면 --force를 붙이세요."
                 )
-            output = convert(
-                args.input_path,
-                args.output_path,
-                fix_char_borders=not args.keep_char_borders,
-            )
+            report = convert_report(args.input_path, args.output_path, args.engine)
+            output = str(report["output"])
             if args.as_json:
                 print(
                     json.dumps(
@@ -296,12 +419,17 @@ def main() -> int:
                             "input": args.input_path,
                             "output": output,
                             "size": os.path.getsize(output),
+                            "engine": report["engine"],
+                            "skipped": report["skipped"],
                         },
                         ensure_ascii=False,
                     )
                 )
             else:
                 print(f"변환 완료: {args.input_path} → {output}")
+                print(f"  엔진: {report['engine']}")
+                for name, reason in cast(list, report["skipped"]):
+                    print(f"  건너뜀 {name}: {reason}")
                 print(f"  크기: {os.path.getsize(output):,} bytes")
     except (ConversionError, OSError) as e:
         print(f"오류: {e}", file=sys.stderr)

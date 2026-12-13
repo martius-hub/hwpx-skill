@@ -70,11 +70,13 @@ python3 scripts/memo_hwpx.py 문서.hwpx 검토본.hwpx memos.json   # [{"anchor
 - 메모 모양이 없는 문서에는 한글 기본 메모 모양을 넣는다. 메모를 단 문단은 줄 배치 캐시를 지운다. 메모가 구조를 바꾸므로 `qa_hwpx.py --origin` 대신 `qa_hwpx.py 검토본.hwpx`로 확인한다. 메모 글은 검수기·미리보기 글에 섞이지 않는다.
 - 메모 XML 꼴은 kordoc(MIT) `src/form/memo.ts`(한글 저장본과 같은 꼴)를 옮겼다.
 
-## 구형 .hwp 양식 변환: scripts/hwp2hwpx.py
+## 구형 .hwp 양식 변환: scripts/convert_hwp.py
 
 ```bash
-python3 scripts/hwp2hwpx.py 양식.hwp [양식.hwpx]   # 첫 실행: pip install python-hwpx
+python3 scripts/convert_hwp.py 양식.hwp [-o 양식.hwpx]
 ```
+
+엔진은 아래 「HWP → HWPX 변환」에 있다. python-hwpx 엔진만 쓰는 예전 명령 `python3 scripts/hwp2hwpx.py 양식.hwp [양식.hwpx]`도 그대로 돈다.
 
 받은 `.hwp` 양식을 HWPX로 바꾼 뒤 `fill_hwpx.py`로 채운다. 같은 이름의 `.hwpx`(출력 경로)가 이미 있으면 덮어쓰지 않고 멈춘다. 다른 출력 경로를 주고, 정말 바꿀 때만 `--force`를 붙인다. 배포용·암호 문서는 변환할 수 없으니 한글에서 "다른 이름으로 저장 → HWPX"를 부탁한다. 변환한 파일은 한글에서 한 번 열어 모양이 같은지 확인한다.
 
@@ -213,12 +215,18 @@ python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/
 ### HWP → HWPX 변환: scripts/convert_hwp.py
 
 ```bash
-python3 scripts/convert_hwp.py 입력.hwp -o 출력.hwpx    # Node.js 18+ (내장 rhwp WASM)
+python3 scripts/convert_hwp.py 입력.hwp -o 출력.hwpx [--engine auto|hancom|rhwp|python-hwpx] [--json]
 ```
 
 출력 `.hwpx`(기본: 입력과 같은 이름)가 이미 있으면 덮어쓰지 않고 멈춘다. 덮어쓰려면 `--force`를 붙인다.
 
-Windows에 한컴이 설치되어 있으면 `powershell -File scripts/convert_hwp_hancom.ps1 입력.hwp -OutputDirectory 출력폴더`가 한컴 COM으로 더 정확하게 변환한다. 기존 hwp2hwpx.py(python-hwpx 사용)도 그대로 쓸 수 있다.
+| 엔진 | 필요한 것 | 비고 |
+|---|---|---|
+| `hancom` | Windows, 한컴 한글, 자동화 보안 모듈 등록 | `convert_hwp_hancom.ps1`(한컴 COM)을 부른다. 가장 정확하다 |
+| `rhwp` | Node.js 18+, `scripts/vendor/rhwp` | 저장소의 rhwp WASM |
+| `python-hwpx` | `pip install python-hwpx` | `hwp2hwpx.py`와 같은 엔진 |
+
+기본 `--engine auto`는 위 차례로 쓸 수 있는 첫 엔진을 고르고, 변환이나 구조 검증에 실패하면 다음 엔진으로 넘어간다. 고른 엔진과 건너뛴 엔진·이유를 출력(`--json`이면 `engine`, `skipped`)에 남긴다. 엔진을 직접 고르면 넘어가지 않고 실패로 알린다. 어느 엔진이든 `validate.py`·`verify_hwpx.py`를 통과해야 결과를 쓴다. 폴더 안 `.hwp`를 한꺼번에 바꿀 때는 `powershell -File scripts/convert_hwp_hancom.ps1 폴더 -Recurse -OutputDirectory 출력폴더`를 직접 쓴다.
 
 세 가지 모두 실패하거나 모양이 크게 어긋나면 외부 도구 kordoc(MIT, 이 저장소의 의존성이 아님)을 시도해 볼 수 있다: `npx kordoc to-hwpx 입력.hwp -o 출력.hwpx`(Node.js 필요, 첫 실행에 npm에서 내려받음). kordoc은 속성 일치율 99.21%를 내세우지만 자체 측정이다. 결과는 다른 변환과 똑같이 `qa_hwpx.py 출력.hwpx --render out/`로 확인하고 한글에서 한 번 열어 본다. 받은 문서를 외부 패키지로 처리하는 것이므로 민감한 문서는 사용자에게 먼저 묻는다.
 

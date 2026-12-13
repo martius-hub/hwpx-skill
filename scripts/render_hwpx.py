@@ -203,6 +203,10 @@ def _rhwp_preview_copy(source: Path, target: Path) -> int:
 # (scripts/vendor/fonts)이 있으면 rhwp_render.mjs가 바탕·고딕 계열 모두에 넣어 주므로 해당하지 않는다.
 KOREAN_FONTS = ("Noto Sans CJK KR", "Noto Serif CJK KR", "Malgun Gothic", "맑은 고딕", "Batang", "바탕",
                 "HCR Batang", "함초롬바탕", "AppleGothic", "Apple SD Gothic Neo")
+RHWP_WASM = Path(__file__).resolve().parent / "vendor" / "rhwp" / "rhwp_bg.wasm"
+# 가벼운 클론(README)에서 scripts/vendor를 빼고 받았을 때 알려 줄 명령
+VENDOR_HINT = ("scripts/vendor가 없습니다(가벼운 클론). 저장소 폴더에서 "
+               "`git sparse-checkout add scripts/vendor`로 받으세요")
 BUNDLED_FONTS = tuple(Path(__file__).resolve().parent / "vendor" / "fonts" / name
                       for name in ("RHWPPublicBatang-Regular.woff2", "Pretendard-Regular.woff2",
                                    "Pretendard-Bold.woff2", "NanumMyeongjo-Bold.woff2"))
@@ -222,13 +226,21 @@ def _font_warning() -> str | None:
     if any(f in names for f in KOREAN_FONTS):
         return None
     return ("번들 글꼴(scripts/vendor/fonts)과 한국어 글꼴이 없어 PNG의 숫자·기호가 가늘게 찌그러져 "
-            "보일 수 있다(문서 오류 아님). Debian·Ubuntu는 fonts-noto-cjk를 설치하면 바로 맞게 그려진다.")
+            "보일 수 있다(문서 오류 아님). 가벼운 클론이면 `git sparse-checkout add scripts/vendor`로 "
+            "번들 글꼴을 받고, Debian·Ubuntu는 fonts-noto-cjk를 설치해도 바로 맞게 그려진다.")
 
 
 def _render_rhwp(source: Path, output: Path) -> dict:
     """Extend the Node diagnostics with page review and available page images."""
     from page_review import review_pages
 
+    if not RHWP_WASM.is_file():
+        return {
+            "ok": False,
+            "status": "not_run",
+            "engine": "rhwp",
+            "message": VENDOR_HINT,
+        }
     node = shutil.which("node")
     if not node:
         return {
