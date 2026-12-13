@@ -27,24 +27,25 @@
 - **긴 문단 뒤에 쪽이 나뉘지 않는다.** 0.7.12는 다섯 줄 이상인 문단 뒤에서 쪽을 넘겼다(`page_review.py` 설명 참고). 0.9.2는 같은 입력을 한 쪽에 그린다.
 - **글자 뒤 글자처럼 취급 표가 두 번 그려지던 문제가 없어졌다.** `yoyak.py --sample`의 결재선 표(기관명 글자 뒤에 붙여 배분 정렬로 벌린 표)를 0.7.12는 위아래로 두 번 그렸다. 0.9.2는 한 번만, 기관명 오른쪽 끝에 그린다(yoyak이 의도한 배치).
 
-## 번들 글꼴: RHWP Public Batang·Pretendard (2026-12-13)
+## 번들 글꼴: RHWP Public Batang·Pretendard (2026-12-13, Pretendard Bold 추가)
 
-공식 npm `@rhwp/core`에는 글꼴 파일이 없다. rhwp 안에는 `RHWP Public Batang`(googlefonts/batang의 바탕 메트릭 호환 OFL 글꼴을 이름만 바꾼 것) 대체 규칙이 있지만 SVG의 글꼴 목록에는 이 이름이 나오지 않고, 고딕 목록에 든 `Pretendard`도 설치돼 있어야 쓰인다. 그래서 저장소가 rhwp 원본의 두 글꼴을 `scripts/vendor/fonts/`에 둔다(SHA-256은 `notices/`의 `font-notices.json`과 같다).
+공식 npm `@rhwp/core`에는 글꼴 파일이 없다. rhwp 안에는 `RHWP Public Batang`(googlefonts/batang의 바탕 메트릭 호환 OFL 글꼴을 이름만 바꾼 것) 대체 규칙이 있지만 SVG의 글꼴 목록에는 이 이름이 나오지 않고, 고딕 목록에 든 `Pretendard`도 설치돼 있어야 쓰인다. 그래서 저장소가 rhwp 원본의 글꼴 파일 세 개를 `scripts/vendor/fonts/`에 둔다(SHA-256은 `notices/`의 `font-notices.json`과 같다).
 
 | 파일 | 크기 | 쓰이는 곳 |
 |---|---|---|
 | `RHWPPublicBatang-Regular.woff2` | 2,832,012바이트 | 바탕 계열(끝이 `serif`) 목록의 `Batang`·`바탕` 바로 뒤. 고딕 계열 목록의 이모지 글꼴 바로 앞(Pretendard에 없는 `∼`·`◎` 같은 기호용) |
 | `Pretendard-Regular.woff2` | 765,892바이트 | 고딕 계열(끝이 `sans-serif`) 목록에 rhwp가 이미 적어 둔 `Pretendard` 자리(맑은 고딕·Noto Sans CJK KR 뒤) |
+| `Pretendard-Bold.woff2` | 791,156바이트 | 같은 `Pretendard` 자리의 굵은 글자(`font-weight="bold"`) |
 
 `rhwp_render.mjs`는 쪽 SVG의 글꼴 목록을 위 표대로 고치고, `pages.html`에 두 파일을 가리키는 `@font-face`를 넣는다. 실제 바탕·맑은 고딕이 설치된 컴퓨터(한국어 Windows 등)에서는 그 글꼴이 먼저 쓰인다. 함초롬바탕·한컴바탕처럼 목록에 바탕이 든 명조 계열도 마찬가지다. 파일 주소는 절대 경로라 `pages.html`을 다른 컴퓨터로 옮기면 목록의 다음 글꼴로 그려진다.
 
-`render.json`의 `bundled_fonts`에 쓴 글꼴 이름이 남는다. 글자마다 rhwp가 위치를 정해 SVG에 적으므로 글꼴은 글자 모양만 바꾸고 줄·쪽 나눔은 바꾸지 않는다. 보도자료 견본(3쪽)과 문제지/답안지 참조본(3쪽)은 번들 글꼴이 있을 때와 없을 때 쪽 수가 같다. 보도자료 PNG에서는 바탕 본문·부제와 고딕 제목·표의 숫자가 이모지 글꼴 대신 제 모양으로 그려진다. 두 글꼴 모두 Regular 한 굵기뿐이라 굵은 글자는 Chromium이 굵게 흉내 낸다. rhwp의 Noto Sans KR은 `※`·`「」`이 빠진 부분 글꼴이라 고딕 대체로 쓰지 않았다. 궁서와 영문 메트릭 호환 글꼴(Carlito·Caladea·Arimo·Tinos·Cousine)은 넣지 않았다. 위치가 고정이라 효과가 글자 모양뿐인데 크기가 크기 때문이다.
+`render.json`의 `bundled_fonts`에 쓴 글꼴 이름이 남는다. 글자마다 rhwp가 위치를 정해 SVG에 적으므로 글꼴은 글자 모양만 바꾸고 줄·쪽 나눔은 바꾸지 않는다. 보도자료 견본(3쪽)과 문제지/답안지 참조본(3쪽)은 번들 글꼴이 있을 때와 없을 때 쪽 수가 같다. 보도자료 PNG에서는 바탕 본문·부제와 고딕 제목·표의 숫자가 이모지 글꼴 대신 제 모양으로 그려진다. 고딕 계열 굵은 글자는 Pretendard Bold로 그린다. 바탕 대체 글꼴은 Regular 한 굵기뿐이라 굵은 바탕 글자는 Chromium이 굵게 흉내 낸다. rhwp의 Noto Sans KR은 `※`·`「」`이 빠진 부분 글꼴이라 고딕 대체로 쓰지 않았다. 궁서와 영문 메트릭 호환 글꼴(Carlito·Caladea·Arimo·Tinos·Cousine)은 넣지 않았다. 위치가 고정이라 효과가 글자 모양뿐인데 크기가 크기 때문이다.
 
 ## Chromium 없이 PNG: resvg 경로 (2026-12-13)
 
-Chrome·Edge가 없거나 그 경로(PDF 출력, `pdftoppm`/PyMuPDF 변환)가 실패하면 `render_hwpx.py`가 rhwp의 쪽 SVG를 resvg-py로 바로 PNG로 바꾼다(긴 변 1600px, `page-001.png`…). `render.json`에는 `image_engine: "resvg"`와 앞 경로가 멈춘 이유 `image_fallback`이 남고, PDF(`document.pdf`·`pdf_sha256`)는 없다. resvg는 WOFF2를 읽지 못하므로 번들 글꼴 두 개를 fonttools(`fonttools[woff]`)로 TTF로 풀어 글꼴 캐시(`HWPX_FONT_CACHE`, 기본 Linux·macOS `~/.cache/hwpx-skill/fonts`, Windows `%LOCALAPPDATA%\hwpx-skill\fonts`)에 둔다. 처음 한 번 약 12초 걸리고 그 뒤에는 보도자료 견본 3쪽이 약 1초다. 풀지 못하면 설치된 글꼴로 그리고 `warnings`에 알린다. 설치된 바탕·맑은 고딕도 그대로 쓴다.
+Chrome·Edge가 없거나 그 경로(PDF 출력, `pdftoppm`/PyMuPDF 변환)가 실패하면 `render_hwpx.py`가 rhwp의 쪽 SVG를 resvg-py로 바로 PNG로 바꾼다(긴 변 1600px, `page-001.png`…). `render.json`에는 `image_engine: "resvg"`와 앞 경로가 멈춘 이유 `image_fallback`이 남고, PDF(`document.pdf`·`pdf_sha256`)는 없다. resvg는 WOFF2를 읽지 못하므로 번들 글꼴 세 개를 fonttools(`fonttools[woff]`)로 TTF로 풀어 글꼴 캐시(`HWPX_FONT_CACHE`, 기본 Linux·macOS `~/.cache/hwpx-skill/fonts`, Windows `%LOCALAPPDATA%\hwpx-skill\fonts`)에 둔다. 처음 한 번 약 12초 걸리고 그 뒤에는 보도자료 견본 3쪽이 약 1초다. 풀지 못하면 설치된 글꼴로 그리고 `warnings`에 알린다. 설치된 바탕·맑은 고딕도 그대로 쓴다.
 
-보도자료 견본으로 비교하면 글자 위치·표·숫자는 Chromium 경로와 같다. 다른 점은 굵은 글자 일부다. rhwp SVG는 굵은 글자를 두 가지로 적는다. 글자에 같은 색 외곽선(`stroke-width`)을 둘러 굵게 보이게 한 글자(보도자료 견본의 「보도시점」·빨간 보도 일시 등)는 resvg도 Chromium과 똑같이 굵게 그린다. `font-weight="bold"`만 붙은 글자(견본 1쪽 제목 28자)는 그 글꼴에 굵은 모양이 있어야 굵게 나온다. 번들 글꼴은 Regular뿐이라 Chromium은 굵게 흉내 내지만 resvg는 흉내 내지 않아 보통 굵기로 그린다. 설치된 글꼴에 굵은 모양이 있으면(예: Windows의 맑은 고딕 Bold) resvg도 그것으로 굵게 그린다. 쪽 나눔은 SVG 그대로라 두 경로가 같다.
+보도자료 견본으로 비교하면 글자 위치·표·숫자는 Chromium 경로와 같다. 다른 점은 굵은 글자 일부다. rhwp SVG는 굵은 글자를 두 가지로 적는다. 글자에 같은 색 외곽선(`stroke-width`)을 둘러 굵게 보이게 한 글자(보도자료 견본의 「보도시점」·빨간 보도 일시 등)는 resvg도 Chromium과 똑같이 굵게 그린다. `font-weight="bold"`만 붙은 글자는 그 글꼴에 굵은 모양이 있어야 굵게 나온다. 고딕 계열은 번들 Pretendard Bold가 있어 resvg도 Chromium처럼 굵게 그린다(견본 1쪽 제목 28자로 확인). 바탕 대체 글꼴은 Regular뿐이라 굵은 바탕 글자는 Chromium은 굵게 흉내 내지만 resvg는 흉내 내지 않아 보통 굵기로 그린다. 설치된 글꼴에 굵은 모양이 있으면(예: Windows의 맑은 고딕 Bold) resvg도 그것으로 굵게 그린다. 쪽 나눔은 SVG 그대로라 두 경로가 같다.
 
 ## 0.7.12로 되돌리기
 
