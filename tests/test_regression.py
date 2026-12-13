@@ -1430,9 +1430,13 @@ class Regression(unittest.TestCase):
                 self.assertFalse(out.exists())
 
     def test_fill_cells_reads_text_after_inline_controls(self):
-        doc = self.make_spec_doc(['회의 2026. 12. 10. 14:00 ~ 16:00 ○○실'])
+        doc = self.make_spec_doc(['회의 2026. 12. 10. 14:00 ~ 16:00 ○○실',
+                                  {'table': {'rows': [['일시', '2026. 12. 11. 10:00 ~ 12:00']]}}])
+        with zipfile.ZipFile(doc) as z:
+            self.assertIn('2026.<hp:nbSpace/>12.<hp:nbSpace/>11.', z.read('Contents/section0.xml').decode('utf-8'))
         listing = self.run_ok('fill_cells_hwpx.py', 'inspect', doc)
-        self.assertIn('2026. 12. 10. 14:00 ~ 16:00 ○○실', listing)
+        self.assertIn('2026. 12. 10. 14:00 ~ 16:00 ○○실', listing)            # 본문 문단
+        self.assertRegex(listing, r'(?m)\[칸\] 2026\. 12\. 11\. 10:00 ~ 12:00$')   # 표 칸
         import fill_cells_hwpx
         with zipfile.ZipFile(doc) as z:
             root, _ns = fill_cells_hwpx.parse(z.read('Contents/section0.xml'))
@@ -1447,9 +1451,12 @@ class Regression(unittest.TestCase):
         items = make_hwpx.assemble_formal(base)
         self.assertIn('1. 안내합니다.  끝.', items)
         self.assertNotIn('끝.', items)                                 # 따로 떨어진 '끝.' 문단 없이
-        items = make_hwpx.assemble_formal(dict(base, attachments=['시간표 1부.', '명단 1부.']))
+        items = make_hwpx.assemble_formal(dict(base, attachments=['시간표 1부.']))
         self.assertIn('1. 안내합니다.', items)
-        self.assertIn('붙임 2. 명단 1부.  끝.', items)
+        self.assertIn('붙임  시간표 1부.  끝.', items)                  # 편람: 쌍점 없이 2타
+        items = make_hwpx.assemble_formal(dict(base, attachments=['시간표 1부.', '명단 1부.']))
+        self.assertIn('붙임  1. 시간표 1부.', items)
+        self.assertIn('      2. 명단 1부.  끝.', items)                  # 둘째 줄은 '붙임' 자리만큼 들임
         items = make_hwpx.assemble_formal(dict(base, paragraphs=['1. 안내합니다.  끝.']))
         self.assertEqual(sum('끝.' in str(i) for i in items), 1)       # 이미 있으면 두 번 넣지 않는다
         items = make_hwpx.assemble_formal(dict(base, paragraphs=[{'text': '본문.', 'style': 'bold'}]))

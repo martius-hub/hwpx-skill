@@ -32,7 +32,7 @@ SPEC JSON (formal official-doc mode, 두문-본문-결문):
   "reference": "교무기획부장",        # optional
   "subject": "겨울방학 안전교육 계획 보고",
   "paragraphs": ["1. ...", "  가. ..."],
-  "attachments": ["안전교육 시간표 1부"],  # optional
+  "attachments": ["안전교육 시간표 1부."],  # optional; 마지막 붙임 줄 뒤에 "  끝."
   "closing_date": "2026. 12. 10.",   # optional, defaults to date
   "signatory": "교장 ooo"             # "(직인)" is appended
 }
@@ -237,8 +237,13 @@ def assemble_formal(spec):
     last = len(items) - 1                     # 본문 마지막 문단
     items.append("")
     attachments = spec.get("attachments", [])
+    # 붙임 표기(행정업무운영 편람): 하나면 '붙임  계획서 1부.', 둘 이상이면 첫 줄 '붙임  1. …',
+    # 다음 줄부터는 '붙임' 자리(한글 2자 + 2타 = 반각 6칸)만큼 들여 '2. …'.
     for i, att in enumerate(attachments, start=1):
-        items.append("붙임 " + (f"{i}. " if len(attachments) > 1 else ": ") + att)
+        if len(attachments) == 1:
+            items.append("붙임  " + att)
+        else:
+            items.append(("붙임  " if i == 1 else " " * 6) + f"{i}. " + att)
     if attachments:
         last = len(items) - 1                 # 마지막 붙임 줄
         items.append("")
