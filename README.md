@@ -104,6 +104,7 @@ scripts/
   rhwp_render.mjs / rhwp_convert.mjs   rhwp WASM 렌더·변환 래퍼(node)
   convert_hwp_hancom.ps1               Windows 한컴 COM .hwp → .hwpx 변환(직접 실행)
   vendor/rhwp/            rhwp 0.9.2 WASM 렌더러·변환기(아래 라이선스 참조)
+  vendor/fonts/           렌더용 바탕 호환 글꼴 RHWP Public Batang(OFL-1.1)
   gosu/                   hangeul-gosu에서 가져온 도식 엔진·점검 도구(아래 라이선스 참조)
     engine/  presets/  template/  tools/  LICENSE  README.md
 templates/
@@ -157,7 +158,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 예시 모양 복제 | `python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 | 문단 더하기·지우기 | `python3 scripts/para_hwpx.py 문서.hwpx 결과.hwpx ops.json` (`--list`로 주소 보기) |
 
-의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`와 윤문·구성·예산·수치 검수기는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더에서 PDF·쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 필요하다(없으면 SVG만 나온다). 한컴 렌더도 PDF를 PNG로 바꿀 때 `pdftoppm`, 없으면 PyMuPDF를 쓴다. 한국어 글꼴이 없는 리눅스에서는 PNG의 숫자·기호가 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다(없으면 `render_hwpx.py` 결과의 `warnings`가 알려 준다). 한 번에 설치하려면 `pip install -r requirements.txt`. `make_hwpx.py`는 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 뼈대로 쓰므로 네트워크가 필요 없다.
+의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`와 윤문·구성·예산·수치 검수기는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더에서 PDF·쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 필요하다(없으면 SVG만 나온다). 한컴 렌더도 PDF를 PNG로 바꿀 때 `pdftoppm`, 없으면 PyMuPDF를 쓴다. 바탕 계열 글자는 저장소에 든 바탕 호환 글꼴(RHWP Public Batang, OFL-1.1)로 그린다. 한국어 글꼴이 없는 리눅스에서는 고딕 계열 글자의 숫자·기호가 PNG에서 이모지 글꼴로 찌그러져 보이므로 `fonts-noto-cjk`를 설치한다(없으면 `render_hwpx.py` 결과의 `warnings`가 알려 준다). 한 번에 설치하려면 `pip install -r requirements.txt`. `make_hwpx.py`는 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 뼈대로 쓰므로 네트워크가 필요 없다.
 
 도식(SWOT, 조직도, 로드맵, 간트, 순환, 피라미드, 막대·꺾은선 그래프 등)은 그림이 아니라 한글 표·도형 개체라서 받는 사람이 한글에서 글자·값·색을 고칠 수 있다. 막대 길이는 값에 비례한다.
 
@@ -170,4 +171,5 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 - `assets/Skeleton.hwpx`는 [python-hwpx](https://github.com/airmang/python-hwpx) 7.3.1의 뼈대 파일 그대로이며(Apache-2.0, Copyright 2025-2026 airmang), 라이선스와 NOTICE는 `licenses/python-hwpx-LICENSE.txt`, `licenses/python-hwpx-NOTICE.txt`에 있다.
 - `templates/standard-forms/`의 일반기안문·간이기안문 서식과 `examples/forms/gian*-fields.json` 예시 값은 [rhwp](https://github.com/edwardkim/rhwp)(MIT License, Copyright 2025-2026 Edward Kim)의 표준 기안문 자산으로, kordoc 저장소를 거쳐 가져왔다. 일반기안문은 붙임 칸 뒤 고정 글 "1부.  끝."을 빼 붙임 줄 전체를 칸 값으로 받게 고쳤다(`THIRD_PARTY_NOTICES.md`). 라이선스 전문은 `licenses/rhwp-forms-LICENSE.txt`.
 - `scripts/vendor/rhwp/`는 rhwp 0.9.2의 WASM 빌드(npm `@rhwp/core`)로, 라이선스는 `scripts/vendor/rhwp/LICENSE`, WASM에 들어간 서드파티 고지는 `scripts/vendor/rhwp/notices/`를 따른다.
+- `scripts/vendor/fonts/RHWPPublicBatang-Regular.woff2`는 googlefonts/batang의 바탕 호환 글꼴을 rhwp가 이름만 바꿔 WOFF2로 만든 것으로, OFL-1.1(`scripts/vendor/fonts/RHWPPublicBatang-OFL.txt`)을 따른다.
 - hangeul-gosu에서 가져오지 않은 부분(렌더러·쪽 채움과 그 준비 도구 `setup_renderer`, 그림 생성, MCP 서버, 활동지 설계서, extract.py)과 선별 이유는 커밋 기록과 `scripts/gosu/README.md`에 있다.

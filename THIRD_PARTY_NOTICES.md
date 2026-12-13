@@ -103,6 +103,30 @@ attachments). The example values are copied with the date range written as `∼`
 contact details replaced by `○○` placeholders, and the 붙임 value in `gian-fields.json` written as
 `시범사업 계획서 1부.  끝.`. Retained license text: [`licenses/rhwp-forms-LICENSE.txt`](licenses/rhwp-forms-LICENSE.txt)
 
+## RHWP Public Batang (googlefonts/batang)
+
+- Name: RHWP Public Batang (Regular) — 바탕(Batang) 메트릭 호환 대체 글꼴
+- License: OFL-1.1
+- Copyright notice: Copyright 2024 The Batang and Gungsuh Project Authors (https://github.com/googlefonts/batang)
+- Source: https://github.com/googlefonts/batang (Google Fonts `ofl/batang/Batang-Regular.ttf`), as renamed and
+  compressed by edwardkim/rhwp: https://github.com/edwardkim/rhwp/blob/c200afa55c4a8f27ba8ea7530d95bb05f072fd68/assets/fonts/RHWPPublicBatang-Regular.woff2
+- Retained license text: [`scripts/vendor/fonts/RHWPPublicBatang-OFL.txt`](scripts/vendor/fonts/RHWPPublicBatang-OFL.txt)
+
+**Copied unmodified**:
+
+- `scripts/vendor/fonts/RHWPPublicBatang-Regular.woff2` — byte-identical with rhwp's
+  `assets/fonts/RHWPPublicBatang-Regular.woff2` (sha256
+  `20d454f45cdf29cc4619e769f1f59f3b8920941b6b274a530e82d3b75e24dbfb`, the value listed for it in
+  `scripts/vendor/rhwp/notices/assets/fonts/licenses/font-notices.json`). rhwp made it from the official OFL
+  original by renaming the family, full and PostScript names to `RHWP Public Batang` and compressing the whole
+  TTF to WOFF2; no glyphs, mappings, advances or features were removed.
+- `scripts/vendor/fonts/RHWPPublicBatang-OFL.txt` — rhwp's `assets/fonts/licenses/RHWPPublicBatang-OFL.txt`
+  (identical to the copy under `scripts/vendor/rhwp/notices/`).
+
+`scripts/rhwp_render.mjs` loads this font in `pages.html` with `@font-face` and adds `RHWP Public Batang` to the
+serif font lists of rhwp's page SVGs, right after the Batang names, so pages are drawn with a Batang-compatible
+face where Batang is not installed. Only the Regular face is bundled; the Gungsuh faces are not.
+
 ## chrisryugj/kordoc
 
 - Source: https://github.com/chrisryugj/kordoc (v4.25.79, commit b3ec2973e5c2)

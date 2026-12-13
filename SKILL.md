@@ -31,7 +31,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 - 경로 `scripts/...`는 저장소 루트 기준. 작업 폴더가 다르면 절대 경로로 쓴다.
 - 처음 한 번 `pip install -r requirements.txt`(시스템 Python이면 `--break-system-packages`). `make_hwpx_blocks.py`, `fill_cells_hwpx.py`, `check_hwpx.py`, `verify_hwpx.py`, `qa_hwpx.py`는 설치 없이 돈다.
-- 렌더(`render_hwpx.py`)와 `.hwp` 변환(`convert_hwp.py`)은 Node.js 18+. 쪽별 PNG에는 Chromium과 `pdftoppm` 또는 PyMuPDF, 한국어 글꼴(`fonts-noto-cjk`)이 필요하다([rhwp 호환성](references/rhwp-compatibility.md)). 기본 `--engine auto`는 한컴 한글이 있으면 한컴으로, 없으면(`pywin32`만 있는 Windows 포함) rhwp로 렌더하고 그 이유를 `render.json`의 `hancom_unavailable`에 남긴다. 한컴 PDF도 `pdftoppm`, 없으면 PyMuPDF로 PNG를 만든다.
+- 렌더(`render_hwpx.py`)와 `.hwp` 변환(`convert_hwp.py`)은 Node.js 18+. 쪽별 PNG에는 Chromium과 `pdftoppm` 또는 PyMuPDF, 고딕 계열 글자용 한국어 글꼴(`fonts-noto-cjk`; 바탕 계열은 저장소 글꼴로 그린다)이 필요하다([rhwp 호환성](references/rhwp-compatibility.md)). 기본 `--engine auto`는 한컴 한글이 있으면 한컴으로, 없으면(`pywin32`만 있는 Windows 포함) rhwp로 렌더하고 그 이유를 `render.json`의 `hancom_unavailable`에 남긴다. 한컴 PDF도 `pdftoppm`, 없으면 PyMuPDF로 PNG를 만든다.
 - Windows에서 깊은 폴더에 clone하면 `Filename too long`이 날 수 있다. `C:\work`처럼 짧은 경로나 `git -c core.longpaths=true clone --depth 1 ...`.
 
 ## 무엇을 쓸까 (요청 → 스크립트 → 검증)

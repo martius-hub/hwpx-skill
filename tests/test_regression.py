@@ -1,4 +1,5 @@
 import html
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -345,6 +346,43 @@ class Regression(unittest.TestCase):
         out = self.dir / 'svg'
         report = json.loads(self.run_ok('rhwp_render.mjs', doc, out))
         self.assertEqual(report['rhwp_version'], _vendored_rhwp_version())
+
+    @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
+    def test_rhwp_render_adds_bundled_batang_to_serif_stacks(self):
+        # 바탕 계열 글꼴 목록에만 저장소의 RHWP Public Batang을 넣고, 설치된 바탕보다 뒤에 둔다
+        source = SCRIPTS.parent / 'templates' / 'press-release.hwpx'
+        out = self.dir / 'svg'
+        report = json.loads(self.run_ok('rhwp_render.mjs', source, out))
+        self.assertEqual(report['bundled_fonts'], ['RHWP Public Batang'])
+        svg = (out / report['svgs'][0]).read_text(encoding='utf-8')
+        stacks = set(re.findall(r'font-family="([^"]*)"', svg))
+        serif = [s for s in stacks if s.endswith(',serif')]
+        sans = [s for s in stacks if s.endswith(',sans-serif')]
+        self.assertTrue(serif and sans)
+        for stack in serif:
+            self.assertIn('&apos;바탕&apos;,&apos;RHWP Public Batang&apos;', stack)
+        for stack in sans:
+            self.assertNotIn('RHWP Public Batang', stack)
+        html = (out / 'pages.html').read_text(encoding='utf-8')
+        self.assertIn("@font-face{font-family:'RHWP Public Batang'", html)
+        self.assertIn('RHWPPublicBatang-Regular.woff2', html)
+
+    def test_vendored_notices_match_files(self):
+        # 벤더링한 rhwp 버전·글꼴 파일이 THIRD_PARTY_NOTICES.md와 rhwp 글꼴 고지 목록에 맞는지
+        notices = (SCRIPTS.parent / 'THIRD_PARTY_NOTICES.md').read_text(encoding='utf-8')
+        vendor = SCRIPTS / 'vendor'
+        version = json.loads((vendor / 'rhwp' / 'package.json').read_text(encoding='utf-8'))['version']
+        self.assertIn(f'- Version: {version} (vendored from the official npm package `@rhwp/core@{version}`)',
+                      notices)
+        inventory = json.loads((vendor / 'rhwp' / 'notices' / 'assets' / 'fonts' / 'licenses'
+                                / 'font-notices.json').read_text(encoding='utf-8'))
+        expected = {f['file']: f['sha256'] for f in inventory['fonts']}
+        fonts = sorted((vendor / 'fonts').glob('*.woff2'))
+        self.assertTrue(fonts)
+        for font in fonts:
+            self.assertEqual(hashlib.sha256(font.read_bytes()).hexdigest(), expected.get(font.name), font.name)
+            self.assertIn(f'scripts/vendor/fonts/{font.name}', notices)
+            self.assertTrue((vendor / 'fonts' / font.name.replace('-Regular.woff2', '-OFL.txt')).is_file())
 
     @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
     def test_convert_hwp_with_rhwp(self):
