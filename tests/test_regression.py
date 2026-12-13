@@ -155,7 +155,7 @@ class Regression(unittest.TestCase):
             self.assertEqual(max(image.size), 1600)
             dark = sum(image.convert('L').histogram()[:128])
         self.assertGreater(dark, 2000)  # 글자가 그려졌다(글꼴을 못 찾으면 선과 상자만 남는다)
-        self.assertEqual(len(list(Path(self.font_cache.name).glob('*.ttf'))), 3)
+        self.assertEqual(len(list(Path(self.font_cache.name).glob('*.ttf'))), 4)
 
     @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
     def test_render_resvg_warns_when_fonts_cannot_unpack(self):
@@ -395,7 +395,7 @@ class Regression(unittest.TestCase):
         source = SCRIPTS.parent / 'templates' / 'press-release.hwpx'
         out = self.dir / 'svg'
         report = json.loads(self.run_ok('rhwp_render.mjs', source, out))
-        self.assertEqual(report['bundled_fonts'], ['RHWP Public Batang', 'Pretendard'])
+        self.assertEqual(report['bundled_fonts'], ['RHWP Public Batang', 'Pretendard', 'NanumMyeongjo'])
         svg = (out / report['svgs'][0]).read_text(encoding='utf-8')
         stacks = set(re.findall(r'font-family="([^"]*)"', svg))
         serif = [s for s in stacks if s.endswith(',serif')]
@@ -403,6 +403,7 @@ class Regression(unittest.TestCase):
         self.assertTrue(serif and sans)
         for stack in serif:
             self.assertIn('&apos;바탕&apos;,&apos;RHWP Public Batang&apos;', stack)
+            self.assertNotIn('NanumMyeongjo', stack)   # 굵은 글자에만 (보도자료에는 굵은 바탕 글자가 없다)
         for stack in sans:
             # 고딕은 Pretendard, 그 글꼴에 없는 기호(∼ 등)는 이모지 글꼴보다 먼저 바탕 대체 글꼴
             self.assertIn('&apos;Pretendard&apos;', stack)
@@ -410,9 +411,24 @@ class Regression(unittest.TestCase):
         html = (out / 'pages.html').read_text(encoding='utf-8')
         for family, weight, file in (('RHWP Public Batang', 400, 'RHWPPublicBatang-Regular.woff2'),
                                      ('Pretendard', 400, 'Pretendard-Regular.woff2'),
-                                     ('Pretendard', 700, 'Pretendard-Bold.woff2')):
+                                     ('Pretendard', 700, 'Pretendard-Bold.woff2'),
+                                     ('NanumMyeongjo', 700, 'NanumMyeongjo-Bold.woff2')):
             face = re.escape(f"@font-face{{font-family:'{family}';font-weight:{weight};src:url(")
             self.assertRegex(html, face + r'"[^"]*' + re.escape(file) + '"')
+
+    def test_rhwp_render_adds_serif_bold_substitute(self):
+        # 굵은 바탕 계열 글자에만 나눔명조 Bold를 바탕 대체 글꼴 앞에 넣는다
+        source = SCRIPTS.parent / 'assets' / 'problem-answer-reference.hwpx'
+        out = self.dir / 'svg-bold'
+        report = json.loads(self.run_ok('rhwp_render.mjs', source, out))
+        tags = []
+        for name in report['svgs']:
+            tags += re.findall(r'<text\b[^>]*>', (out / name).read_text(encoding='utf-8'))
+        serif = [t for t in tags if re.search(r'font-family="[^"]*,serif"', t)]
+        bold = [t for t in serif if re.search(r'font-weight="(bold|[6-9]00)"', t)]
+        self.assertTrue(bold)   # 이 문서의 바탕 계열 글자는 모두 굵다 (보통 굵기는 위 보도자료 테스트)
+        for tag in bold:
+            self.assertIn('&apos;바탕&apos;,&apos;NanumMyeongjo&apos;,&apos;RHWP Public Batang&apos;', tag)
 
     def test_vendored_notices_match_files(self):
         # 벤더링한 rhwp 버전·글꼴 파일이 THIRD_PARTY_NOTICES.md와 rhwp 글꼴 고지 목록에 맞는지
