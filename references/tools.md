@@ -25,7 +25,7 @@ python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--rules rrn
 ```
 
 - 서식을 그대로 두고 번호의 숫자·글자만 같은 수의 `●`로 바꾼다. 주민·외국인등록번호는 뒤 7자리, 전화는 가운데 자리, 전자우편은 첫 글자 뒤 로컬 부분, 카드는 가운데 8자리, 계좌는 끝 묶음 앞, 사업자번호는 뒤 5자리.
-- 본문·표·글상자·머리말·꼬리말·각주·메모, 문단 밖 글(문서 정보), 모든 속성값(누름틀 안내문, 하이퍼링크)을 본다. run이 갈라 놓은 번호도 문단 글을 이어서 찾는다. 미리보기 글·그림은 새로 만든다.
+- 본문·표·글상자·머리말·꼬리말·각주·메모, 문단 밖 글(문서 정보), 모든 속성값(누름틀 안내문, 하이퍼링크)을 본다. run이 갈라 놓은 번호도 문단 글을 이어서 찾는다. 본문을 고쳤으면 미리보기 글·그림은 새로 만든다. 본문은 그대로인데 옛 미리보기 글(`Preview/PrvText.txt`)에만 번호가 남은 문서는 미리보기 글을 직접 가린다(결과 `found`의 `entry`가 `Preview/PrvText.txt`).
 - `--names`(또는 `--rules`에 `name`·`address`)를 주면 사람 이름과 주소도 가린다. 기본은 꺼져 있다. 모양만으로는 사람 이름과 낱말이 갈리지 않아서, 문맥이 있을 때만 잡는다.
   - 이름: 아래 문맥이 있을 때만 잡고 성은 남긴다(`홍●●`, 겹성 `남궁●●`).
     - 이름표: `성명:`, `이름:`
@@ -106,7 +106,7 @@ ops.json은 위에서부터 차례로 하고, 주소는 모두 원본 기준이�
 - 새 문단은 같은 기호 부류의 본문 문단 가운데 가장 가까운 것을 복제해 글만 바꾼다. 기호 부류는 `□`, `○`(`ㅇ`·`◦`·`❍`), `-`, `ㆍ`, `※`, `1.`, `가.`, `1)`, `①`, `붙임` 등이다.
   - 문단 모양·글자 모양·run이 그대로라 옆 줄과 같은 들여쓰기·글꼴·굵기로 나온다.
   - 같은 부류가 없으면 기준 문단을 본뜬다. 결과의 `style_from`에 본뜬 문단이 나온다.
-- 지우기: 표·그림·글상자·구역 정의·컨트롤이 든 문단이나 쪽 나눔 문단은 통째로 지우지 않고 글만 비운다(`cleared`).
+- 지우기: 표·그림·글상자·구역 정의·컨트롤이 든 문단이나 쪽 나눔 문단은 통째로 지우지 않고 그 문단 자신의 글만 비운다(`cleared`). 표 칸·글상자 안의 글은 그대로 두고, 표를 품은 문단의 줄 배치 캐시도 지우지 않는다.
 - 표 칸 안 문단은 다루지 않는다. 표 행은 `fill_cells_hwpx.py`의 `rows`로 더한다.
 - `find`가 여러 문단에 맞거나 주소가 없으면 아무것도 저장하지 않고 exit 2.
 - kordoc(MIT) `src/roundtrip/structure-edit.ts`의 문단 추가·삭제 규칙을 옮겼다.
@@ -115,7 +115,7 @@ ops.json은 위에서부터 차례로 하고, 주소는 모두 원본 기준이�
 
 따로 돌릴 때는 `python3 scripts/verify_hwpx.py FILE.hwpx`(표준 라이브러리만)에서 `VALID HWPX`가 나와야 한다. zip 구조, mimetype(맨 앞·무압축), 필수 파트, XML 파싱, 본문 텍스트를 확인한다. 도식 문서는 `hwpx_diagrams.py`의 lint 결과도 함께 본다.
 
-이어서 `python3 scripts/check_hwpx.py FILE.hwpx [원본.hwpx]` 로 서식 번호(charPr·paraPr·borderFill·style) 참조가 header.xml 에 모두 있는지, 표 칸 수가 맞는지 본다. `확인 통과` 가 나와야 한다. 남은 `○○` 자리도 목록으로 나온다. 양식을 채웠으면 원본을 함께 주어 서식·표 구조가 바뀌지 않았는지 비교한다. (verify·validate 로는 잡히지 않는 서식 번호 오류를 잡는다.)
+이어서 `python3 scripts/check_hwpx.py FILE.hwpx [원본.hwpx]` 로 서식 번호(charPr·paraPr·borderFill·style) 참조가 header.xml 에 모두 있는지, 표 칸 수가 맞는지 본다. `확인 통과` 가 나와야 한다. 남은 `○○` 자리도 목록으로 나온다. 양식을 채웠으면 원본을 함께 주어 서식·표 구조가 바뀌지 않았는지 비교한다. (verify·validate 로는 잡히지 않는 서식 번호 오류를 잡는다.) 빈 ZIP, UTF-8이 아닌 mimetype, 칸 주소(`cellAddr`)가 없는 표 칸도 멈추지 않고 `오류:`로 보고한다.
 
 설명(대체텍스트, 한글의 개체 설명문)이 없거나 한글 기본값("그림입니다.", "사각형입니다.", "원본 그림의 이름: …")뿐인 그림·도형도 `대체텍스트를 확인할 그림·도형` 아래 `  * ` 줄로 알린다(`qa_hwpx.py`의 `alt_text`). 오류는 아니다. 화면낭독기가 읽으므로 무엇을 보여 주는지 짧게 적는다(예: "학교 전경 사진", "2026년 예산 추이 그래프"). 글이 든 글상자와 선은 보지 않는다.
 
@@ -208,7 +208,7 @@ python-hwpx로 만든 파일은 한글 뷰어에서 빈 페이지로 보일 수 
 python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/
 ```
 
-기본(engine=auto)은 Windows에서 pywin32가 있으면 실제 한글 엔진(Hancom COM)으로 PDF를 만들고, pywin32가 없거나 그 외 환경에서는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다(PDF·PNG는 Chromium과 pdftoppm 또는 PyMuPDF가 있을 때만; 없으면 SVG와 page_review만 나오고 render.json의 status가 `partial`). `--engine hancom|rhwp`로 엔진을 직접 고를 수도 있다. 쪽별 PNG를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. PNG 이름은 엔진이 아니라 PDF를 그림으로 바꾸는 도구에 따라 다르다: `pdftoppm`이면 `page-1.png`(10쪽 이상이면 `page-01.png`, 쪽 수 자릿수에 맞춰 앞에 0), `pdftoppm`이 없어 PyMuPDF로 바꾸면(rhwp 엔진만) `page-001.png`. rhwp의 SVG는 언제나 `page-001.svg`. 실제 파일 목록은 render.json의 `page_images`에 있다. render.json의 page_review에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다.
+기본(engine=auto)은 Windows에서 pywin32가 있으면 실제 한글 엔진(Hancom COM)으로 PDF를 만들고, pywin32가 없거나 그 외 환경에서는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다(PDF·PNG는 Chromium과 pdftoppm 또는 PyMuPDF가 있을 때만; 없으면 SVG와 page_review만 나오고 render.json의 status가 `partial`). pywin32는 있지만 한컴 한글이 설치되지 않은 Windows에서도 auto는 rhwp로 넘어가고, 그 이유를 render.json의 `hancom_unavailable`에 남긴다. `--engine hancom|rhwp`로 엔진을 직접 고를 수도 있다(hancom을 직접 고르면 한컴이 없을 때 넘어가지 않고 실패로 알린다). 쪽별 PNG를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. PNG 이름은 엔진이 아니라 PDF를 그림으로 바꾸는 도구에 따라 다르다: `pdftoppm`이면 `page-1.png`(10쪽 이상이면 `page-01.png`, 쪽 수 자릿수에 맞춰 앞에 0), `pdftoppm`이 없어 PyMuPDF로 바꾸면(두 엔진 모두) `page-001.png`. rhwp의 SVG는 언제나 `page-001.svg`. 실제 파일 목록은 render.json의 `page_images`에 있다. render.json의 page_review에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다.
 
 ### HWP → HWPX 변환: scripts/convert_hwp.py
 
@@ -236,4 +236,4 @@ python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·
 
 공문서를 만들거나 채운 뒤 돌려서 표기법 오류를 잡는다. 문서 전체에 대한 지적(문서 정보·동의서 고지)은 `"scope": "document"`가 붙고, `memo_hwpx.py --lint`는 이것을 메모로 달지 않는다.
 
-문서요지·키워드: 「행정업무의 운영 및 혁신에 관한 규정」 제5조제2항제1호(2026. 5. 19. 개정, 2026. 10. 2. 시행)는 전자문서를 "개방형 문서 형식으로 문서요지와 키워드를 포함하여" 작성하라고 한다. 한글의 파일 > 문서 정보 > 설명·키워드 칸이 `Contents/content.hpf`의 `description`·`keyword`다. 넣는 방법: `make_hwpx_blocks.py`·`make_hwpx.py` 명세의 `"summary"`, `"keywords"`(목록 또는 쉼표 글), `make_hwpx_blocks.py --summary … --keywords 가,나`, `build_hwpx.py --summary … --keywords …`. 채우기 도구는 원본의 문서 정보를 그대로 둔다.
+문서요지·키워드: 「행정업무의 운영 및 혁신에 관한 규정」 제5조제2항제1호(2026. 5. 19. 개정, 2026. 10. 2. 시행)는 전자문서를 "개방형 문서 형식으로 문서요지와 키워드를 포함하여" 작성하라고 한다. 한글의 파일 > 문서 정보 > 설명·키워드 칸이 `Contents/content.hpf`의 `description`·`keyword`다. 넣는 방법: `make_hwpx_blocks.py`·`make_hwpx.py` 명세의 `"summary"`, `"keywords"`(목록 또는 쉼표 글, 한글 키 `"요지"`·`"키워드"`도 받는다), `make_hwpx_blocks.py --summary … --keywords 가,나`, `build_hwpx.py --summary … --keywords …`. 채우기 도구는 원본의 문서 정보를 그대로 둔다.
