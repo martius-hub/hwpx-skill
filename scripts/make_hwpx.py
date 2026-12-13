@@ -32,7 +32,7 @@ SPEC JSON (formal official-doc mode, 두문-본문-결문):
   "reference": "교무기획부장",        # optional
   "subject": "겨울방학 안전교육 계획 보고",
   "paragraphs": ["1. ...", "  가. ..."],
-  "attachments": ["안전교육 시간표 1부"],  # optional
+  "attachments": ["안전교육 시간표 1부."],  # optional; 마지막 붙임 줄 뒤에 "  끝."
   "closing_date": "2026. 12. 10.",   # optional, defaults to date
   "signatory": "교장 ooo"             # "(직인)" is appended
 }
