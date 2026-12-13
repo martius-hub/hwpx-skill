@@ -1451,9 +1451,12 @@ class Regression(unittest.TestCase):
         items = make_hwpx.assemble_formal(base)
         self.assertIn('1. 안내합니다.  끝.', items)
         self.assertNotIn('끝.', items)                                 # 따로 떨어진 '끝.' 문단 없이
-        items = make_hwpx.assemble_formal(dict(base, attachments=['시간표 1부.', '명단 1부.']))
+        items = make_hwpx.assemble_formal(dict(base, attachments=['시간표 1부.']))
         self.assertIn('1. 안내합니다.', items)
-        self.assertIn('붙임 2. 명단 1부.  끝.', items)
+        self.assertIn('붙임  시간표 1부.  끝.', items)                  # 편람: 쌍점 없이 2타
+        items = make_hwpx.assemble_formal(dict(base, attachments=['시간표 1부.', '명단 1부.']))
+        self.assertIn('붙임  1. 시간표 1부.', items)
+        self.assertIn('      2. 명단 1부.  끝.', items)                  # 둘째 줄은 '붙임' 자리만큼 들임
         items = make_hwpx.assemble_formal(dict(base, paragraphs=['1. 안내합니다.  끝.']))
         self.assertEqual(sum('끝.' in str(i) for i in items), 1)       # 이미 있으면 두 번 넣지 않는다
         items = make_hwpx.assemble_formal(dict(base, paragraphs=[{'text': '본문.', 'style': 'bold'}]))
