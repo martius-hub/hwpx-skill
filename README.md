@@ -83,7 +83,7 @@ scripts/
   validate.py             HWPX 구조 검증(선택: 레이아웃·한컴 검사)
   finalize_hwpx.py        생성·치환 후 최종 품질 점검(구조/레이아웃/표기)
   fix_namespaces.py       템플릿 XML 네임스페이스 접두어 정규화(ns0 → hp 등)
-  render_hwpx.py          페이지 렌더링(한컴 있으면 한컴 PDF, pdftoppm 또는 PyMuPDF 있으면 PNG까지; 없으면 rhwp SVG, Chromium 있으면 PDF·PNG까지, 번들 글꼴도 한국어 글꼴도 없으면 warnings로 안내)
+  render_hwpx.py          페이지 렌더링(한컴 있으면 한컴 PDF, pdftoppm 또는 PyMuPDF 있으면 PNG까지; 없으면 rhwp SVG와 PNG(Chromium 있으면 PDF도, 없으면 resvg로 PNG), 번들 글꼴도 한국어 글꼴도 없으면 warnings로 안내)
   page_review.py          렌더된 페이지 사실 추출(채움률·하단 여백·꼬리 줄; render_hwpx.py가 호출)
   typeset.py              새로 만든 문서의 선택 자동 조판
   check_locked.py         확정 문구 누락·변경 점검
@@ -158,11 +158,13 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 예시 모양 복제 | `python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 | 문단 더하기·지우기 | `python3 scripts/para_hwpx.py 문서.hwpx 결과.hwpx ops.json` (`--list`로 주소 보기) |
 
-의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`와 윤문·구성·예산·수치 검수기는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더에서 PDF·쪽별 PNG까지 얻으려면 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF도 필요하다(없으면 SVG만 나온다). 한컴 렌더도 PDF를 PNG로 바꿀 때 `pdftoppm`, 없으면 PyMuPDF를 쓴다. 한국어 글꼴이 없는 컴퓨터에서도 바탕 계열은 저장소에 든 RHWP Public Batang, 고딕 계열은 Pretendard(둘 다 OFL-1.1)로 그리므로 따로 글꼴을 설치하지 않아도 된다. 한 번에 설치하려면 `pip install -r requirements.txt`. `make_hwpx.py`는 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 뼈대로 쓰므로 네트워크가 필요 없다.
+의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`와 윤문·구성·예산·수치 검수기는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `hwp2hwpx.py`는 python-hwpx, `convert_hwp.py`와 rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더는 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF가 있으면 PDF를 거쳐 쪽별 PNG를 만들고, 없거나 실패하면 resvg-py로 쪽 SVG를 바로 PNG로 바꾼다(PDF는 없음, 굵은 글자는 보통 굵기로 그려짐). resvg 경로는 번들 글꼴을 fonttools로 한 번 TTF로 풀어 캐시(`HWPX_FONT_CACHE`, 기본 `~/.cache/hwpx-skill/fonts`)에 둔다. 한컴 렌더도 PDF를 PNG로 바꿀 때 `pdftoppm`, 없으면 PyMuPDF를 쓴다. 한국어 글꼴이 없는 컴퓨터에서도 바탕 계열은 저장소에 든 RHWP Public Batang, 고딕 계열은 Pretendard(둘 다 OFL-1.1)로 그리므로 따로 글꼴을 설치하지 않아도 된다. 한 번에 설치하려면 `pip install -r requirements.txt`. `make_hwpx.py`는 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 뼈대로 쓰므로 네트워크가 필요 없다.
 
 도식(SWOT, 조직도, 로드맵, 간트, 순환, 피라미드, 막대·꺾은선 그래프 등)은 그림이 아니라 한글 표·도형 개체라서 받는 사람이 한글에서 글자·값·색을 고칠 수 있다. 막대 길이는 값에 비례한다.
 
 ## 라이선스·출처
+
+본 제품은 한글과컴퓨터의 한글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
 
 - `scripts/gosu/` 아래 엔진·도구는 [hangeul-gosu](https://github.com/yoorrard/hangeul-gosu) v3.9.0(MIT License)과 같다(v3.8.0에서 가져왔고, v3.9.0은 렌더러 준비만 바뀌어 가져온 파일에 차이가 없다). 저작권은 원저작자에게 있으며 라이선스 전문은 `scripts/gosu/LICENSE`를 따른다.
 - 치환 사전검증·렌더 검증·변환·린트·템플릿 도구 상당수(`map_preflight.py`, `build_hwpx.py`, `validate.py`, `finalize_hwpx.py`, `fix_namespaces.py`, `render_hwpx.py`, `page_review.py`, `convert_hwp.py`, `gonmun_lint.py`, `munche_lint.py`, 양식별 생성기와 관련 라이브러리)와 `templates/`, `assets/problem-answer-reference.hwpx`는 [jkf87/hwpx-skill](https://github.com/jkf87/hwpx-skill)(MIT License, Copyright (c) 2026 jkf87)에서 가져왔다. 라이선스 전문은 `licenses/jkf87-hwpx-skill-LICENSE.txt`, 가져온 항목·제외 항목·수정 내역은 `THIRD_PARTY_NOTICES.md`에 있다.

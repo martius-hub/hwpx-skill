@@ -1,6 +1,7 @@
 import html
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -25,6 +26,15 @@ def run(script, *args):
 
 
 class Regression(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # resvg 경로가 푼 TTF 글꼴을 사용자 캐시가 아니라 테스트 임시 폴더에 둔다
+        cls.font_cache = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.font_cache.cleanup)
+        environ = patch.dict(os.environ, {'HWPX_FONT_CACHE': cls.font_cache.name})
+        environ.start()
+        cls.addClassCleanup(environ.stop)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -93,12 +103,14 @@ class Regression(unittest.TestCase):
                 raise subprocess.TimeoutExpired(command[0], 120)
             return actual_run(command, **kwargs)
 
-        with patch('render_hwpx._find_chrome', return_value='test-chrome'), \
+        with patch('render_hwpx._resvg_pngs', side_effect=RuntimeError('resvg off')), \
+                patch('render_hwpx._find_chrome', return_value='test-chrome'), \
                 patch('render_hwpx.subprocess.run', side_effect=run_or_timeout):
             report = render_document(doc, output, expected_pages=1, engine='rhwp')
         self.assertEqual(report['status'], 'partial')
         self.assertFalse(report['ok'])
         self.assertEqual(report['image_error']['stage'], 'chrome')
+        self.assertIn('resvg off', report['image_error']['resvg'])
         self.assertTrue(report['page_count_check']['ok'])
         self.assertTrue(report['page_review'])
         self.assertTrue(Path(report['page_svgs'][0]).is_file())
@@ -116,7 +128,8 @@ class Regression(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0)
             return actual_run(command, **kwargs)
 
-        with patch('render_hwpx._find_chrome', return_value='test-chrome'), \
+        with patch('render_hwpx._resvg_pngs', side_effect=RuntimeError('resvg off')), \
+                patch('render_hwpx._find_chrome', return_value='test-chrome'), \
                 patch('render_hwpx.subprocess.run', side_effect=fake_chrome), \
                 patch('render_hwpx._rasterize', side_effect=RuntimeError('raster failed')):
             report = render_document(doc, output, engine='rhwp')
@@ -124,6 +137,35 @@ class Regression(unittest.TestCase):
         self.assertEqual(report['image_error']['stage'], 'rasterize')
         self.assertIn('pdf_sha256', report)
         self.assertEqual(json.loads((output / 'render.json').read_text(encoding='utf-8')), report)
+
+    @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
+    def test_render_falls_back_to_resvg_without_chrome(self):
+        # Chromium이 없으면 쪽 SVG를 resvg로 바로 PNG로 바꾼다(번들 글꼴은 TTF로 풀어 쓴다)
+        output = self.dir / 'render'
+        source = SCRIPTS.parent / 'templates' / 'press-release.hwpx'
+        with patch('render_hwpx._find_chrome', return_value=None):
+            report = render_document(source, output, engine='rhwp')
+        self.assertEqual(report['status'], 'passed', report.get('image_error'))
+        self.assertEqual(report['image_engine'], 'resvg')
+        self.assertEqual(report['image_fallback']['stage'], 'chrome')
+        self.assertNotIn('warnings', report)
+        self.assertEqual(len(report['page_images']), report['pages'])
+        from PIL import Image
+        with Image.open(report['page_images'][0]) as image:
+            self.assertEqual(max(image.size), 1600)
+            dark = sum(image.convert('L').histogram()[:128])
+        self.assertGreater(dark, 2000)  # 글자가 그려졌다(글꼴을 못 찾으면 선과 상자만 남는다)
+        self.assertEqual(len(list(Path(self.font_cache.name).glob('*.ttf'))), 2)
+
+    @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
+    def test_render_resvg_warns_when_fonts_cannot_unpack(self):
+        output = self.dir / 'render'
+        with patch.dict(os.environ, {'HWPX_FONT_CACHE': str(self.dir / 'fonts')}), \
+                patch.dict(sys.modules, {'fontTools.ttLib': None}), \
+                patch('render_hwpx._find_chrome', return_value=None):
+            report = render_document(self.make_example(), output, engine='rhwp')
+        self.assertEqual(report['status'], 'passed')
+        self.assertIn('fonttools[woff]', report['warnings'][-1])
 
     def test_text_review(self):
         doc = self.make_example()

@@ -93,6 +93,67 @@ def _rasterize(pdf: Path, output: Path) -> list[str]:
     return [str(p) for p in sorted(output.glob("page-*.png"))]
 
 
+def _font_cache_dir() -> Path:
+    """Where bundled WOFF2 fonts are unpacked to TTF for resvg (HWPX_FONT_CACHE overrides)."""
+    override = os.environ.get("HWPX_FONT_CACHE")
+    if override:
+        return Path(override)
+    base = os.environ.get("LOCALAPPDATA") if sys.platform == "win32" else os.environ.get("XDG_CACHE_HOME")
+    return Path(base or Path.home() / ".cache") / "hwpx-skill" / "fonts"
+
+
+def _resvg_font_files() -> tuple[list[str], str | None]:
+    """TTF copies of the bundled WOFF2 fonts (resvg cannot read WOFF2), and a warning if unavailable.
+
+    The copies are made once with fontTools (`pip install fonttools[woff]`) and kept in the
+    font cache, named by the WOFF2's SHA-256 so a changed font is unpacked again.
+    """
+    bundled = [font for font in BUNDLED_FONTS if font.is_file()]
+    if not bundled:
+        return [], None
+    cache = _font_cache_dir()
+    files = []
+    for font in bundled:
+        digest = hashlib.sha256(font.read_bytes()).hexdigest()[:16]
+        target = cache / f"{font.stem}-{digest}.ttf"
+        if not target.is_file():
+            try:
+                from fontTools.ttLib import TTFont
+                cache.mkdir(parents=True, exist_ok=True)
+                unpacked = TTFont(font)
+                unpacked.flavor = None
+                partial = target.with_name(f"{target.name}.{os.getpid()}.tmp")
+                unpacked.save(partial)
+                os.replace(partial, target)
+            except Exception as exc:  # fontTools/brotli missing or cache not writable
+                return files, (f"번들 글꼴을 resvg용 TTF로 풀지 못해 설치된 글꼴로 그렸다({type(exc).__name__}: {exc}). "
+                               "pip install fonttools[woff] 로 해결된다.")
+        files.append(str(target))
+    return files, None
+
+
+def _resvg_pngs(svgs: list[Path], output: Path, report: dict) -> list[str]:
+    """Page SVGs straight to PNG with resvg-py, for when Chromium is missing or fails.
+
+    Same size as the PDF route (long side 1600 px). resvg does not fake bold for a font
+    without a bold face, so bold text is drawn regular.
+    """
+    import resvg_py
+
+    fonts, warning = _resvg_font_files()
+    if warning:
+        report.setdefault("warnings", []).append(warning)
+    images = []
+    for number, svg in enumerate(svgs, 1):
+        size = (report.get("page_details") or [{}] * len(svgs))[number - 1].get("size_px") or {}
+        side = {"width": 1600} if (size.get("width") or 0) > (size.get("height") or 1) else {"height": 1600}
+        png = resvg_py.svg_to_bytes(svg_path=str(svg), background="#ffffff", font_files=fonts or None, **side)
+        target = output / f"page-{number:03d}.png"
+        target.write_bytes(bytes(png))
+        images.append(str(target))
+    return images
+
+
 _FLOW_TABLE = re.compile(
     rb'(<hp:tbl\b[^>]*\btextWrap="TOP_AND_BOTTOM"[^>]*\brepeatHeader="1"[^>]*>\s*'
     rb'<hp:sz\b[^>]*/>\s*<hp:pos\b[^>]*?)\btreatAsChar="0"'
@@ -243,8 +304,20 @@ def _render_rhwp(source: Path, output: Path) -> dict:
         if len(report["page_images"]) != len(svgs):
             raise RuntimeError("PNG count does not match SVG count (check the PDF and rasterizer)")
     except Exception as exc:
-        report["image_error"] = {"stage": stage, "message": str(exc)}
-        report["page_images"] = [str(p) for p in sorted(output.glob("page-*.png"))]
+        failure = {"stage": stage, "message": str(exc)}
+        for stale in output.glob("page-*.png"):
+            stale.unlink()
+        try:
+            # Chromium missing or failed: draw the page SVGs with resvg instead.
+            report["page_images"] = _resvg_pngs(svgs, output, report)
+            report["image_engine"] = "resvg"
+            report["image_fallback"] = failure
+        except Exception as resvg_exc:
+            failure["resvg"] = f"{type(resvg_exc).__name__}: {resvg_exc}"
+            report["image_error"] = failure
+            report["page_images"] = [str(p) for p in sorted(output.glob("page-*.png"))]
+    else:
+        report["image_engine"] = "chromium"
     report["ok"] = "image_error" not in report
     report["status"] = "passed" if report["ok"] else "partial"
     if not report["ok"]:
