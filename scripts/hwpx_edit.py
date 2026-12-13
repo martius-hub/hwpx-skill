@@ -257,6 +257,11 @@ def _jpeg_size(data):
             i += 1
             continue
         marker = data[i + 1]
+        if marker == 0xFF:                   # 표준이 허용하는 채움 바이트(FF FF …)
+            i += 1
+            continue
+        if marker in (0xD9, 0xDA):           # 그림 끝·스캔 시작 전에 SOF가 없으면 크기를 모른다
+            break
         if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
             return int.from_bytes(data[i + 7:i + 9], "big"), int.from_bytes(data[i + 5:i + 7], "big")
         if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:

@@ -13,9 +13,9 @@ HWPX 문서 생성 헬퍼 함수 라이브러리.
     exec(open("${CLAUDE_SKILL_DIR}/scripts/hwpx_helpers.py").read())
 """
 
-import os
 import re
 import zipfile
+from atomic_io import replace_file
 
 # --- 네임스페이스 선언 (section0.xml 루트에 사용) ---
 NS_DECL = (
@@ -189,7 +189,7 @@ def add_images_to_hwpx(hwpx_path, images):
                     zout.writestr(item, data)
             for img in images:
                 zout.write(img["src_path"], f"BinData/{img['file']}")
-    os.replace(tmp, str(hwpx_path))
+    replace_file(tmp, str(hwpx_path))
 
 
 def update_content_hpf(hwpx_path, images):
@@ -215,4 +215,4 @@ def update_content_hpf(hwpx_path, images):
                     zout.writestr(item, data, compress_type=zipfile.ZIP_STORED)
                 else:
                     zout.writestr(item, data)
-    os.replace(tmp, str(hwpx_path))
+    replace_file(tmp, str(hwpx_path))

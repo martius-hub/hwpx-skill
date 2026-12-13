@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import os
 import re
 import sys
@@ -27,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from lxml import etree
+from atomic_io import replace_file
 
 
 NS = {
@@ -77,7 +77,7 @@ def strip_linesegarray(hwpx_path: str | Path, output_path: str | Path | None = N
                     else:
                         zout.writestr(item, data)
 
-        os.replace(tmp, dst)
+        replace_file(tmp, dst)
     finally:
         if tmp.exists():
             tmp.unlink()
@@ -87,33 +87,6 @@ def strip_linesegarray(hwpx_path: str | Path, output_path: str | Path | None = N
 
 def _text_of(elem: etree._Element) -> str:
     return "".join(elem.xpath(".//hp:t/text()", namespaces=NS))
-
-
-def _paragraph_texts(elem: etree._Element) -> list[str]:
-    return [_text_of(p).strip() for p in elem.xpath("./hp:subList/hp:p", namespaces=NS)]
-
-
-def _cell_addr(tc: etree._Element) -> tuple[int, int]:
-    addr = tc.find("hp:cellAddr", NS)
-    if addr is None:
-        return (-1, -1)
-    return int(addr.get("rowAddr", "-1")), int(addr.get("colAddr", "-1"))
-
-
-def _cell_size(tc: etree._Element) -> tuple[int, int]:
-    size = tc.find("hp:cellSz", NS)
-    if size is None:
-        return (0, 0)
-    return int(size.get("width", "0")), int(size.get("height", "0"))
-
-
-def _weighted_len(text: str) -> int:
-    """Approximate visual width: CJK/fullwidth chars count heavier than ASCII."""
-
-    total = 0
-    for ch in text:
-        total += 2 if ord(ch) > 127 else 1
-    return total
 
 
 def _is_heading(text: str) -> bool:
@@ -133,12 +106,7 @@ def _has_visible_indent(text: str) -> bool:
     return bool(re.match(r"^(\s+|[-*]\s+|[▶※]\s*|\d+[.)]\s+|[가-힣][.)]\s+)", text))
 
 
-def find_layout_warnings(
-    hwpx_path: str | Path,
-    *,
-    max_cell_paragraph_chars: int = 90,
-    min_long_cell_height: int = 6000,
-) -> list[dict[str, Any]]:
+def find_layout_warnings(hwpx_path: str | Path) -> list[dict[str, Any]]:
     """Find likely text-format and table-layout risks.
 
     These are warnings, not schema errors. They point to areas that need human

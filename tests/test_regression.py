@@ -1355,3 +1355,146 @@ class Regression(unittest.TestCase):
         out = self.dir / 'g.hwpx'
         self.run_ok('gonmun.py', '--input', meta, '--output', out)
         self.assertEqual(read_doc_info(out)['keywords'], 'A, B')
+
+    # ---- 코드 점검(para 삭제·렌더 폴백·검사기 크래시·인자 검사 등) 회귀 시험 ----
+
+    def test_para_clear_keeps_table_cell_text(self):
+        import para_hwpx
+        from hwpx_edit import Q
+        hp = 'http://www.hancom.co.kr/hwpml/2011/paragraph'
+        p = ET.fromstring(
+            f'<hp:p xmlns:hp="{hp}"><hp:run><hp:t>바깥 글</hp:t><hp:tbl><hp:tr><hp:tc><hp:subList>'
+            '<hp:p><hp:run><hp:t>KEEP THIS CELL</hp:t></hp:run></hp:p></hp:subList></hp:tc></hp:tr></hp:tbl>'
+            '</hp:run><hp:linesegarray><hp:lineseg/></hp:linesegarray></hp:p>')
+        para_hwpx.clear(p)
+        self.assertEqual([t.text for t in p.iter(Q('t'))], ['', 'KEEP THIS CELL'])
+        self.assertIsNotNone(p.find(Q('linesegarray')))       # 표를 품은 문단의 줄 배치 캐시는 둔다
+
+    def test_render_auto_falls_back_when_hancom_missing(self):
+        doc = self.make_example()
+        output = self.dir / 'render'
+        missing = {'ok': False, 'status': 'not_run', 'unavailable': True, 'message': 'no Hancom'}
+
+        def fake_rhwp(source, out):
+            out.mkdir(parents=True, exist_ok=True)
+            self.assertFalse((out / 'document.pdf').exists())
+            return {'ok': True, 'status': 'ok', 'engine': 'rhwp', 'pages': 1}
+        with patch('render_hwpx._hancom_available', return_value=True), \
+                patch('render_hwpx.run_hancom', return_value=missing), \
+                patch('render_hwpx._render_rhwp', side_effect=fake_rhwp):
+            report = render_document(doc, output, expected_pages=1, engine='auto')
+            self.assertTrue(report['ok'], report)
+            self.assertEqual(report['engine'], 'rhwp')
+            self.assertEqual(report['hancom_unavailable'], 'no Hancom')
+            explicit = render_document(doc, self.dir / 'render2', engine='hancom')
+        self.assertFalse(explicit['ok'])                        # 한컴을 직접 고르면 넘어가지 않는다
+
+    def test_check_hwpx_reports_broken_packages(self):
+        empty = self.dir / 'empty.hwpx'
+        with zipfile.ZipFile(empty, 'w'):
+            pass
+        r = run('check_hwpx.py', empty)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('zip 안에 파일이 없습니다', r.stdout)
+        self.assertNotIn('Traceback', r.stderr)
+        doc = self.make_example()
+        broken = self.dir / 'broken.hwpx'
+        with zipfile.ZipFile(doc) as zin, zipfile.ZipFile(broken, 'w') as zout:
+            for info in zin.infolist():
+                data = zin.read(info.filename)
+                if info.filename == 'mimetype':
+                    data = b'\xff\xfe'
+                elif info.filename == 'Contents/section0.xml':
+                    data = re.sub(rb'<hp:cellAddr [^>]*/>', b'', data, count=1)
+                zout.writestr(info, data)
+        r = run('check_hwpx.py', broken)
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn('Traceback', r.stderr)
+        self.assertIn('mimetype 내용이 다릅니다', r.stdout)
+        self.assertIn('cellAddr', r.stdout)
+
+    def test_cli_rejects_missing_values_and_empty_anchor(self):
+        doc = self.make_example()
+        out = self.dir / 'o.hwpx'
+        png = self.dir / 's.png'
+        png.write_bytes(blank_png(10, 10))
+        for args in (('seal_hwpx.py', doc, out, png, '--anchor', '', '--occurrence', '1'),
+                     ('seal_hwpx.py', doc, out, png, '--size-mm'),
+                     ('redact_hwpx.py', doc, '--dry-run', '--rules'),
+                     ('redact_hwpx.py', doc, '--dry-run', '--mask'),
+                     ('memo_hwpx.py', doc, out, '--author')):
+            with self.subTest(args=args[0] + ' ' + ' '.join(map(str, args[4:]))):
+                r = run(*args)                                  # 시간 제한(30초) 안에 끝나야 한다
+                self.assertNotEqual(r.returncode, 0)
+                self.assertNotIn('Traceback', r.stderr)
+                self.assertFalse(out.exists())
+
+    def test_fill_cells_reads_text_after_inline_controls(self):
+        doc = self.make_spec_doc(['회의 2026. 12. 10. 14:00 ~ 16:00 ○○실'])
+        listing = self.run_ok('fill_cells_hwpx.py', 'inspect', doc)
+        self.assertIn('2026. 12. 10. 14:00 ~ 16:00 ○○실', listing)
+        import fill_cells_hwpx
+        with zipfile.ZipFile(doc) as z:
+            root, _ns = fill_cells_hwpx.parse(z.read('Contents/section0.xml'))
+        index = [(f'S0.P{i}', p) for i, p in enumerate(root.findall(fill_cells_hwpx.Q('p')))]
+        hit = fill_cells_hwpx.suggest('14:00 ～ 16:00 ○○실', index)    # 물결이 전각이고 묶음 빈칸 뒤 글
+        self.assertIsNotNone(hit)
+        self.assertIn('16:00 ○○실', hit[1])
+
+    def test_formal_doc_always_ends_with_end_mark(self):
+        import make_hwpx
+        base = {'org': '○○학교', 'subject': '안내', 'paragraphs': ['1. 안내합니다.']}
+        items = make_hwpx.assemble_formal(base)
+        self.assertIn('1. 안내합니다.  끝.', items)
+        self.assertNotIn('끝.', items)                                 # 따로 떨어진 '끝.' 문단 없이
+        items = make_hwpx.assemble_formal(dict(base, attachments=['시간표 1부.', '명단 1부.']))
+        self.assertIn('1. 안내합니다.', items)
+        self.assertIn('붙임 2. 명단 1부.  끝.', items)
+        items = make_hwpx.assemble_formal(dict(base, paragraphs=['1. 안내합니다.  끝.']))
+        self.assertEqual(sum('끝.' in str(i) for i in items), 1)       # 이미 있으면 두 번 넣지 않는다
+        items = make_hwpx.assemble_formal(dict(base, paragraphs=[{'text': '본문.', 'style': 'bold'}]))
+        self.assertIn({'text': '본문.  끝.', 'style': 'bold'}, items)
+
+    def test_jpeg_size_skips_fill_bytes(self):
+        from hwpx_edit import _jpeg_size
+        jpeg = (b'\xff\xd8' + b'\xff\xe0\x00\x04ab' + b'\xff\xff\xc0\x00\x11\x08\x00\x20\x00\x40'
+                + b'\x00' * 20)
+        self.assertEqual(_jpeg_size(jpeg), (64, 32))
+        self.assertIsNone(_jpeg_size(b'\xff\xd8\xff\xda\x00\x02' + b'\x00' * 20))
+
+    def test_blocks_empty_table_and_tilde_fence(self):
+        import make_hwpx_blocks
+        spec = make_hwpx_blocks.markdown_to_spec('# 제목\n~~~\n# 코드 안\n```\n~~~\n본문\n')
+        self.assertEqual(spec['blocks'][1:], ['# 코드 안', '```', '본문'])
+        bad = self.dir / 'empty-table.json'
+        bad.write_text(json.dumps({'blocks': [{'table': {'rows': []}}]}), encoding='utf-8')
+        r = run('make_hwpx_blocks.py', bad, self.dir / 'e.hwpx')
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('표 rows 가 비었습니다', r.stderr)
+        self.assertNotIn('Traceback', r.stderr)
+
+    def test_redact_masks_stale_preview_text(self):
+        doc = self.make_spec_doc(['개인정보 없는 본문'])
+        stale = self.dir / 'stale.hwpx'
+        with zipfile.ZipFile(doc) as zin, zipfile.ZipFile(stale, 'w') as zout:
+            for info in zin.infolist():
+                data = zin.read(info.filename)
+                if info.filename == 'Preview/PrvText.txt':
+                    data = '예전 담당 010-1234-5678\r\n'.encode('utf-8')
+                zout.writestr(info, data)
+        out = self.dir / 'masked.hwpx'
+        report = json.loads(self.run_ok('redact_hwpx.py', stale, out))
+        self.assertTrue(report['saved'], report)
+        self.assertEqual([f['entry'] for f in report['found']], ['Preview/PrvText.txt'])
+        with zipfile.ZipFile(out) as z:
+            self.assertIn('010-●●●●-5678', z.read('Preview/PrvText.txt').decode('utf-8'))
+
+    def test_generators_accept_korean_doc_info_keys(self):
+        from hwpx_common import read_doc_info
+        spec = self.dir / 'ko.json'
+        spec.write_text(json.dumps({'요지': '한글 키 요지', '키워드': ['가', '나'], 'blocks': ['본문']},
+                                   ensure_ascii=False), encoding='utf-8')
+        out = self.dir / 'ko.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, out)
+        info = read_doc_info(out)
+        self.assertEqual((info['summary'], info['keywords']), ('한글 키 요지', '가, 나'))

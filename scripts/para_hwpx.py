@@ -28,7 +28,7 @@ import re
 import sys
 
 from hwpx_common import utf8_stdio
-from hwpx_edit import Package, Q, local, max_numeric_id, text_map
+from hwpx_edit import Package, Q, drop_lineseg, local, max_numeric_id, own_ts, text_map
 
 OBJECTS = {"secPr", "ctrl", "tbl", "pic", "container", "rect", "ellipse", "arc", "polygon", "curve", "line",
            "connectLine", "textart", "ole", "equation", "chart", "video", "drawText", "switch"}
@@ -157,12 +157,12 @@ def clone(donor, text, new_id):
 
 
 def clear(p):
-    for t in p.iter(Q("t")):
+    """개체(표·그림·글상자)를 품은 문단의 바깥 글만 비운다. 표 칸·글상자 안의 글은 그대로 둔다."""
+    for t in own_ts(p):
         for c in list(t):
             t.remove(c)
         t.text = ""
-    for ls in p.findall(Q("linesegarray")):
-        p.remove(ls)
+    drop_lineseg(p)
 
 
 def list_paragraphs(pkg):

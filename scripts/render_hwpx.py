@@ -6,6 +6,7 @@ its page facts are advisory and Hancom remains the final check.
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -246,6 +247,31 @@ def _render_rhwp(source: Path, output: Path) -> dict:
     return report
 
 
+def _rhwp_report(source: Path, output: Path, expected_pages) -> dict:
+    report = _render_rhwp(source, output)
+    report.update(
+        source=str(source),
+        source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        visual_review={"status": "not_run", "ok": None},
+    )
+    report["render_ok"] = report["ok"]
+    if expected_pages is not None:
+        actual = report.get("pages")
+        report["page_count_check"] = page_count_check(expected_pages, actual)
+        if actual is not None and actual != expected_pages:
+            report.update(
+                ok=False,
+                status="failed",
+                message=f"Expected {expected_pages} pages, rendered {actual} "
+                "(rhwp; confirm in Hancom).",
+            )
+    if output.is_dir():
+        (output / "render.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    return report
+
+
 def render_document(
     source: Path, output: Path, expected_pages=None, engine: str = "hancom"
 ) -> dict:
@@ -263,35 +289,20 @@ def render_document(
         raise ValueError(
             "render output directory must be new or empty; preserve earlier evidence"
         )
-    if engine == "auto":
+    auto = engine == "auto"
+    if auto:
         engine = "hancom" if _hancom_available() else "rhwp"
     if engine == "rhwp":
-        report = _render_rhwp(source, output)
-        report.update(
-            source=str(source),
-            source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
-            visual_review={"status": "not_run", "ok": None},
-        )
-        report["render_ok"] = report["ok"]
-        if expected_pages is not None:
-            actual = report.get("pages")
-            report["page_count_check"] = page_count_check(expected_pages, actual)
-            if actual is not None and actual != expected_pages:
-                report.update(
-                    ok=False,
-                    status="failed",
-                    message=f"Expected {expected_pages} pages, rendered {actual} "
-                    "(rhwp; confirm in Hancom).",
-                )
-        if output.is_dir():
-            (output / "render.json").write_text(
-                json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
-            )
-        return report
-    poppler = shutil.which("pdftoppm")
+        return _rhwp_report(source, output, expected_pages)
     output.mkdir(parents=True, exist_ok=True)
     pdf = output / "document.pdf"
     report = run_hancom(source, pdf=pdf)
+    if auto and report.get("unavailable"):
+        # pywin32는 있지만 한컴 한글이 없는 Windows: rhwp로 넘어간다.
+        pdf.unlink(missing_ok=True)
+        fallback = _rhwp_report(source, output, expected_pages)
+        fallback["hancom_unavailable"] = report.get("message")
+        return fallback
     report.update(
         source=str(source),
         source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
@@ -299,24 +310,18 @@ def render_document(
     )
     if report["ok"]:
         report["pdf_sha256"] = hashlib.sha256(pdf.read_bytes()).hexdigest()
-        if poppler:
-            subprocess.run(
-                [poppler, "-scale-to", "1600", "-png", str(pdf), str(output / "page")],
-                check=True,
-                capture_output=True,
-                timeout=45,
-            )
-            report["page_images"] = [str(p) for p in sorted(output.glob("page-*.png"))]
+        rasterizer = shutil.which("pdftoppm") or importlib.util.find_spec("fitz")
+        report["page_images"] = _rasterize(pdf, output) if rasterizer else []
+        if rasterizer:
             report["ok"] = bool(report["page_images"])
         else:
-            report["page_images"] = []
             report["page_images_status"] = "not_run"
-            report["message"] = "PDF exported; pdftoppm unavailable, so no PNG pages."
+            report["message"] = "PDF exported; neither pdftoppm nor PyMuPDF available, so no PNG pages."
     report["render_ok"] = report["ok"]
     if expected_pages is not None:
         actual = None
         if report["render_ok"]:
-            actual = len(report["page_images"]) if poppler else report.get("pages")
+            actual = len(report["page_images"]) if report["page_images"] else report.get("pages")
         report["page_count_check"] = page_count_check(expected_pages, actual)
         if actual is not None and actual != expected_pages:
             report.update(

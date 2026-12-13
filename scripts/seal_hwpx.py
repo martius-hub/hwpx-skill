@@ -157,6 +157,8 @@ def parse_args(argv):
     while i < len(argv):
         if argv[i].startswith("--") and argv[i][2:] in opts:
             key = argv[i][2:]
+            if i + 1 >= len(argv):
+                sys.exit(f"{argv[i]} 뒤에 값을 주세요.")
             val = argv[i + 1]
             opts[key] = val if key in ("anchor", "mode") else (int(val) if key == "occurrence" else float(val))
             i += 2
@@ -165,6 +167,10 @@ def parse_args(argv):
             i += 1
     if len(pos) != 3 or opts["mode"] not in ("auto", "overlap", "right"):
         sys.exit(__doc__)
+    if not opts["anchor"]:
+        sys.exit("--anchor 는 빈 글자일 수 없습니다.")
+    if opts["occurrence"] < 0:
+        sys.exit("--occurrence 는 0 이상이어야 합니다.")
     for key in ("size-mm", "dx-mm", "dy-mm"):
         v = opts[key]
         if v is not None and not (abs(v) <= 300 and (key != "size-mm" or v > 0)):

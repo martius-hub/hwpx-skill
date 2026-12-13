@@ -26,7 +26,7 @@ import zipfile
 from collections import Counter
 
 import doc_lines
-from hwpx_common import ALT_DEFAULT, ALT_INFO_LINE, read_doc_info, utf8_stdio
+from hwpx_common import ALT_DEFAULT, ALT_INFO_LINE, read_doc_info, section_names, utf8_stdio
 from pua import map_pua
 
 HP, HH, HC = doc_lines.HP, doc_lines.HH, doc_lines.HC
@@ -64,7 +64,7 @@ class Exporter:
         self.align = {pp.get("id"): (pp.find(HH + "align").get("horizontal", "")
                                      if pp.find(HH + "align") is not None else "")
                       for pp in head.iter(HH + "paraPr")}
-        names = doc_lines_section_names(self.z.namelist())
+        names = section_names(self.z.namelist())
         self.roots = [ET.fromstring(self.z.read(n)) for n in names]
         starts = doc_lines.para_starts(self.z.read("Contents/header.xml"))
         used = sorted({starts[p.get("paraPrIDRef")] for r in self.roots for p in r.findall(HP + "p")
@@ -275,11 +275,6 @@ def html_inline(text):
 
 def yaml_str(v):
     return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def doc_lines_section_names(names):
-    secs = [n for n in names if re.fullmatch(r"Contents/section\d+\.xml", n)]
-    return sorted(secs, key=lambda n: int(re.findall(r"\d+", n)[-1]))
 
 
 def main():

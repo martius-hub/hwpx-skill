@@ -161,6 +161,8 @@ def main():
     i = 0
     while i < len(argv):
         a = argv[i]
+        if a in ("--rules", "--mask") and i + 1 >= len(argv):
+            sys.exit(f"{a} 뒤에 값을 주세요.")
         if a == "--rules":
             rules = set(argv[i + 1].split(","))
             bad = rules - set(pii_rules.RULE_IDS)
@@ -196,6 +198,19 @@ def main():
             continue
         if redact_tree(root, rules, mask, found, name):
             pkg.touch(name)
+    if not any(n in pkg.dirty for n in pkg.sections()):
+        # 미리보기 글(Preview/PrvText.txt)은 본문이 바뀔 때만 저장하면서 새로 만들어진다. 본문은 그대로인데
+        # 옛 미리보기나 문서 정보에만 번호가 남은 문서는 여기서 미리보기 글을 직접 가린다.
+        for name in [n for n in pkg.names if n.endswith(".txt")]:
+            try:
+                text = pkg.read(name).decode("utf-8")
+            except UnicodeDecodeError:
+                continue         # 다른 인코딩은 건드리지 않는다(재검사가 남은 번호를 알려 준다)
+            new, hits = pii_rules.mask_text(text, rules, mask)
+            if hits:
+                pkg.put(name, new)
+                found += [{"rule": h[2], "label": h[3], "entry": name, "where": "text",
+                           "before": _shown(text, h[0], h[1]), "after": _shown(new, h[0], h[1])} for h in hits]
     images = sum(1 for n in pkg.names if n.startswith("BinData/"))
     report = {"input": args[0], "masked": len(found), "found": found, "images": images}
     if images:

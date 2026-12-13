@@ -73,7 +73,7 @@ def validate_xml(filepath: Path) -> None:
 
 def update_metadata(content_hpf: Path, title: str | None, creator: str | None, metadata_date: str | None = None) -> None:
     """Update title and/or creator in content.hpf."""
-    if not title and not creator:
+    if not title and not creator and metadata_date is None:
         return
 
     tree = etree.parse(str(content_hpf))
