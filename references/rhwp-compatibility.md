@@ -44,7 +44,7 @@
 
 Chrome·Edge가 없거나 그 경로(PDF 출력, `pdftoppm`/PyMuPDF 변환)가 실패하면 `render_hwpx.py`가 rhwp의 쪽 SVG를 resvg-py로 바로 PNG로 바꾼다(긴 변 1600px, `page-001.png`…). `render.json`에는 `image_engine: "resvg"`와 앞 경로가 멈춘 이유 `image_fallback`이 남고, PDF(`document.pdf`·`pdf_sha256`)는 없다. resvg는 WOFF2를 읽지 못하므로 번들 글꼴 두 개를 fonttools(`fonttools[woff]`)로 TTF로 풀어 글꼴 캐시(`HWPX_FONT_CACHE`, 기본 Linux·macOS `~/.cache/hwpx-skill/fonts`, Windows `%LOCALAPPDATA%\hwpx-skill\fonts`)에 둔다. 처음 한 번 약 12초 걸리고 그 뒤에는 보도자료 견본 3쪽이 약 1초다. 풀지 못하면 설치된 글꼴로 그리고 `warnings`에 알린다. 설치된 바탕·맑은 고딕도 그대로 쓴다.
 
-보도자료 견본으로 비교하면 글자 위치·표·숫자는 Chromium 경로와 같다. 다른 점은 굵은 글자다. 번들 글꼴은 Regular뿐인데 resvg는 Chromium처럼 굵게 흉내 내지 않아 제목이 보통 굵기로 그려진다. 쪽 나눔은 SVG 그대로라 두 경로가 같다.
+보도자료 견본으로 비교하면 글자 위치·표·숫자는 Chromium 경로와 같다. 다른 점은 굵은 글자 일부다. rhwp SVG는 굵은 글자를 두 가지로 적는다. 글자에 같은 색 외곽선(`stroke-width`)을 둘러 굵게 보이게 한 글자(보도자료 견본의 「보도시점」·빨간 보도 일시 등)는 resvg도 Chromium과 똑같이 굵게 그린다. `font-weight="bold"`만 붙은 글자(견본 1쪽 제목 28자)는 그 글꼴에 굵은 모양이 있어야 굵게 나온다. 번들 글꼴은 Regular뿐이라 Chromium은 굵게 흉내 내지만 resvg는 흉내 내지 않아 보통 굵기로 그린다. 설치된 글꼴에 굵은 모양이 있으면(예: Windows의 맑은 고딕 Bold) resvg도 그것으로 굵게 그린다. 쪽 나눔은 SVG 그대로라 두 경로가 같다.
 
 ## 0.7.12로 되돌리기
 
