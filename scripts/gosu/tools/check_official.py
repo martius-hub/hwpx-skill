@@ -6,12 +6,12 @@ python3 tools/check_official.py file.hwpx|file.txt [--letter]
 --letter: 기안문·시행문·가정통신문처럼 공문 꼴인 문서. 금액의 한글 병기, '붙임', '끝.' 표시도 본다.
 계획서·보고서는 기관이나 요강이 정한 표기가 있으면 그것이 먼저다."""
 import sys, re, os
-import utf8io; utf8io.stdio()      # 윈도 기본 코드 페이지(cp949)에서도 한글 출력이 깨지지 않게
+import utf8io, dumptext; utf8io.stdio()      # 윈도 기본 코드 페이지(cp949)에서도 한글 출력이 깨지지 않게
 src = sys.argv[1]
 LETTER = '--letter' in sys.argv
 here = os.path.dirname(os.path.abspath(__file__))
 if not os.path.exists(src): sys.exit(f'파일이 없습니다: {src}')
-text = utf8io.run([sys.executable, os.path.join(here, 'dumptext.py'), src]).stdout if src.endswith('.hwpx') \
+text = dumptext.extract(src) if src.endswith('.hwpx') \
     else open(src, encoding='utf8').read()
 lines = [l for l in text.split('\n') if l.strip()]
 LV = [(1, r'\d{1,2}\.(?=\s)'), (2, r'[가나다라마바사아자차카타파하]\.(?=\s)'), (3, r'\d{1,2}\)(?=\s)'), (4, r'[가나다라마바사아자차카타파하]\)(?=\s)'),
