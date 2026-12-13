@@ -39,7 +39,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 import integrity
-from hwpx_common import (XML_DECL, blank_png, png_size, preview_text, section_names,
+from hwpx_common import (XML_DECL, blank_png, fold, png_size, preview_text, section_names,
                          utf8_stdio, write_package)
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
@@ -200,18 +200,7 @@ def fill_cell(ps, text):
         set_para(p, "\n".join(lines[i:]) if i == n - 1 else (lines[i] if i < len(lines) else ""))
 
 
-# 눈으로 구별이 안 되는 문자들(·/‧, 따옴표, 물결, 대시, 전각 공백)을 접어서 비교한다.
-# jkf87/hwpx-skill map_preflight.py(MIT)의 접기 표를 가져왔다.
-FOLD = {}
-for _src, _dst in (("·‧・•∙⋅", "·"), ("‘’‛`´", "'"), ('“”„', '"'),
-                   ("~∼〜～", "~"), ("-–—―‐‑", "-"), ("\u3000\u00a0\u2002\u2003\u2009", " ")):
-    for _ch in _src:
-        FOLD[_ch] = _dst
-
-
-def fold(s):
-    s = unicodedata.normalize("NFC", s)
-    return "".join(FOLD.get(c, c) for c in s if not c.isspace() and not (0xE000 <= ord(c) <= 0xF8FF))
+# 혼동 문자 접기(fold)는 hwpx_common 에 있다(fill_hwpx·map_preflight 와 같은 표).
 
 
 def suggest(old, index):
@@ -221,7 +210,7 @@ def suggest(old, index):
         return None
     for addr, obj in index:
         for p in (obj if isinstance(obj, list) else [obj]):
-            txt = "".join(t.text or "" for t in own_paras(p))
+            txt = own_text(p)
             if fk in fold(txt):
                 return addr, txt
     return None
@@ -419,7 +408,7 @@ def main():
                 txt = " / ".join(para_text(p) for p in obj)
                 print(f"{addr:<18} [칸] {txt}")
             else:
-                txt = "".join(t.text or "" for t in own_paras(obj))
+                txt = own_text(obj)
                 if txt.strip() or obj.find(f".//{Q('tbl')}") is None:
                     print(f"{addr:<18} {txt}")
                 else:
@@ -501,6 +490,7 @@ def main():
             files.append((name, serialize(root, nsmap)))
         else:
             files.append((name, z.read(name)))
+    z.close()                    # 원본을 다 읽었다. Windows에서 원본 잠금을 바로 푼다
     sections = [data.encode("utf-8") if isinstance(data, str) else data
                 for name, data in files if name in trees]
     for i, (name, data) in enumerate(files):

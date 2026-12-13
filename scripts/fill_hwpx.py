@@ -74,30 +74,16 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ----------------------------------------------------------------------
 """
-import json, os, sys, zipfile, unicodedata
+import json, os, sys, zipfile
 from lxml import etree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import integrity
-from hwpx_common import blank_png, png_size, preview_text, section_names
+from hwpx_common import blank_png, fold, png_size, preview_text, section_names
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 
-# Confusable-character fold table, ported from jkf87/hwpx-skill
-# scripts/map_preflight.py (MIT License, Copyright (c) 2026 jkf87).
-# Visually indistinguishable characters fold to one representative;
-# used only for comparison/diagnosis, never for the replacement itself.
-FOLD = {}
-for src, dst in (("·‧・•∙⋅", "·"), ("‘’‛`´", "'"), ('“”„', '"'),
-                 ("~∼〜～", "~"), ("-–—―‐‑", "-"), ("　    ", " ")):
-    for ch in src:
-        FOLD[ch] = dst
-
-
-def fold(s):
-    """Comparison-only normalization: NFC + confusable fold + strip whitespace."""
-    s = unicodedata.normalize("NFC", s)
-    return "".join(FOLD.get(c, c) for c in s if not c.isspace())
+# 혼동 문자 접기(fold)는 hwpx_common 에 있다(fill_cells_hwpx·map_preflight 와 같은 표).
 
 
 def own_texts(p):

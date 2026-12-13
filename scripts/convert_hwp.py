@@ -24,6 +24,7 @@ import tempfile
 from importlib import import_module
 from pathlib import Path
 from typing import BinaryIO, NamedTuple, Protocol, TypedDict, cast
+from atomic_io import replace_file
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -171,7 +172,7 @@ def convert(
         _ = _run_checked([sys.executable, str(VALIDATOR), str(temporary)])
         _ = _run_checked([sys.executable, str(STRICT_CHECKER), str(temporary)])
         os.chmod(temporary, mode)
-        os.replace(temporary, destination)
+        replace_file(temporary, destination)
     return str(destination)
 
 

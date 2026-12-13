@@ -167,6 +167,30 @@ def write_package(path, files):
             z.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
 
 
+# ---- 혼동 문자 접기(비교 전용) -------------------------------------------------
+# 눈으로 구별이 안 되는 문자들(·/‧, 따옴표, 물결, 대시, 전각 공백)을 한 대표 문자로 접는다.
+# jkf87/hwpx-skill scripts/map_preflight.py(MIT License, Copyright (c) 2026 jkf87)의 접기 표.
+# 비교·진단에만 쓰고 바꿔 넣는 글에는 쓰지 않는다. fill_hwpx·fill_cells_hwpx·map_preflight가 함께 쓴다.
+FOLD = {}
+for _src, _dst in (("·‧・•∙⋅", "·"), ("‘’‛`´", "'"), ('“”„', '"'),
+                   ("~∼〜～", "~"), ("-–—―‐‑", "-"), ("\u3000\u00a0\u2002\u2003\u2009", " ")):
+    for _ch in _src:
+        FOLD[_ch] = _dst
+
+
+def is_pua(c):
+    """한컴 글머리 글리프(사설 영역). 글로 옮길 때 빠지기 쉬워 비교에서 뺀다."""
+    o = ord(c)
+    return 0xE000 <= o <= 0xF8FF or 0xF0000 <= o <= 0x10FFFD
+
+
+def fold(s):
+    """비교용 정규화: NFC + 혼동 문자 접기 + 공백·글머리 글리프 제거."""
+    import unicodedata
+    s = unicodedata.normalize("NFC", s)
+    return "".join(FOLD.get(c, c) for c in s if not c.isspace() and not is_pua(c))
+
+
 def section_names(names):
     secs = [n for n in names if re.fullmatch(r"Contents/section\d+\.xml", n)]
     return sorted(secs, key=lambda n: int(re.findall(r"\d+", n)[-1]))

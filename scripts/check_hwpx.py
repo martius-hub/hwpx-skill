@@ -67,11 +67,14 @@ def main():
     if bad:
         err(f"손상된 항목: {bad}")
     infos = z.infolist()
+    if not infos:
+        err("zip 안에 파일이 없습니다")
+        sys.exit(1)
     if infos[0].filename != "mimetype":
         err("mimetype 이 맨 앞에 없습니다")
     elif infos[0].compress_type != zipfile.ZIP_STORED:
         err("mimetype 이 압축되어 있습니다(무압축이어야 함)")
-    elif z.read("mimetype").decode() != MIMETYPE:
+    elif z.read("mimetype").decode("utf-8", "replace") != MIMETYPE:
         err("mimetype 내용이 다릅니다")
     names = [i.filename for i in infos]
     for need in ("version.xml", "META-INF/container.xml", "Contents/content.hpf", "Contents/header.xml"):
@@ -134,9 +137,15 @@ def main():
             cover = set()
             for tc in (c for tr in trs for c in tr.findall(HP + "tc")):  # 이 표의 칸만(표 안의 표 제외)
                 a, sp = tc.find(HP + "cellAddr"), tc.find(HP + "cellSpan")
-                r0, c0 = int(a.get("rowAddr")), int(a.get("colAddr"))
-                for dr in range(int(sp.get("rowSpan"))):
-                    for dc in range(int(sp.get("colSpan"))):
+                try:
+                    r0, c0 = int(a.get("rowAddr")), int(a.get("colAddr"))
+                    rs = int(sp.get("rowSpan", 1)) if sp is not None else 1
+                    cs = int(sp.get("colSpan", 1)) if sp is not None else 1
+                except (AttributeError, TypeError, ValueError):
+                    err(f"{s}: 표 칸에 cellAddr(rowAddr·colAddr)가 없거나 잘못됨")
+                    continue
+                for dr in range(rs):
+                    for dc in range(cs):
                         if (r0 + dr, c0 + dc) in cover:
                             err(f"표 칸 겹침: 행{r0 + dr} 열{c0 + dc}")
                         cover.add((r0 + dr, c0 + dc))
@@ -165,6 +174,8 @@ def main():
                 b = structure(ET.fromstring(z.read(s)))
                 if a != b:
                     err(f"{s}: 글자 말고 구조·서식이 원본과 달라졌습니다")
+        zo.close()
+    z.close()                    # 다 읽었다. Windows에서 파일 잠금을 바로 푼다
 
     stubs = [m for l in all_text for m in TEMPLATE_SLOT.findall(l)]
     if stubs:

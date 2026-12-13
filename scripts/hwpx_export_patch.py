@@ -7,6 +7,7 @@ import zipfile
 from pathlib import Path
 from typing import BinaryIO, Mapping, Sequence
 from xml.etree import ElementTree
+from atomic_io import replace_file
 
 
 WHITESPACE_TABLE_PREFIX_RE = re.compile(
@@ -206,7 +207,7 @@ def normalize_exported_hwpx(
                     destination.writestr("Preview/PrvText.txt", preview)
             patched_file.flush()
             _ = os.fsync(patched_file.fileno())
-        os.replace(patched_path, destination_path)
+        replace_file(patched_path, destination_path)
     finally:
         if patched_path is not None and patched_path.exists():
             patched_path.unlink()

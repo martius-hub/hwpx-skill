@@ -52,7 +52,8 @@ styles: "body" (default, 12pt) / "title" (16pt bold, centered) /
 """
 import copy, json, os, re, subprocess, sys, zipfile
 from lxml import etree
-from hwpx_common import set_doc_info
+from hwpx_common import doc_info_from, set_doc_info
+from atomic_io import replace_file
 
 SKELETON_URL = "https://github.com/airmang/python-hwpx/raw/302e91e6/src/hwpx/data/Skeleton.hwpx"
 SKELETON_CACHE = os.path.expanduser("~/.cache/hwpx-skill/Skeleton.hwpx")
@@ -139,7 +140,7 @@ def get_skeleton():
                         ("PyPI wheel", _from_pip_wheel)):
         try:
             if fetch(tmp):
-                os.replace(tmp, SKELETON_CACHE)
+                replace_file(tmp, SKELETON_CACHE)
                 return SKELETON_CACHE
             errors.append(f"{name}: unavailable")
         except Exception as e:
@@ -211,6 +212,17 @@ def assemble_report(spec):
     return items
 
 
+def _with_end_mark(item):
+    """문단 하나에 '  끝.'을 붙인 문단 목록. 이미 '끝.'으로 끝나면 그대로, 글이 없는 문단이면 '끝.' 문단을 덧붙인다."""
+    text = item.get("text", "") if isinstance(item, dict) else item if isinstance(item, str) else None
+    if text is not None and text.rstrip().endswith("끝."):
+        return [item]
+    if not text or not text.strip():
+        return [item, "끝."]
+    text = text.rstrip() + "  끝."
+    return [dict(item, text=text) if isinstance(item, dict) else text]
+
+
 def assemble_formal(spec):
     """두문-본문-결문 paragraph list for an official document"""
     items = [{"text": spec["org"], "style": "title"}, ""]
@@ -222,12 +234,16 @@ def assemble_formal(spec):
     items.append({"text": "제목: " + spec["subject"], "style": "bold"})
     items.append("")
     items.extend(spec["paragraphs"])
+    last = len(items) - 1                     # 본문 마지막 문단
     items.append("")
-    for i, att in enumerate(spec.get("attachments", []), start=1):
-        items.append("붙임 " + (f"{i}. " if len(spec["attachments"]) > 1 else ": ") + att)
-    if spec.get("attachments"):
-        items.append("끝.")
+    attachments = spec.get("attachments", [])
+    for i, att in enumerate(attachments, start=1):
+        items.append("붙임 " + (f"{i}. " if len(attachments) > 1 else ": ") + att)
+    if attachments:
+        last = len(items) - 1                 # 마지막 붙임 줄
         items.append("")
+    # '끝.'은 마지막 붙임 줄(붙임이 없으면 본문 마지막 문장) 뒤에 2타 띄워 붙인다(행정업무운영 편람).
+    items[last:last + 1] = _with_end_mark(items[last])
     closing = spec.get("closing_date", spec.get("date", "○○"))
     items.append({"text": closing, "style": "center"})
     items.append("")
@@ -339,7 +355,8 @@ def main():
             elif item.filename == "Contents/content.hpf":
                 if doc_title:
                     data = set_hpf_title(data, doc_title)
-                data = set_doc_info(data, spec.get("summary", ""), spec.get("keywords", ""))
+                summary, keywords = doc_info_from(spec)    # 한글 키(요지·키워드)도 받는다
+                data = set_doc_info(data, summary or "", keywords or "")
                 data = clear_fixture_author(data)
             compress = zipfile.ZIP_STORED if item.filename == "mimetype" else zipfile.ZIP_DEFLATED
             zout.writestr(item, data, compress_type=compress)

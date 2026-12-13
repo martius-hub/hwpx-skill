@@ -15,7 +15,7 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
                     칸 안의 | 는 \| 로, 칸 안 줄바꿈은 <br> 로 쓴다(칸 전체를 **…** 로 감싸면 굵게)
   <!-- pagebreak --> 또는 \newpage    쪽 나누기
   빈 줄은 문단 구분일 뿐이고, 빈 줄을 두 번 이상 연달아 두면 빈 문단 하나가 들어간다.
-  ``` 코드 ``` 안의 줄은 그대로 본문 문단. 수평선(---)은 무시한다.
+  ``` 코드 ```(또는 ~~~) 안의 줄은 그대로 본문 문단. 수평선(---)은 무시한다.
 
 명세 형식 (모든 키는 생략 가능, blocks만 필수):
 {
@@ -56,7 +56,7 @@ import json
 import re
 import sys
 
-from hwpx_common import NS_DECL, XML_DECL, esc, t_xml, write_package
+from hwpx_common import NS_DECL, XML_DECL, doc_info_from, esc, t_xml, write_package
 
 LANGS = ["HANGUL", "LATIN", "HANJA", "JAPANESE", "OTHER", "SYMBOL", "USER"]
 LANG_ATTRS = ["hangul", "latin", "hanja", "japanese", "other", "symbol", "user"]
@@ -162,16 +162,22 @@ def clean_pasted(md):
 def markdown_to_spec(md, title=None):
     """Markdown 원고를 make_hwpx_blocks 명세(dict)로 바꾼다. 붙여 넣은 흔적은 먼저 지운다(clean_pasted)."""
     md, _removed = clean_pasted(md)
-    blocks, lines, i, blank_run, in_code = [], md.replace("\r\n", "\n").split("\n"), 0, 0, False
+    blocks, lines, i, blank_run, in_code = [], md.replace("\r\n", "\n").split("\n"), 0, 0, None
     doc_title = title
     while i < len(lines):
         raw = lines[i]
         line = raw.rstrip()
         i += 1
-        if line.strip().startswith("```"):
-            in_code = not in_code
-            continue
-        if in_code:
+        f = re.match(r"^\s*(```+|~~~+)", line)   # clean_pasted 와 같은 펜스 규칙(``` 와 ~~~)
+        if f:
+            mark = f.group(1)[0]
+            if in_code is None:
+                in_code = mark
+                continue
+            if in_code == mark:
+                in_code = None
+                continue
+        if in_code is not None:
             blocks.append(line if line else {"blank": 1})
             continue
         if not line.strip():
@@ -378,6 +384,8 @@ class Doc:
         for r in rows[:1]:
             for c in r:
                 ncol += int(c.get("colspan", 1)) if isinstance(c, dict) else 1
+        if not rows or ncol == 0:
+            raise SystemExit("표 rows 가 비었습니다(첫 행에 칸이 하나 이상 있어야 합니다)")
         widths = t.get("widths") or [1] * ncol
         if len(widths) != ncol:
             raise SystemExit(f"표 widths 개수({len(widths)})가 열 수({ncol})와 다릅니다")
@@ -614,7 +622,8 @@ class Doc:
         section = self.section()          # 먼저 만들어야 스타일 목록이 채워진다
         header = self.header()
         title = esc(self.spec.get("title", ""))
-        keywords = self.spec.get("keywords", "")
+        summary, keywords = doc_info_from(self.spec)      # 한글 키(요지·키워드)도 받는다
+        summary, keywords = summary or "", keywords or ""
         if isinstance(keywords, (list, tuple)):
             keywords = ", ".join(str(k).strip() for k in keywords if str(k).strip())
         files = [
@@ -641,7 +650,7 @@ class Doc:
              f'{XML_DECL}<opf:package {NS_DECL} version="" unique-identifier="" id="">'
              f'<opf:metadata><opf:title>{title}</opf:title><opf:language>ko</opf:language>'
              '<opf:meta name="creator" content="text"></opf:meta>'
-             f'<opf:meta name="description" content="text">{esc(self.spec.get("summary", ""))}</opf:meta>'
+             f'<opf:meta name="description" content="text">{esc(summary)}</opf:meta>'
              f'<opf:meta name="keyword" content="text">{esc(keywords)}</opf:meta></opf:metadata>'
              '<opf:manifest>'
              '<opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>'

@@ -177,6 +177,8 @@ def main():
     author = "검토"
     if "--author" in argv:
         i = argv.index("--author")
+        if i + 1 >= len(argv):
+            sys.exit("--author 뒤에 값을 주세요.")
         author = argv[i + 1]
         del argv[i:i + 2]
     use_lint = "--lint" in argv

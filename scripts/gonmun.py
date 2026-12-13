@@ -57,7 +57,6 @@ JSON 스키마(예시는 --sample 참고):
 import argparse
 import html
 import json
-import os
 import re
 import subprocess
 import sys
@@ -67,6 +66,7 @@ from pathlib import Path
 SKILL_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL_DIR / "scripts"))
 from hwpx_helpers import next_id, reset_id, xml_escape, NS_DECL  # noqa: E402
+from atomic_io import replace_file
 
 GONMUN_TEMPLATE = SKILL_DIR / "templates" / "gonmun" / "section0.xml"
 GONMUN2025_HEADER = SKILL_DIR / "templates" / "gonmun2025" / "header.xml"
@@ -359,7 +359,7 @@ def set_prvtext(path):
                 zout.writestr(it, data)
         if not wrote:
             zout.writestr("Preview/PrvText.txt", body.encode("utf-8"))
-    os.replace(tmp, str(path))
+    replace_file(tmp, str(path))
 
 
 def _header_for(meta, output):

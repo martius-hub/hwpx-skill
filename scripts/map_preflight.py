@@ -22,9 +22,9 @@
 
 종료코드: 0=전부 매칭, 2=문제 있음(=replace 돌리지 말 것)
 """
-import argparse, json, re, sys, zipfile, unicodedata
+import argparse, json, re, sys, zipfile
 
-from hwpx_common import utf8_stdio
+from hwpx_common import fold, utf8_stdio
 
 T_RE    = re.compile(r"<hp:t>(.*?)</hp:t>", re.S)
 INNER_RE = re.compile(r"<[^>]*>")   # fill_hwpx 의 _INNER_TAG_RE 와 동일
@@ -32,12 +32,7 @@ ENT_RE  = re.compile(r"&(#x[0-9A-Fa-f]+|#\d+|\w+);")
 ENTS    = {"amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'"}
 CTRL_RE = re.compile(r"<hp:(fwSpace|tab|lineBreak)\b")
 
-# 시각적으로 구별이 안 되는 문자들을 한 대표문자로 접는다(비교 전용).
-FOLD = {}
-for src, dst in (("·‧・•∙⋅", "·"), ("‘’‛`´", "'"), ('“”„', '"'),
-                 ("~∼〜～", "~"), ("-–—―‐‑", "-"), ("　    ", " ")):
-    for ch in src:
-        FOLD[ch] = dst
+# 혼동 문자 접기(fold)·글머리 글리프(is_pua)는 hwpx_common 에 있다.
 
 
 def decode(s):
@@ -49,19 +44,6 @@ def decode(s):
             return chr(int(e[1:]))
         return ENTS.get(e, m.group(0))
     return ENT_RE.sub(rep, s)
-
-
-def is_pua(c):
-    """한컴 글머리 글리프(사설영역). 텍스트로 옮길 때 유실되기 쉬워 비교에서 제외."""
-    o = ord(c)
-    return 0xE000 <= o <= 0xF8FF or 0xF0000 <= o <= 0x10FFFD
-
-
-def fold(s):
-    """비교용 정규화: 혼동문자 접기 + 공백 제거 + 글머리 글리프 제거."""
-    s = unicodedata.normalize("NFC", s)
-    return "".join(FOLD.get(c, c) for c in s
-                   if not c.isspace() and not is_pua(c))
 
 
 def paragraphs(xml):

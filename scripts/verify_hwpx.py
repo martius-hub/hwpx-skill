@@ -58,6 +58,7 @@ def main():
                         if len(first_lines) < 3:
                             first_lines.append(text)
                         last_lines = (last_lines + [text])[-3:]
+    z.close()
     if errors:
         print("NOT A VALID HWPX:")
         for e in errors:
