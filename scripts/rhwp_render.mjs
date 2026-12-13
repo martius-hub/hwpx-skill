@@ -15,15 +15,18 @@ import url from "node:url";
 const scriptDir = path.dirname(url.fileURLToPath(import.meta.url));
 
 // Bundled OFL fonts (scripts/vendor/fonts, THIRD_PARTY_NOTICES.md): a 바탕
-// substitute for serif stacks and Pretendard (Regular and Bold), already named
-// in rhwp's sans stacks. rhwp lays out and positions every glyph itself, so these change only
-// how glyphs look, never line or page breaks.
+// substitute for serif stacks (Regular only; no open 바탕 Bold exists, so bold
+// serif text gets 나눔명조 Bold) and Pretendard (Regular and Bold), already named
+// in rhwp's sans stacks. rhwp lays out and positions every glyph itself, so
+// these change only how glyphs look, never line or page breaks.
 const PUBLIC_BATANG = "RHWP Public Batang";
 const PRETENDARD = "Pretendard";
+const SERIF_BOLD = "NanumMyeongjo";
 const BUNDLED_FONTS = [
   [PUBLIC_BATANG, path.join(scriptDir, "vendor", "fonts", "RHWPPublicBatang-Regular.woff2")],
   [PRETENDARD, path.join(scriptDir, "vendor", "fonts", "Pretendard-Regular.woff2")],
   [PRETENDARD, path.join(scriptDir, "vendor", "fonts", "Pretendard-Bold.woff2"), 700],
+  [SERIF_BOLD, path.join(scriptDir, "vendor", "fonts", "NanumMyeongjo-Bold.woff2"), 700],
 ];
 const BATANG_NAMES = new Set(["Batang", "바탕", "Haansoft Batang", "BatangChe", "바탕체"]);
 const quoted = (family) => `&apos;${family}&apos;`;
@@ -34,34 +37,42 @@ function addBundledFonts(svg, families) {
   // installed Batang still wins and Nanum/Noto/emoji fonts come after it.
   // Sans stacks: Pretendard before rhwp's serif and emoji fallbacks, and the
   // 바탕 substitute last for symbols Pretendard lacks (∼, ◎), not emoji fonts.
-  return svg.replace(/font-family="([^"]*)"/g, (whole, stack) => {
-    const names = stack.split(",");
-    const bare = () => names.map((name) => name.trim().replace(/^(&apos;|'|&quot;)|(&apos;|'|&quot;)$/g, ""));
-    const generic = bare()[names.length - 1];
-    const before = (pattern) => {
-      const index = bare().findIndex((name, at) => at > 0 && pattern.test(name));
-      return index < 0 ? names.length - 1 : index;
-    };
-    if (generic === "serif" && families.has(PUBLIC_BATANG) && !bare().includes(PUBLIC_BATANG)) {
-      // Index 0 is the requested face itself (바탕, 함초롬바탕, ...).
-      let at = -1;
-      for (const [index, name] of bare().entries()) {
-        if (index > 0 && /^(Nanum|Apple|Noto|HCR |함초롬|RHWP|Segoe UI Emoji)/.test(name)) break;
-        if (BATANG_NAMES.has(name)) at = index;
-      }
-      names.splice(at < 0 ? before(/^(Noto|HCR |RHWP|Segoe UI Emoji)/) : at + 1, 0, quoted(PUBLIC_BATANG));
-    } else if (generic === "sans-serif") {
-      if (families.has(PRETENDARD) && !bare().includes(PRETENDARD)) {
-        names.splice(before(/^(HCR Batang|함초롬바탕|RHWP|Segoe UI Emoji)/), 0, quoted(PRETENDARD));
-      }
-      if (families.has(PUBLIC_BATANG) && !bare().includes(PUBLIC_BATANG)) {
-        names.splice(before(/^(Segoe UI Emoji|Noto Emoji|Noto Color Emoji)$/), 0, quoted(PUBLIC_BATANG));
-      }
-    } else {
-      return whole;
-    }
-    return `font-family="${names.join(",")}"`;
+  // Bold serif text: 나눔명조 Bold just before the 바탕 substitute.
+  return svg.replace(/<[A-Za-z]+\b[^>]*\bfont-family="[^"]*"[^>]*>/g, (tag) => {
+    const bold = /\bfont-weight="(bold|bolder|[6-9]00)"/.test(tag);
+    return tag.replace(/font-family="([^"]*)"/, (whole, stack) => addToStack(whole, stack, families, bold));
   });
+}
+
+function addToStack(whole, stack, families, bold) {
+  const names = stack.split(",");
+  const bare = () => names.map((name) => name.trim().replace(/^(&apos;|'|&quot;)|(&apos;|'|&quot;)$/g, ""));
+  const generic = bare()[names.length - 1];
+  const before = (pattern) => {
+    const index = bare().findIndex((name, at) => at > 0 && pattern.test(name));
+    return index < 0 ? names.length - 1 : index;
+  };
+  if (generic === "serif" && families.has(PUBLIC_BATANG) && !bare().includes(PUBLIC_BATANG)) {
+    // Index 0 is the requested face itself (바탕, 함초롬바탕, ...).
+    let at = -1;
+    for (const [index, name] of bare().entries()) {
+      if (index > 0 && /^(Nanum|Apple|Noto|HCR |함초롬|RHWP|Segoe UI Emoji)/.test(name)) break;
+      if (BATANG_NAMES.has(name)) at = index;
+    }
+    const index = at < 0 ? before(/^(Noto|HCR |RHWP|Segoe UI Emoji)/) : at + 1;
+    names.splice(index, 0, quoted(PUBLIC_BATANG));
+    if (bold && families.has(SERIF_BOLD)) names.splice(index, 0, quoted(SERIF_BOLD));
+  } else if (generic === "sans-serif") {
+    if (families.has(PRETENDARD) && !bare().includes(PRETENDARD)) {
+      names.splice(before(/^(HCR Batang|함초롬바탕|RHWP|Segoe UI Emoji)/), 0, quoted(PRETENDARD));
+    }
+    if (families.has(PUBLIC_BATANG) && !bare().includes(PUBLIC_BATANG)) {
+      names.splice(before(/^(Segoe UI Emoji|Noto Emoji|Noto Color Emoji)$/), 0, quoted(PUBLIC_BATANG));
+    }
+  } else {
+    return whole;
+  }
+  return `font-family="${names.join(",")}"`;
 }
 
 

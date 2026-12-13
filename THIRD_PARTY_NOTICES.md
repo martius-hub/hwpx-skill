@@ -156,6 +156,30 @@ rhwp's sans-serif font lists already name `Pretendard`; `scripts/rhwp_render.mjs
 `pages.html` with `@font-face` (weights 400 and 700), so 고딕 text is drawn with them where 맑은 고딕 and Noto Sans CJK KR
 are not installed. Only the Regular and Bold weights are bundled.
 
+## Nanum Myeongjo Bold (NHN)
+
+- Name: NanumMyeongjo Bold (나눔명조 Bold) — 굵은 바탕 글자용 명조 대체 글꼴
+- License: OFL-1.1, with Reserved Font Names Nanum, Naver Nanum, NanumGothic, Naver NanumGothic, NanumMyeongjo,
+  Naver NanumMyeongjo, NanumBrush, Naver NanumBrush, NanumPen, Naver NanumPen
+- Copyright notice: Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com); the font's name table reads
+  "Copyright © 2010 NHN Corporation. All rights reserved. Font designed by FONTRIX."
+- Source: Google Fonts `ofl/nanummyeongjo/NanumMyeongjo-Bold.ttf`, compressed to WOFF2 by edwardkim/rhwp:
+  https://github.com/edwardkim/rhwp/blob/c200afa55c4a8f27ba8ea7530d95bb05f072fd68/assets/fonts/NanumMyeongjo-Bold.woff2
+- Retained license text: [`scripts/vendor/fonts/NanumMyeongjo-OFL.txt`](scripts/vendor/fonts/NanumMyeongjo-OFL.txt)
+
+**Copied unmodified**:
+
+- `scripts/vendor/fonts/NanumMyeongjo-Bold.woff2` — byte-identical with rhwp's `assets/fonts/NanumMyeongjo-Bold.woff2`
+  (sha256 `65c47ec072dd91cbaac538f4482be3185fb0896b5f3909aa8a9834604b1eec08`, the value listed for it in
+  `scripts/vendor/rhwp/notices/assets/fonts/licenses/font-notices.json`, which records it as the full original with
+  WOFF2 compression only and the original metadata retained). Not modified, so it keeps its own name.
+- `scripts/vendor/fonts/NanumMyeongjo-OFL.txt` — rhwp's `assets/fonts/licenses/NanumMyeongjo-OFL.txt`
+  (identical to the copy under `scripts/vendor/rhwp/notices/`).
+
+No openly licensed Bold of the Batang-compatible face exists, so `scripts/rhwp_render.mjs` adds `NanumMyeongjo`
+just before `RHWP Public Batang` in the serif font lists of bold text only, and loads this file for that name in
+`pages.html` with `@font-face` (weight 700). Only the Bold weight is bundled.
+
 ## chrisryugj/kordoc
 
 - Source: https://github.com/chrisryugj/kordoc (v4.25.79, commit b3ec2973e5c2)

@@ -104,7 +104,7 @@ scripts/
   rhwp_render.mjs / rhwp_convert.mjs   rhwp WASM 렌더·변환 래퍼(node)
   convert_hwp_hancom.ps1               Windows 한컴 COM .hwp → .hwpx 변환(직접 실행)
   vendor/rhwp/            rhwp 0.9.2 WASM 렌더러·변환기(아래 라이선스 참조)
-  vendor/fonts/           렌더용 대체 글꼴 RHWP Public Batang·Pretendard(OFL-1.1)
+  vendor/fonts/           렌더용 대체 글꼴 RHWP Public Batang·Pretendard·나눔명조 Bold(OFL-1.1)
   gosu/                   hangeul-gosu에서 가져온 도식 엔진·점검 도구(아래 라이선스 참조)
     engine/  presets/  template/  tools/  LICENSE  README.md
 templates/
@@ -173,5 +173,5 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 - `assets/Skeleton.hwpx`는 [python-hwpx](https://github.com/airmang/python-hwpx) 7.3.1의 뼈대 파일 그대로이며(Apache-2.0, Copyright 2025-2026 airmang), 라이선스와 NOTICE는 `licenses/python-hwpx-LICENSE.txt`, `licenses/python-hwpx-NOTICE.txt`에 있다.
 - `templates/standard-forms/`의 일반기안문·간이기안문 서식과 `examples/forms/gian*-fields.json` 예시 값은 [rhwp](https://github.com/edwardkim/rhwp)(MIT License, Copyright 2025-2026 Edward Kim)의 표준 기안문 자산으로, kordoc 저장소를 거쳐 가져왔다. 일반기안문은 붙임 칸 뒤 고정 글 "1부.  끝."을 빼 붙임 줄 전체를 칸 값으로 받게 고쳤다(`THIRD_PARTY_NOTICES.md`). 라이선스 전문은 `licenses/rhwp-forms-LICENSE.txt`.
 - `scripts/vendor/rhwp/`는 rhwp 0.9.2의 WASM 빌드(npm `@rhwp/core`)로, 라이선스는 `scripts/vendor/rhwp/LICENSE`, WASM에 들어간 서드파티 고지는 `scripts/vendor/rhwp/notices/`를 따른다.
-- `scripts/vendor/fonts/RHWPPublicBatang-Regular.woff2`는 googlefonts/batang의 바탕 호환 글꼴을 rhwp가 이름만 바꿔 WOFF2로 만든 것으로, OFL-1.1(`scripts/vendor/fonts/RHWPPublicBatang-OFL.txt`)을 따른다. `scripts/vendor/fonts/Pretendard-Regular.woff2`·`Pretendard-Bold.woff2`는 Pretendard 공식 배포 파일 그대로이며 OFL-1.1(`scripts/vendor/fonts/Pretendard-OFL.txt`, 예약 글꼴 이름 Pretendard)을 따른다.
+- `scripts/vendor/fonts/RHWPPublicBatang-Regular.woff2`는 googlefonts/batang의 바탕 호환 글꼴을 rhwp가 이름만 바꿔 WOFF2로 만든 것으로, OFL-1.1(`scripts/vendor/fonts/RHWPPublicBatang-OFL.txt`)을 따른다. `scripts/vendor/fonts/Pretendard-Regular.woff2`·`Pretendard-Bold.woff2`는 Pretendard 공식 배포 파일 그대로이며 OFL-1.1(`scripts/vendor/fonts/Pretendard-OFL.txt`, 예약 글꼴 이름 Pretendard)을 따른다. `scripts/vendor/fonts/NanumMyeongjo-Bold.woff2`는 굵은 바탕 글자용으로, 나눔명조 Bold 공식 TTF를 rhwp가 바꾸지 않고 WOFF2로만 압축한 것이며 OFL-1.1(`scripts/vendor/fonts/NanumMyeongjo-OFL.txt`, 예약 글꼴 이름 Nanum·NanumMyeongjo 등)을 따른다.
 - hangeul-gosu에서 가져오지 않은 부분(렌더러·쪽 채움과 그 준비 도구 `setup_renderer`, 그림 생성, MCP 서버, 활동지 설계서, extract.py)과 선별 이유는 커밋 기록과 `scripts/gosu/README.md`에 있다.
