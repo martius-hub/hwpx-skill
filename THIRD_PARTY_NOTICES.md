@@ -50,13 +50,15 @@ The following files are copies or adaptations of that project's files:
 - `scripts/build_problem_answer_sheet.py` — the first paragraph and page break
   now use charPr/paraPr 0; upstream used helper defaults (25/40/41) that the
   problem-answer reference header does not define.
-- `scripts/fill_cells_hwpx.py` — the confusable-character fold table and the
-  near-match hint for unmatched keys are adapted from `scripts/map_preflight.py`.
+- `scripts/hwpx_common.py` — the confusable-character fold table (`fold`, `is_pua`)
+  shared by `fill_hwpx.py`, `fill_cells_hwpx.py` and `map_preflight.py` is from
+  `scripts/map_preflight.py`.
+- `scripts/fill_cells_hwpx.py` — the near-match hint for unmatched keys are adapted from `scripts/map_preflight.py`.
   The address-based inspect/fill logic is original to this repository.
 - `scripts/fill_hwpx.py` — the preflight/unmatched-key gate and residue check are
   adapted from `scripts/map_preflight.py` and `scripts/fill_hwpx.py` of
-  jkf87/hwpx-skill; the confusable-character fold table is from `map_preflight.py`.
-  Full MIT notice embedded in the file.
+  jkf87/hwpx-skill; the confusable-character fold table it uses (now in
+  `hwpx_common.py`) is from `map_preflight.py`. Full MIT notice embedded in the file.
 - `scripts/map_preflight.py` — 치환 맵 사전검증. `check` also accepts the
   `[[key, value]]` map format that this repo's `fill_hwpx.py` uses and writes
   `--fix` output in the same format it was given.
