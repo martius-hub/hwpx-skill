@@ -503,6 +503,57 @@ class Regression(unittest.TestCase):
         self.assertNotEqual(run('hwp2hwpx.py', source, source).returncode, 0)
         self.assertEqual(source.read_bytes(), before)
 
+    def test_convert_hwp_engine_choice(self):
+        source = Path(__file__).with_name('fixtures') / 'labor_template.hwp'
+        bad = run('convert_hwp.py', source, '-o', self.dir / 'x.hwpx', '--engine', 'nope')
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn('unknown engine', bad.stderr)
+        import convert_hwp
+        if convert_hwp._hancom_unavailable():
+            # 직접 고른 엔진은 다른 엔진으로 넘어가지 않고 실패한다
+            out = self.dir / 'hancom.hwpx'
+            result = run('convert_hwp.py', source, '-o', out, '--engine', 'hancom')
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('hancom 엔진을 쓸 수 없습니다', result.stderr)
+            self.assertFalse(out.exists())
+        if convert_hwp._python_hwpx_unavailable():
+            self.skipTest('python-hwpx not installed')
+        out = self.dir / 'ph.hwpx'
+        report = json.loads(self.run_ok('convert_hwp.py', source, '-o', out, '--engine', 'python-hwpx', '--json'))
+        self.assertEqual((report['engine'], report['skipped']), ('python-hwpx', []))
+        self.assertIn('근로', self.run_ok('verify_hwpx.py', out))
+
+    def test_convert_hwp_auto_falls_back_to_next_engine(self):
+        import convert_hwp
+        source = Path(__file__).with_name('fixtures') / 'labor_template.hwp'
+        no_hancom = patch.dict(convert_hwp.UNAVAILABLE, {'hancom': lambda: 'test: no hancom'})
+        no_vendor = patch.object(convert_hwp, 'RHWP_WASM', self.dir / 'missing.wasm')
+        no_python_hwpx = patch.dict(convert_hwp.UNAVAILABLE, {'python-hwpx': lambda: 'test: no python-hwpx'})
+        with no_hancom, no_vendor, no_python_hwpx:      # 아무 엔진도 없으면 이유를 모두 알리고 아무것도 쓰지 않는다
+            with self.assertRaises(convert_hwp.ConversionError) as caught:
+                convert_hwp.convert_report(source, self.dir / 'none.hwpx')
+        self.assertIn('git sparse-checkout add scripts/vendor', str(caught.exception))
+        self.assertIn('test: no python-hwpx', str(caught.exception))
+        self.assertFalse((self.dir / 'none.hwpx').exists())
+        if convert_hwp._python_hwpx_unavailable():
+            self.skipTest('python-hwpx not installed')
+
+        def broken(source, staging):
+            raise convert_hwp.ConversionError('test: rhwp broke')
+        with no_hancom, patch.dict(convert_hwp.EXPORTERS, {'rhwp': broken}), \
+                patch.dict(convert_hwp.UNAVAILABLE, {'rhwp': lambda: None}):
+            report = convert_hwp.convert_report(source, self.dir / 'fb.hwpx')
+        self.assertEqual(report['engine'], 'python-hwpx')
+        self.assertEqual(report['skipped'], [['hancom', 'test: no hancom'], ['rhwp', '변환 실패: test: rhwp broke']])
+        self.assertIn('근로', self.run_ok('verify_hwpx.py', self.dir / 'fb.hwpx'))
+
+    def test_render_without_vendor_explains_sparse_checkout(self):
+        import render_hwpx
+        with patch.object(render_hwpx, 'RHWP_WASM', self.dir / 'missing.wasm'):
+            report = render_hwpx._render_rhwp(SCRIPTS.parent / 'templates' / 'press-release.hwpx', self.dir / 'out')
+        self.assertEqual(report['status'], 'not_run')
+        self.assertIn('git sparse-checkout add scripts/vendor', report['message'])
+
     def test_hwp_converters_never_overwrite_existing_hwpx(self):
         fixture = Path(__file__).with_name('fixtures') / 'labor_template.hwp'
         source = self.dir / '양식.hwp'

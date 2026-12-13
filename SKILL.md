@@ -31,7 +31,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 - 경로 `scripts/...`는 저장소 루트 기준. 작업 폴더가 다르면 절대 경로로 쓴다.
 - 처음 한 번 `pip install -r requirements.txt`(시스템 Python이면 `--break-system-packages`). `make_hwpx_blocks.py`, `fill_cells_hwpx.py`, `check_hwpx.py`, `verify_hwpx.py`, `qa_hwpx.py`는 설치 없이 돈다.
-- 렌더(`render_hwpx.py`)와 `.hwp` 변환(`convert_hwp.py`)은 Node.js 18+. 쪽별 PNG는 Chromium과 `pdftoppm` 또는 PyMuPDF가 있으면 PDF를 거쳐, 없으면 resvg-py로 SVG에서 바로 만든다(`render.json`의 `image_engine`; 한국어 글꼴은 저장소의 바탕·고딕 대체 글꼴로 그린다)([rhwp 호환성](references/rhwp-compatibility.md)). 기본 `--engine auto`는 한컴 한글이 있으면 한컴으로, 없으면(`pywin32`만 있는 Windows 포함) rhwp로 렌더하고 그 이유를 `render.json`의 `hancom_unavailable`에 남긴다. 한컴 PDF도 `pdftoppm`, 없으면 PyMuPDF로 PNG를 만든다.
+- 렌더(`render_hwpx.py`)는 Node.js 18+와 `scripts/vendor`(가벼운 클론이면 `git sparse-checkout add scripts/vendor`). 쪽별 PNG는 Chromium과 `pdftoppm` 또는 PyMuPDF가 있으면 PDF를 거쳐, 없으면 resvg-py로 SVG에서 바로 만든다(`render.json`의 `image_engine`; 한국어 글꼴은 저장소의 바탕·고딕 대체 글꼴로 그린다)([rhwp 호환성](references/rhwp-compatibility.md)). 기본 `--engine auto`는 한컴 한글이 있으면 한컴으로, 없으면(`pywin32`만 있는 Windows 포함) rhwp로 렌더하고 그 이유를 `render.json`의 `hancom_unavailable`에 남긴다. 한컴 PDF도 `pdftoppm`, 없으면 PyMuPDF로 PNG를 만든다.
 - Windows에서 깊은 폴더에 clone하면 `Filename too long`이 날 수 있다. `C:\work`처럼 짧은 경로나 `git -c core.longpaths=true clone --depth 1 ...`.
 
 ## 무엇을 쓸까 (요청 → 스크립트 → 검증)
@@ -50,7 +50,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 양식(.hwpx)의 `○○` 같은 자리 표시 글자 바꾸기 | `fill_hwpx.py 양식.hwpx pairs.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 양식의 빈 표 칸(라벨 옆 칸) 채우기 | `fill_cells_hwpx.py inspect` → `fill` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 누름틀(클릭하여 입력)이 있는 양식, 표준 기안문 서식 | `fill_fields_hwpx.py inspect` → `fill` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
-| 구형 `.hwp` 양식 | `hwp2hwpx.py 양식.hwp` 후 위 채우기 | `qa_hwpx.py 양식.hwpx` |
+| 구형 `.hwp` 양식 | `convert_hwp.py 양식.hwp` 후 위 채우기 | `qa_hwpx.py 양식.hwpx` |
 | 받은 문서 점검·공문 표기 검수 | `qa_hwpx.py 문서.hwpx --official --review [--writing]` | (점검 결과 자체가 산출물) |
 | 점검 지적을 한글 메모로 단 검토본 | `memo_hwpx.py 문서.hwpx 검토본.hwpx --lint [--writing]` | `qa_hwpx.py 검토본.hwpx` |
 | 개인정보 번호를 가린 사본(밖으로 보내기 전, 본문이 그대로여도 옛 미리보기 글까지 가린다), 이름·주소까지면 `--names` | `redact_hwpx.py 문서.hwpx 가린본.hwpx [--names]` (먼저 `--dry-run`) | 결과 JSON `saved`·`remaining`, `qa_hwpx.py 가린본.hwpx --origin 문서.hwpx` |
@@ -97,7 +97,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 - `fill_fields_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx values.json`: 한글의 누름틀(클릭하여 입력)을 이름으로 채운다. values는 `{"제목": "...", "본문": "1. ...\n2. ..."}`. 없는 이름이 있으면 저장하지 않고 exit 2. 「행정업무의 운영 및 혁신에 관한 규정 시행규칙」(옛 「행정 효율과 협업 촉진에 관한 규정 시행규칙」) 별지 서식인 일반기안문·간이기안문이 `templates/standard-forms/`에, 예시 값이 `examples/forms/gian*-fields.json`에 있다.
 - 명단·목록이 양식 표의 행보다 많으면 `fill_cells_hwpx.py` map에 `"rows": {"S0.T1": {"after": 2, "values": [["2", "김철수"], ...]}}`를 넣는다. R2 행을 본떠 아래에 행을 더한다(세로 합친 칸이 걸치면 exit 2). [채우기 상세](references/fill.md)
 - 세 도구 모두 바꾼 문단의 줄 배치 캐시를 스스로 지우고 미리보기를 새로 만든다(원본 썸네일이 남지 않음). `--allow-unmatched`, 서식이 따라가는 규칙 등은 [채우기 상세](references/fill.md).
-- 구형 `.hwp`: `hwp2hwpx.py 양식.hwp` 또는 `convert_hwp.py 양식.hwp`로 바꾼 뒤 채운다. 같은 이름의 `.hwpx`가 있으면 멈춘다(`--force`). 배포용·암호 문서는 한글에서 "다른 이름으로 저장 → HWPX"를 부탁한다.
+- 구형 `.hwp`: `convert_hwp.py 양식.hwp`로 바꾼 뒤 채운다. 한컴 한글 → rhwp(Node.js) → python-hwpx 가운데 쓸 수 있는 엔진을 골라 바꾸고, 고른 엔진과 건너뛴 이유를 알려 준다(`--engine`으로 직접 고름). 같은 이름의 `.hwpx`가 있으면 멈춘다(`--force`). 배포용·암호 문서는 한글에서 "다른 이름으로 저장 → HWPX"를 부탁한다.
 - 예시 모양 복제: `like_hwpx.py 예시.hwpx --show`로 문단 종류를 보고 `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx`([도구 상세](references/tools.md)).
 
 ### 검증 (전달 전에 반드시)
