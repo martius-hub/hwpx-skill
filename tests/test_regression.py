@@ -1430,9 +1430,13 @@ class Regression(unittest.TestCase):
                 self.assertFalse(out.exists())
 
     def test_fill_cells_reads_text_after_inline_controls(self):
-        doc = self.make_spec_doc(['회의 2026. 12. 10. 14:00 ~ 16:00 ○○실'])
+        doc = self.make_spec_doc(['회의 2026. 12. 10. 14:00 ~ 16:00 ○○실',
+                                  {'table': {'rows': [['일시', '2026. 12. 11. 10:00 ~ 12:00']]}}])
+        with zipfile.ZipFile(doc) as z:
+            self.assertIn('2026.<hp:nbSpace/>12.<hp:nbSpace/>11.', z.read('Contents/section0.xml').decode('utf-8'))
         listing = self.run_ok('fill_cells_hwpx.py', 'inspect', doc)
-        self.assertIn('2026. 12. 10. 14:00 ~ 16:00 ○○실', listing)
+        self.assertIn('2026. 12. 10. 14:00 ~ 16:00 ○○실', listing)            # 본문 문단
+        self.assertRegex(listing, r'(?m)\[칸\] 2026\. 12\. 11\. 10:00 ~ 12:00$')   # 표 칸
         import fill_cells_hwpx
         with zipfile.ZipFile(doc) as z:
             root, _ns = fill_cells_hwpx.parse(z.read('Contents/section0.xml'))

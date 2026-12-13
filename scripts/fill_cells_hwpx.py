@@ -108,11 +108,17 @@ def walk(container, prefix, out, geometry=None, tables=None):
 
 
 def para_text(p):
+    """inspect에 보일 칸 문단 글. 묶음 빈칸·고정폭 빈칸은 빈칸 하나로(본문 문단의 own_text와 같게)."""
     out = []
     for t in p.iter(Q("t")):
         out.append(t.text or "")
         for ch in t:
-            out.append("\t" if ch.tag.endswith("tab") else ("\n" if ch.tag.endswith("lineBreak") else ""))
+            if ch.tag == Q("tab"):
+                out.append("\t")
+            elif ch.tag == Q("lineBreak"):
+                out.append("\n")
+            elif ch.tag in (Q("nbSpace"), Q("fwSpace")):
+                out.append(" ")
             out.append(ch.tail or "")
     return "".join(out)
 
