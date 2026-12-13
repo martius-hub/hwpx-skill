@@ -134,15 +134,19 @@ def _rhwp_preview_copy(source: Path, target: Path) -> int:
     return changed
 
 
-# rhwp SVG의 글꼴 목록에 든 한국어 글꼴(rhwp-compatibility.md). 하나도 없으면 고딕 계열 글자의
-# 숫자·기호가 이모지 글꼴로 그려져 PNG에서 가늘게 찌그러진다(문서 오류가 아니다). 바탕 계열은
-# rhwp_render.mjs가 저장소의 RHWP Public Batang(scripts/vendor/fonts)을 넣어 주므로 해당하지 않는다.
+# rhwp SVG의 글꼴 목록에 든 한국어 글꼴(rhwp-compatibility.md). 하나도 없으면 숫자·기호가
+# 이모지 글꼴로 그려져 PNG에서 가늘게 찌그러진다(문서 오류가 아니다). 저장소의 번들 글꼴
+# (scripts/vendor/fonts)이 있으면 rhwp_render.mjs가 바탕·고딕 계열 모두에 넣어 주므로 해당하지 않는다.
 KOREAN_FONTS = ("Noto Sans CJK KR", "Noto Serif CJK KR", "Malgun Gothic", "맑은 고딕", "Batang", "바탕",
                 "HCR Batang", "함초롬바탕", "AppleGothic", "Apple SD Gothic Neo")
+BUNDLED_FONTS = tuple(Path(__file__).resolve().parent / "vendor" / "fonts" / name
+                      for name in ("RHWPPublicBatang-Regular.woff2", "Pretendard-Regular.woff2"))
 
 
 def _font_warning() -> str | None:
-    """Linux 등에서 fc-list에 한국어 글꼴이 하나도 없으면 안내 문장을 돌려준다."""
+    """번들 글꼴이 없고 Linux 등의 fc-list에 한국어 글꼴도 없으면 안내 문장을 돌려준다."""
+    if all(font.is_file() for font in BUNDLED_FONTS):
+        return None
     if sys.platform in ("win32", "darwin") or not shutil.which("fc-list"):
         return None
     try:
@@ -152,9 +156,8 @@ def _font_warning() -> str | None:
         return None
     if any(f in names for f in KOREAN_FONTS):
         return None
-    return ("한국어 글꼴이 없어 PNG에서 고딕 계열(맑은 고딕·돋움 등) 글자의 숫자·기호가 가늘게 찌그러져 "
-            "보일 수 있다(문서 오류 아님). 바탕 계열은 저장소의 RHWP Public Batang으로 그린다. "
-            "Debian·Ubuntu는 fonts-noto-cjk를 설치하면 고딕 계열도 바로 맞게 그려진다.")
+    return ("번들 글꼴(scripts/vendor/fonts)과 한국어 글꼴이 없어 PNG의 숫자·기호가 가늘게 찌그러져 "
+            "보일 수 있다(문서 오류 아님). Debian·Ubuntu는 fonts-noto-cjk를 설치하면 바로 맞게 그려진다.")
 
 
 def _render_rhwp(source: Path, output: Path) -> dict:

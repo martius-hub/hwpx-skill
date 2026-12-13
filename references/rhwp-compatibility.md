@@ -22,19 +22,23 @@
 
 ## 0.9.2에서 달라진 점
 
-- **한국어 글꼴이 없는 컴퓨터에서 고딕 계열 글자의 숫자·기호가 이상하게 그려진다.** 0.9.2의 SVG는 글꼴 목록 끝(일반 `serif`/`sans-serif` 앞)에 `Segoe UI Emoji`·`Noto Emoji`·`Noto Color Emoji`를 넣고, 숫자에는 `textLength`를 붙인다. 목록의 한국어 글꼴(맑은 고딕·`Noto Sans CJK KR` 등)이 하나도 없으면 Chromium이 숫자와 `▶` 같은 기호를 컬러 이모지 글꼴에서 가져와, PNG에서 숫자가 가늘게 찌그러지고 `▶`가 색 아이콘으로 보인다. 문서 오류가 아니다. 바탕 계열은 아래 「번들 글꼴」대로 저장소 글꼴로 그리므로 해당하지 않는다. Windows·macOS는 기본 한국어 글꼴이 있어 해당하지 않는다. 리눅스에서는 `fonts-noto-cjk`(Debian·Ubuntu)를 설치하면 고딕 계열도 바로 맞게 그려진다. 이런 글꼴이 하나도 없으면 `render_hwpx.py` 결과의 `warnings`에 이 안내가 나온다. `fonts-nanum`은 설치 이름(`NanumMyeongjo`)이 목록의 이름(`Nanum Myeongjo`)과 달라 도움이 되지 않는다. 쪽 수·쪽 나눔은 rhwp 자체 글꼴 치수로 계산하므로 글꼴 설치와 상관없다.
+- **한국어 글꼴이 없는 컴퓨터에서 숫자·기호가 이상하게 그려진다(번들 글꼴로 해결).** 0.9.2의 SVG는 글꼴 목록 끝(일반 `serif`/`sans-serif` 앞)에 `Segoe UI Emoji`·`Noto Emoji`·`Noto Color Emoji`를 넣고, 숫자에는 `textLength`를 붙인다. 목록의 한국어 글꼴이 하나도 없으면 Chromium이 숫자와 `▶` 같은 기호를 컬러 이모지 글꼴에서 가져와, PNG에서 숫자가 가늘게 찌그러지고 `▶`가 색 아이콘으로 보인다. 문서 오류가 아니다. 이제는 아래 「번들 글꼴」이 바탕·고딕 계열 목록에 모두 들어가므로 저장소의 `scripts/vendor/fonts/`가 있으면 생기지 않는다. 번들 글꼴을 지운 설치에서 이런 글꼴이 하나도 없으면 `render_hwpx.py` 결과의 `warnings`에 안내가 나오고, 리눅스에서는 `fonts-noto-cjk`(Debian·Ubuntu)를 설치하면 맞게 그려진다. `fonts-nanum`은 설치 이름(`NanumMyeongjo`)이 목록의 이름(`Nanum Myeongjo`)과 달라 도움이 되지 않는다. 쪽 수·쪽 나눔은 rhwp 자체 글꼴 치수로 계산하므로 글꼴 설치와 상관없다.
 - **글자처럼 취급(treatAsChar) 표는 쪽에서 나뉘지 않는다.** 한 쪽보다 긴 글자처럼 취급 표는 표 앞 문단만 남긴 채 다음 쪽에 통째로 놓이고, 쪽 밖으로 넘친 행은 그려지지 않는다(0.7.12는 쪽마다 나눠 그렸다). 한컴도 이런 표를 나누지 않고 머리 행도 되풀이하지 않는다(`typeset.py` 설명, hangeul-gosu의 한컴 2022 측정). 그래서 `make_hwpx_blocks.py`는 이제 표를 글자처럼 취급하지 않는 흐름 표(`treatAsChar="0"`, 위아래 바깥 여백 1mm)로 만든다. 한컴이 쪽을 넘는 표를 저장하는 꼴(보도자료 참조본의 11행 표)과 같고, 95행 표가 4쪽에 나뉘며 쪽마다 머리 행이 되풀이된다. 짧은 표의 모양은 거의 같다.
 - **긴 문단 뒤에 쪽이 나뉘지 않는다.** 0.7.12는 다섯 줄 이상인 문단 뒤에서 쪽을 넘겼다(`page_review.py` 설명 참고). 0.9.2는 같은 입력을 한 쪽에 그린다.
 - **글자 뒤 글자처럼 취급 표가 두 번 그려지던 문제가 없어졌다.** `yoyak.py --sample`의 결재선 표(기관명 글자 뒤에 붙여 배분 정렬로 벌린 표)를 0.7.12는 위아래로 두 번 그렸다. 0.9.2는 한 번만, 기관명 오른쪽 끝에 그린다(yoyak이 의도한 배치).
 
-## 번들 글꼴: RHWP Public Batang (2026-12-13)
+## 번들 글꼴: RHWP Public Batang·Pretendard (2026-12-13)
 
-공식 npm `@rhwp/core`에는 글꼴 파일이 없다. rhwp 안에는 `RHWP Public Batang`(googlefonts/batang의 바탕 메트릭 호환 OFL 글꼴을 이름만 바꾼 것) 대체 규칙이 있지만, SVG의 글꼴 목록에는 이 이름이 나오지 않는다. 그래서 저장소가 rhwp 원본의 `RHWPPublicBatang-Regular.woff2`(2,832,012바이트, SHA-256은 `notices/`의 `font-notices.json`과 같다)를 `scripts/vendor/fonts/`에 두고, `rhwp_render.mjs`가 다음 두 가지를 한다.
+공식 npm `@rhwp/core`에는 글꼴 파일이 없다. rhwp 안에는 `RHWP Public Batang`(googlefonts/batang의 바탕 메트릭 호환 OFL 글꼴을 이름만 바꾼 것) 대체 규칙이 있지만 SVG의 글꼴 목록에는 이 이름이 나오지 않고, 고딕 목록에 든 `Pretendard`도 설치돼 있어야 쓰인다. 그래서 저장소가 rhwp 원본의 두 글꼴을 `scripts/vendor/fonts/`에 둔다(SHA-256은 `notices/`의 `font-notices.json`과 같다).
 
-- 쪽 SVG의 바탕 계열 글꼴 목록(끝이 `serif`)에서 `Batang`·`바탕` 바로 뒤에 `RHWP Public Batang`을 넣는다. 실제 바탕이 설치된 컴퓨터(한국어 Windows 등)에서는 그 글꼴이 먼저 쓰이고, 없으면 번들 글꼴, 그다음 나눔명조·Noto Serif가 쓰인다. 함초롬바탕·한컴바탕처럼 목록에 바탕이 든 명조 계열도 마찬가지다. 고딕 계열 목록(끝이 `sans-serif`)은 바꾸지 않는다.
-- `pages.html`에 이 글꼴 파일을 가리키는 `@font-face`를 넣는다. 파일 주소는 절대 경로라 `pages.html`을 다른 컴퓨터로 옮기면 목록의 다음 글꼴로 그려진다.
+| 파일 | 크기 | 쓰이는 곳 |
+|---|---|---|
+| `RHWPPublicBatang-Regular.woff2` | 2,832,012바이트 | 바탕 계열(끝이 `serif`) 목록의 `Batang`·`바탕` 바로 뒤. 고딕 계열 목록의 이모지 글꼴 바로 앞(Pretendard에 없는 `∼`·`◎` 같은 기호용) |
+| `Pretendard-Regular.woff2` | 765,892바이트 | 고딕 계열(끝이 `sans-serif`) 목록에 rhwp가 이미 적어 둔 `Pretendard` 자리(맑은 고딕·Noto Sans CJK KR 뒤) |
 
-`render.json`의 `bundled_fonts`에 쓴 글꼴 이름이 남는다. 글자마다 rhwp가 위치를 정해 SVG에 적으므로 글꼴은 글자 모양만 바꾸고 줄·쪽 나눔은 바꾸지 않는다. 보도자료 견본(3쪽)과 문제지/답안지 참조본(3쪽)은 번들 글꼴이 있을 때와 없을 때 쪽 수가 같고, 보도자료 PNG에서는 바탕 본문·부제의 숫자가 이모지 글꼴 대신 바탕 모양으로 그려진다. Regular 한 굵기뿐이라 굵은 바탕 글자는 Chromium이 굵게 흉내 낸다. 궁서와 영문 메트릭 호환 글꼴(Carlito·Caladea·Arimo·Tinos·Cousine)은 넣지 않았다. 위치가 고정이라 효과가 글자 모양뿐인데 크기가 크기 때문이다.
+`rhwp_render.mjs`는 쪽 SVG의 글꼴 목록을 위 표대로 고치고, `pages.html`에 두 파일을 가리키는 `@font-face`를 넣는다. 실제 바탕·맑은 고딕이 설치된 컴퓨터(한국어 Windows 등)에서는 그 글꼴이 먼저 쓰인다. 함초롬바탕·한컴바탕처럼 목록에 바탕이 든 명조 계열도 마찬가지다. 파일 주소는 절대 경로라 `pages.html`을 다른 컴퓨터로 옮기면 목록의 다음 글꼴로 그려진다.
+
+`render.json`의 `bundled_fonts`에 쓴 글꼴 이름이 남는다. 글자마다 rhwp가 위치를 정해 SVG에 적으므로 글꼴은 글자 모양만 바꾸고 줄·쪽 나눔은 바꾸지 않는다. 보도자료 견본(3쪽)과 문제지/답안지 참조본(3쪽)은 번들 글꼴이 있을 때와 없을 때 쪽 수가 같다. 보도자료 PNG에서는 바탕 본문·부제와 고딕 제목·표의 숫자가 이모지 글꼴 대신 제 모양으로 그려진다. 두 글꼴 모두 Regular 한 굵기뿐이라 굵은 글자는 Chromium이 굵게 흉내 낸다. rhwp의 Noto Sans KR은 `※`·`「」`이 빠진 부분 글꼴이라 고딕 대체로 쓰지 않았다. 궁서와 영문 메트릭 호환 글꼴(Carlito·Caladea·Arimo·Tinos·Cousine)은 넣지 않았다. 위치가 고정이라 효과가 글자 모양뿐인데 크기가 크기 때문이다.
 
 ## 0.7.12로 되돌리기
 

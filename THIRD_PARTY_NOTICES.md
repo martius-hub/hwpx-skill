@@ -125,7 +125,30 @@ contact details replaced by `○○` placeholders, and the 붙임 value in `gian
 
 `scripts/rhwp_render.mjs` loads this font in `pages.html` with `@font-face` and adds `RHWP Public Batang` to the
 serif font lists of rhwp's page SVGs, right after the Batang names, so pages are drawn with a Batang-compatible
-face where Batang is not installed. Only the Regular face is bundled; the Gungsuh faces are not.
+face where Batang is not installed. It also adds it at the end of the sans-serif lists, before the emoji fonts,
+for symbols Pretendard lacks. Only the Regular face is bundled; the Gungsuh faces are not.
+
+## Pretendard (orioncactus/pretendard)
+
+- Name: Pretendard (Regular) — 고딕 계열 대체 글꼴
+- License: OFL-1.1, with Reserved Font Name 'Pretendard'
+- Copyright notice: Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard); the font's name
+  table reads "Copyright © 2023 Kil Hyung-jin"
+- Source: https://github.com/orioncactus/pretendard (`packages/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2`),
+  taken from edwardkim/rhwp: https://github.com/edwardkim/rhwp/blob/c200afa55c4a8f27ba8ea7530d95bb05f072fd68/assets/fonts/Pretendard-Regular.woff2
+- Retained license text: [`scripts/vendor/fonts/Pretendard-OFL.txt`](scripts/vendor/fonts/Pretendard-OFL.txt)
+
+**Copied unmodified**:
+
+- `scripts/vendor/fonts/Pretendard-Regular.woff2` — byte-identical with the official distribution file and rhwp's
+  copy (sha256 `fad853f7f47c6c8b103171e7193fa095708cdcd70850a71d93aa5379e8a61d63`, the value listed for it in
+  `scripts/vendor/rhwp/notices/assets/fonts/licenses/font-notices.json`). Not modified, so it keeps its own name.
+- `scripts/vendor/fonts/Pretendard-OFL.txt` — rhwp's `assets/fonts/licenses/Pretendard-OFL.txt`
+  (identical to the copy under `scripts/vendor/rhwp/notices/`).
+
+rhwp's sans-serif font lists already name `Pretendard`; `scripts/rhwp_render.mjs` loads this file for that name in
+`pages.html` with `@font-face`, so 고딕 text is drawn with it where 맑은 고딕 and Noto Sans CJK KR are not installed.
+Only the Regular weight is bundled.
 
 ## chrisryugj/kordoc
 

@@ -348,12 +348,12 @@ class Regression(unittest.TestCase):
         self.assertEqual(report['rhwp_version'], _vendored_rhwp_version())
 
     @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
-    def test_rhwp_render_adds_bundled_batang_to_serif_stacks(self):
-        # 바탕 계열 글꼴 목록에만 저장소의 RHWP Public Batang을 넣고, 설치된 바탕보다 뒤에 둔다
+    def test_rhwp_render_adds_bundled_fonts_to_stacks(self):
+        # 바탕 계열 목록에는 RHWP Public Batang을 설치된 바탕 뒤에 넣는다
         source = SCRIPTS.parent / 'templates' / 'press-release.hwpx'
         out = self.dir / 'svg'
         report = json.loads(self.run_ok('rhwp_render.mjs', source, out))
-        self.assertEqual(report['bundled_fonts'], ['RHWP Public Batang'])
+        self.assertEqual(report['bundled_fonts'], ['RHWP Public Batang', 'Pretendard'])
         svg = (out / report['svgs'][0]).read_text(encoding='utf-8')
         stacks = set(re.findall(r'font-family="([^"]*)"', svg))
         serif = [s for s in stacks if s.endswith(',serif')]
@@ -362,10 +362,14 @@ class Regression(unittest.TestCase):
         for stack in serif:
             self.assertIn('&apos;바탕&apos;,&apos;RHWP Public Batang&apos;', stack)
         for stack in sans:
-            self.assertNotIn('RHWP Public Batang', stack)
+            # 고딕은 Pretendard, 그 글꼴에 없는 기호(∼ 등)는 이모지 글꼴보다 먼저 바탕 대체 글꼴
+            self.assertIn('&apos;Pretendard&apos;', stack)
+            self.assertIn('&apos;RHWP Public Batang&apos;,&apos;Segoe UI Emoji&apos;', stack)
         html = (out / 'pages.html').read_text(encoding='utf-8')
-        self.assertIn("@font-face{font-family:'RHWP Public Batang'", html)
-        self.assertIn('RHWPPublicBatang-Regular.woff2', html)
+        for family, file in (('RHWP Public Batang', 'RHWPPublicBatang-Regular.woff2'),
+                             ('Pretendard', 'Pretendard-Regular.woff2')):
+            self.assertIn(f"@font-face{{font-family:'{family}'", html)
+            self.assertIn(file, html)
 
     def test_vendored_notices_match_files(self):
         # 벤더링한 rhwp 버전·글꼴 파일이 THIRD_PARTY_NOTICES.md와 rhwp 글꼴 고지 목록에 맞는지
@@ -671,7 +675,9 @@ class Regression(unittest.TestCase):
 
     def test_render_warns_when_no_korean_font(self):
         import render_hwpx
-        with patch.object(render_hwpx.sys, 'platform', 'linux'), \
+        self.assertIsNone(render_hwpx._font_warning())  # 번들 글꼴이 있으면 경고하지 않는다
+        with patch.object(render_hwpx, 'BUNDLED_FONTS', (self.dir / 'missing.woff2',)), \
+                patch.object(render_hwpx.sys, 'platform', 'linux'), \
                 patch.object(render_hwpx.shutil, 'which', return_value='/usr/bin/fc-list'), \
                 patch.object(render_hwpx.subprocess, 'run') as fake:
             fake.return_value.stdout = 'DejaVu Sans\nLiberation Serif\n'
