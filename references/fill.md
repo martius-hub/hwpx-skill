@@ -13,7 +13,7 @@ replacements.json: `[["○○기관", "oo초등학교"], ...]`
 - 바뀐 부분만 고친다. 새 글은 일치가 시작된 run의 서식을 따르고, 다른 run의 글·서식과 일치 밖의 컨트롤은 그대로 남는다(일치 안에 낀 컨트롤은 바뀐 글과 함께 빠진다).
 - 바꾼 문단의 줄 배치 캐시(`hp:linesegarray`)를 지운다. 바꾸지 않은 문단과 표를 담은 문단의 캐시는 그대로 두고, 칸 안 문단은 그 문단만 지운다. 지운 개수는 결과 JSON의 `lineseg_removed`로 알려 준다. 그래서 `fill_hwpx.py` 결과에는 `finalize_hwpx.py --strip-linesegarray`를 따로 돌릴 필요가 없다.
 - 무언가 바뀌면 미리보기도 새로 만든다. `Preview/PrvText.txt`는 채운 본문으로(한컴과 같은 꼴, 앞 1024자), `Preview/PrvImage.png`는 같은 크기의 흰 쪽으로 바꿔 원래 글·그림이 남지 않게 한다. 실제 미리보기 그림은 한글에서 한 번 저장하면 다시 그려진다.
-- **치환 게이트**: 키가 하나라도 문서에 없으면 아무것도 쓰지 않고 exit 2로 실패한다. `·/‧`, 따옴표, 대시처럼 눈에 띄지 않는 문자 차이가 원인이면 실제 원문을 제안해 준다. 무시하고 진행하려면 `--allow-unmatched`. 쓰기 뒤에는 출력에 원본 문구 잔재가 없는지도 검사한다(잔재가 있으면 exit 2).
+- **치환 게이트**: 키가 하나라도 문서에 없으면 아무것도 쓰지 않고 exit 2로 실패한다. `·/‧`, 따옴표, 물결, 대시, 전각 빈칸처럼 눈에 띄지 않는 문자 차이나 한컴 글머리 글리프(사설 영역 문자) 때문이면 실제 원문을 제안해 준다. 이 비교 규칙(혼동 문자 접기)은 `fill_cells_hwpx.py`·`map_preflight.py`와 같다(`hwpx_common.fold`). 무시하고 진행하려면 `--allow-unmatched`. 쓰기 뒤에는 출력에 원본 문구 잔재가 없는지도 검사한다(잔재가 있으면 exit 2).
 - 키를 뽑을 때는 `python3 scripts/map_preflight.py dump 양식.hwpx`로 문단 텍스트를 그대로 본다. 키가 맞는지 미리 검증하려면 `map_preflight.py check 양식.hwpx --map map.json`.
 - 양식의 표·서식·기호는 그대로 유지된다.
 
@@ -22,7 +22,7 @@ replacements.json: `[["○○기관", "oo초등학교"], ...]`
 자리 표시 글자가 없는 빈 표 칸(예: "성명" 옆 빈칸)을 채울 때 쓴다.
 
 ```bash
-python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx                       # 문단 S0.P3, 표 칸 S0.T1.R2.C1 같은 주소와 글자
+python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx                       # 문단 S0.P3, 표 칸 S0.T1.R2.C1 같은 주소와 글자(묶음 빈칸·탭 뒤 글까지)
 python3 scripts/fill_cells_hwpx.py preview 양식.hwpx labels.json           # 라벨("성명" 등) 옆·아래 칸 주소 후보(읽기 전용)
 python3 scripts/fill_cells_hwpx.py fill 양식.hwpx 양식_작성.hwpx map.json
 ```
@@ -32,7 +32,7 @@ labels.json 형식과 후보를 자동으로 고르지 않는 경우는 [양식 
 map.json: `{"cells": {"S0.T0.R1.C1": "3학년 2반", "S0.P5": "문단 전체를 이 글로"}, "replace": {"○○○": "홍길동"}}`. 라벨 칸이 아니라 그 옆 빈칸 주소에 넣는다. 자리 표시 글자 치환만 할 때는 위의 `fill_hwpx.py`(치환 게이트·잔재 검사)를 먼저 쓴다.
 
 - 줄바꿈은 `\n`. 칸 문단에 한 줄씩 넣고, 문단보다 줄이 많으면 남는 줄은 마지막 문단 안에 줄 나눔(`hp:lineBreak`)으로 넣는다. 문단을 새로 만들지 않으므로 `check_hwpx.py 결과 원본` 구조 비교를 통과한다.
-- **게이트**: 없는 주소나 찾지 못한 `replace` 키가 하나라도 있으면 아무것도 저장하지 않고 exit 2(혼동 문자 때문이면 실제 글자를 알려 준다). 그래도 저장하려면 맨 뒤에 `--allow-unmatched`.
+- **게이트**: 없는 주소나 찾지 못한 `replace` 키가 하나라도 있으면 아무것도 저장하지 않고 exit 2(혼동 문자 때문이면 실제 글자를 알려 준다. 날짜·시간의 묶음 빈칸(`<hp:nbSpace/>`)이나 탭 뒤 글까지 이어서 비교하고, 비교 규칙은 `fill_hwpx.py`와 같다). 그래도 저장하려면 맨 뒤에 `--allow-unmatched`.
 - 미리보기를 채운 글로 다시 만든다(`PrvText.txt`는 새 글, `PrvImage.png`는 같은 크기 흰 쪽). 원본 양식의 썸네일이 결과에 남지 않는다.
 - 바꾼 문단의 줄 배치 캐시만 지우고, 표·글상자를 품은 문단의 캐시는 둔다.
 
@@ -87,8 +87,9 @@ python3 scripts/seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png [--anchor "(�
 - "(인)"·"서명 또는 인" 같은 문구를 찾아 그 문단에 글 앞에 떠 있는 그림으로 놓는다(글자처럼 취급 안 함, 글과 함께 움직이지 않음, 겹침 허용). 표 칸이나 쪽이 그림 크기만큼 늘어나지 않는다. 한컴 PUA로 저장된 네모 "(인)" 기호도 찾는다.
 - 가로 자리는 글자 폭(한글 1em, 영문·숫자·빈칸 0.5em)으로 어림하고 가운데·오른쪽 정렬, 표 칸의 왼쪽 열 너비, 여러 줄 문단을 반영한다. `overlap`은 문구 위에 겹치고 `right`는 오른쪽 옆에 둔다(`auto`는 자리가 있으면 `right`).
 - 표 칸 안 문구는 한컴 기준(가로 위치를 단 왼쪽에서 잼)으로 자리를 잡는다. rhwp 렌더는 칸 왼쪽에서 재므로 `--render` 그림에서는 도장이 오른쪽으로 밀려 보이거나 잘릴 수 있다. 칸 안 도장은 한컴에서 한 번 열어 확인한다.
+- `--anchor`는 빈 글자일 수 없고 `--occurrence`는 0 이상이다. 값 없이 끝난 옵션(`--size-mm`만 주는 등)은 안내 메시지와 함께 멈춘다.
 - 결과 JSON의 `warnings`(탭, 여러 줄, 표 안 표 등)를 보고 `--dx-mm`/`--dy-mm`로 보정한다. 크기 기본은 글자 크기의 1.6배(7~18mm), 그림 비율은 유지한다.
-- 그림은 `BinData/imageN.확장자`로 넣고 `content.hpf`에 올린다. PNG·JPEG·GIF·BMP만, 파일 내용으로 형식을 확인한다. 투명 배경 PNG를 권한다.
+- 그림은 `BinData/imageN.확장자`로 넣고 `content.hpf`에 올린다. PNG·JPEG·GIF·BMP만, 파일 내용으로 형식을 확인한다. JPEG 픽셀 크기는 표준이 허용하는 채움 바이트(`FF FF …`)가 있어도 읽는다. 투명 배경 PNG를 권한다.
 - 그림을 더하면 구조가 바뀌므로, 양식을 채운 결과를 `qa_hwpx.py --origin`으로 먼저 확인한 다음 도장을 놓고 `qa_hwpx.py 날인본.hwpx --render out/`로 본다.
 - 도장·서명 그림은 사용자가 준 것만 쓴다.
 - 배치 규칙은 kordoc(MIT) `src/form/seal.ts`와, 그것이 이식한 claw-hwp(MIT, DoHyun468)의 한컴 검증 속성 조합을 옮겼다.
@@ -101,7 +102,7 @@ python3 scripts/image_hwpx.py replace 문서.hwpx 새문서.hwpx map.json  # {"i
 ```
 
 - 그림 틀(문서 안 크기·자리·글 감싸기)은 그대로 두고 그림만 바꾼다. 형식이 바뀌면 `BinData` 파일 확장자와 `content.hpf`의 href·media-type을 함께 고친다.
-- 그 그림을 쓰는 개체마다 원본 그림 크기(`imgDim`)와 자르기(`imgClip`)를 새 그림 전체로 맞추고, 한컴이 쓰는 그림 설명("원본 그림의 이름…")도 새 파일 이름으로 바꾼다. `check_hwpx.py`의 원본 대조는 `imgDim`·`imgClip` 차이를 서식 변경으로 치지 않는다.
+- 그 그림을 쓰는 개체마다 원본 그림 크기(`imgDim`)와 자르기(`imgClip`)를 새 그림 전체로 맞추고(채움 바이트가 든 JPEG도 크기를 읽는다), 한컴이 쓰는 그림 설명("원본 그림의 이름…")도 새 파일 이름으로 바꾼다. `check_hwpx.py`의 원본 대조는 `imgDim`·`imgClip` 차이를 서식 변경으로 치지 않는다.
 - 틀과 새 그림의 가로세로 비율이 2% 넘게 다르면 `warnings`로 알린다. 비율이 같은 그림을 쓰거나 한글에서 그림 비율을 다시 맞춘다.
 - 보도자료 견본(`templates/press-release.hwpx`)의 회색 그림 자리(image1 로고, image2 슬로건, image3·image4 바닥 표시)는 이것으로 사용자 기관 것으로 바꾸거나, 쓸 것이 없으면 한글에서 지운다.
 - 동작은 kordoc(MIT) `src/roundtrip/image-swap-hwpx.ts`를 옮겼다.
