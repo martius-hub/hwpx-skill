@@ -40,6 +40,12 @@
 
 `render.json`의 `bundled_fonts`에 쓴 글꼴 이름이 남는다. 글자마다 rhwp가 위치를 정해 SVG에 적으므로 글꼴은 글자 모양만 바꾸고 줄·쪽 나눔은 바꾸지 않는다. 보도자료 견본(3쪽)과 문제지/답안지 참조본(3쪽)은 번들 글꼴이 있을 때와 없을 때 쪽 수가 같다. 보도자료 PNG에서는 바탕 본문·부제와 고딕 제목·표의 숫자가 이모지 글꼴 대신 제 모양으로 그려진다. 두 글꼴 모두 Regular 한 굵기뿐이라 굵은 글자는 Chromium이 굵게 흉내 낸다. rhwp의 Noto Sans KR은 `※`·`「」`이 빠진 부분 글꼴이라 고딕 대체로 쓰지 않았다. 궁서와 영문 메트릭 호환 글꼴(Carlito·Caladea·Arimo·Tinos·Cousine)은 넣지 않았다. 위치가 고정이라 효과가 글자 모양뿐인데 크기가 크기 때문이다.
 
+## Chromium 없이 PNG: resvg 경로 (2026-12-13)
+
+Chrome·Edge가 없거나 그 경로(PDF 출력, `pdftoppm`/PyMuPDF 변환)가 실패하면 `render_hwpx.py`가 rhwp의 쪽 SVG를 resvg-py로 바로 PNG로 바꾼다(긴 변 1600px, `page-001.png`…). `render.json`에는 `image_engine: "resvg"`와 앞 경로가 멈춘 이유 `image_fallback`이 남고, PDF(`document.pdf`·`pdf_sha256`)는 없다. resvg는 WOFF2를 읽지 못하므로 번들 글꼴 두 개를 fonttools(`fonttools[woff]`)로 TTF로 풀어 글꼴 캐시(`HWPX_FONT_CACHE`, 기본 Linux·macOS `~/.cache/hwpx-skill/fonts`, Windows `%LOCALAPPDATA%\hwpx-skill\fonts`)에 둔다. 처음 한 번 약 12초 걸리고 그 뒤에는 보도자료 견본 3쪽이 약 1초다. 풀지 못하면 설치된 글꼴로 그리고 `warnings`에 알린다. 설치된 바탕·맑은 고딕도 그대로 쓴다.
+
+보도자료 견본으로 비교하면 글자 위치·표·숫자는 Chromium 경로와 같다. 다른 점은 굵은 글자다. 번들 글꼴은 Regular뿐인데 resvg는 Chromium처럼 굵게 흉내 내지 않아 제목이 보통 굵기로 그려진다. 쪽 나눔은 SVG 그대로라 두 경로가 같다.
+
 ## 0.7.12로 되돌리기
 
 0.7.12 파일은 커밋 기록에 있다(`git show e3b268e:scripts/vendor/rhwp/rhwp_bg.wasm` 등). `rhwp.js`·`rhwp_bg.wasm`·`package.json`을 함께 되돌리면 `render_hwpx.py`가 버전을 보고 표 보정을 다시 쓴다.
