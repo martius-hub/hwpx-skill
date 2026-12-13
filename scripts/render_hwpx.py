@@ -135,8 +135,10 @@ def _resvg_font_files() -> tuple[list[str], str | None]:
 def _resvg_pngs(svgs: list[Path], output: Path, report: dict) -> list[str]:
     """Page SVGs straight to PNG with resvg-py, for when Chromium is missing or fails.
 
-    Same size as the PDF route (long side 1600 px). resvg does not fake bold for a font
-    without a bold face, so bold text is drawn regular.
+    Same size as the PDF route (long side 1600 px). rhwp writes bold either as a stroke
+    around the glyph (drawn the same as in Chromium) or as font-weight="bold"; for the
+    latter resvg, unlike Chromium, does not fake bold when the font has no bold face
+    (the bundled fonts are Regular only), so that text is drawn regular.
     """
     import resvg_py
 
