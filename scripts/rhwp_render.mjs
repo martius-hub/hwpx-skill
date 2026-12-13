@@ -15,14 +15,15 @@ import url from "node:url";
 const scriptDir = path.dirname(url.fileURLToPath(import.meta.url));
 
 // Bundled OFL fonts (scripts/vendor/fonts, THIRD_PARTY_NOTICES.md): a 바탕
-// substitute for serif stacks and Pretendard, already named in rhwp's sans
-// stacks. rhwp lays out and positions every glyph itself, so these change only
+// substitute for serif stacks and Pretendard (Regular and Bold), already named
+// in rhwp's sans stacks. rhwp lays out and positions every glyph itself, so these change only
 // how glyphs look, never line or page breaks.
 const PUBLIC_BATANG = "RHWP Public Batang";
 const PRETENDARD = "Pretendard";
 const BUNDLED_FONTS = [
   [PUBLIC_BATANG, path.join(scriptDir, "vendor", "fonts", "RHWPPublicBatang-Regular.woff2")],
   [PRETENDARD, path.join(scriptDir, "vendor", "fonts", "Pretendard-Regular.woff2")],
+  [PRETENDARD, path.join(scriptDir, "vendor", "fonts", "Pretendard-Bold.woff2"), 700],
 ];
 const BATANG_NAMES = new Set(["Batang", "바탕", "Haansoft Batang", "BatangChe", "바탕체"]);
 const quoted = (family) => `&apos;${family}&apos;`;
@@ -138,7 +139,7 @@ async function main() {
     const css = `@page{size:${width}px ${height}px;margin:0}`
       + "html,body{margin:0;padding:0;background:#fff}"
       + "svg{display:block;break-after:page}"
-      + bundled.map(([family, file]) => `@font-face{font-family:'${family}';`
+      + bundled.map(([family, file, weight = 400]) => `@font-face{font-family:'${family}';font-weight:${weight};`
         + `src:url(${JSON.stringify(url.pathToFileURL(file).href)}) format('woff2')}`).join("");
     fs.writeFileSync(
       path.join(outputDir, "pages.html"),

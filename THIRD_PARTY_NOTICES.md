@@ -133,12 +133,13 @@ for symbols Pretendard lacks. Only the Regular face is bundled; the Gungsuh face
 
 ## Pretendard (orioncactus/pretendard)
 
-- Name: Pretendard (Regular) — 고딕 계열 대체 글꼴
+- Name: Pretendard (Regular, Bold) — 고딕 계열 대체 글꼴
 - License: OFL-1.1, with Reserved Font Name 'Pretendard'
 - Copyright notice: Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard); the font's name
   table reads "Copyright © 2023 Kil Hyung-jin"
-- Source: https://github.com/orioncactus/pretendard (`packages/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2`),
-  taken from edwardkim/rhwp: https://github.com/edwardkim/rhwp/blob/c200afa55c4a8f27ba8ea7530d95bb05f072fd68/assets/fonts/Pretendard-Regular.woff2
+- Source: https://github.com/orioncactus/pretendard (`packages/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2`,
+  `Pretendard-Bold.woff2`), taken from edwardkim/rhwp `assets/fonts/` at
+  https://github.com/edwardkim/rhwp/tree/c200afa55c4a8f27ba8ea7530d95bb05f072fd68/assets/fonts
 - Retained license text: [`scripts/vendor/fonts/Pretendard-OFL.txt`](scripts/vendor/fonts/Pretendard-OFL.txt)
 
 **Copied unmodified**:
@@ -146,12 +147,14 @@ for symbols Pretendard lacks. Only the Regular face is bundled; the Gungsuh face
 - `scripts/vendor/fonts/Pretendard-Regular.woff2` — byte-identical with the official distribution file and rhwp's
   copy (sha256 `fad853f7f47c6c8b103171e7193fa095708cdcd70850a71d93aa5379e8a61d63`, the value listed for it in
   `scripts/vendor/rhwp/notices/assets/fonts/licenses/font-notices.json`). Not modified, so it keeps its own name.
+- `scripts/vendor/fonts/Pretendard-Bold.woff2` — the same, sha256
+  `4609c3356e536fafe38f4add0daeceb3d8595d3057bce13c428c33ddbd43d362` (also listed in `font-notices.json`).
 - `scripts/vendor/fonts/Pretendard-OFL.txt` — rhwp's `assets/fonts/licenses/Pretendard-OFL.txt`
   (identical to the copy under `scripts/vendor/rhwp/notices/`).
 
-rhwp's sans-serif font lists already name `Pretendard`; `scripts/rhwp_render.mjs` loads this file for that name in
-`pages.html` with `@font-face`, so 고딕 text is drawn with it where 맑은 고딕 and Noto Sans CJK KR are not installed.
-Only the Regular weight is bundled.
+rhwp's sans-serif font lists already name `Pretendard`; `scripts/rhwp_render.mjs` loads these files for that name in
+`pages.html` with `@font-face` (weights 400 and 700), so 고딕 text is drawn with them where 맑은 고딕 and Noto Sans CJK KR
+are not installed. Only the Regular and Bold weights are bundled.
 
 ## chrisryugj/kordoc
 

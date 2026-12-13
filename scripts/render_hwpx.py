@@ -138,7 +138,8 @@ def _resvg_pngs(svgs: list[Path], output: Path, report: dict) -> list[str]:
     Same size as the PDF route (long side 1600 px). rhwp writes bold either as a stroke
     around the glyph (drawn the same as in Chromium) or as font-weight="bold"; for the
     latter resvg, unlike Chromium, does not fake bold when the font has no bold face
-    (the bundled fonts are Regular only), so that text is drawn regular.
+    (the bundled 바탕 substitute is Regular only; Pretendard has a Bold), so such 바탕
+    text is drawn regular.
     """
     import resvg_py
 
@@ -203,7 +204,8 @@ def _rhwp_preview_copy(source: Path, target: Path) -> int:
 KOREAN_FONTS = ("Noto Sans CJK KR", "Noto Serif CJK KR", "Malgun Gothic", "맑은 고딕", "Batang", "바탕",
                 "HCR Batang", "함초롬바탕", "AppleGothic", "Apple SD Gothic Neo")
 BUNDLED_FONTS = tuple(Path(__file__).resolve().parent / "vendor" / "fonts" / name
-                      for name in ("RHWPPublicBatang-Regular.woff2", "Pretendard-Regular.woff2"))
+                      for name in ("RHWPPublicBatang-Regular.woff2", "Pretendard-Regular.woff2",
+                                   "Pretendard-Bold.woff2"))
 
 
 def _font_warning() -> str | None:

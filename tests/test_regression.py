@@ -155,7 +155,7 @@ class Regression(unittest.TestCase):
             self.assertEqual(max(image.size), 1600)
             dark = sum(image.convert('L').histogram()[:128])
         self.assertGreater(dark, 2000)  # 글자가 그려졌다(글꼴을 못 찾으면 선과 상자만 남는다)
-        self.assertEqual(len(list(Path(self.font_cache.name).glob('*.ttf'))), 2)
+        self.assertEqual(len(list(Path(self.font_cache.name).glob('*.ttf'))), 3)
 
     @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
     def test_render_resvg_warns_when_fonts_cannot_unpack(self):
@@ -408,10 +408,11 @@ class Regression(unittest.TestCase):
             self.assertIn('&apos;Pretendard&apos;', stack)
             self.assertIn('&apos;RHWP Public Batang&apos;,&apos;Segoe UI Emoji&apos;', stack)
         html = (out / 'pages.html').read_text(encoding='utf-8')
-        for family, file in (('RHWP Public Batang', 'RHWPPublicBatang-Regular.woff2'),
-                             ('Pretendard', 'Pretendard-Regular.woff2')):
-            self.assertIn(f"@font-face{{font-family:'{family}'", html)
-            self.assertIn(file, html)
+        for family, weight, file in (('RHWP Public Batang', 400, 'RHWPPublicBatang-Regular.woff2'),
+                                     ('Pretendard', 400, 'Pretendard-Regular.woff2'),
+                                     ('Pretendard', 700, 'Pretendard-Bold.woff2')):
+            face = re.escape(f"@font-face{{font-family:'{family}';font-weight:{weight};src:url(")
+            self.assertRegex(html, face + r'"[^"]*' + re.escape(file) + '"')
 
     def test_vendored_notices_match_files(self):
         # 벤더링한 rhwp 버전·글꼴 파일이 THIRD_PARTY_NOTICES.md와 rhwp 글꼴 고지 목록에 맞는지
@@ -428,7 +429,7 @@ class Regression(unittest.TestCase):
         for font in fonts:
             self.assertEqual(hashlib.sha256(font.read_bytes()).hexdigest(), expected.get(font.name), font.name)
             self.assertIn(f'scripts/vendor/fonts/{font.name}', notices)
-            self.assertTrue((vendor / 'fonts' / font.name.replace('-Regular.woff2', '-OFL.txt')).is_file())
+            self.assertTrue((vendor / 'fonts' / f"{font.name.split('-')[0]}-OFL.txt").is_file(), font.name)
 
     @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
     def test_convert_hwp_with_rhwp(self):
