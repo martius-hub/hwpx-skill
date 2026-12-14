@@ -4,10 +4,12 @@
 Runs in the workspace box (python3 + lxml; Pillow adds photo-GPS detection).
 
 Usage:
-  python3 hwpx_check.py FILE.hwpx [--letter] [--only structure,numbers,privacy,official]
+  python3 hwpx_check.py FILE.hwpx [--letter] [--only structure,layout,numbers,privacy,official]
 
 Checks:
   structure  nested tables, narrow cells, oversized images, shape-text overflow
+  layout     layout_lint.py: deep cell merges, runs of blank paragraphs, Hancom-only fonts,
+             long tables without a repeated header row (hints; never fails the structure check)
   numbers    headcount/percent consistency, table totals, unfilled ○○ placeholders
   privacy    resident-ID patterns, phone numbers, emails, names with class info,
              birthdates, addresses, GPS data left in embedded photos
@@ -32,6 +34,7 @@ TOOLS = os.path.join(HERE, "gosu", "tools")
 
 CHECKS = [
     ("structure", "lint_hwpx.py", False),
+    ("layout", os.path.join(HERE, "layout_lint.py"), False),
     ("numbers", "check_numbers.py", False),
     ("privacy", "check_privacy.py", False),
     ("official", "check_official.py", True),
@@ -86,10 +89,17 @@ def main():
 
     ran, failed = [], []
     is_hwpx = src.lower().endswith(".hwpx")
+    if is_hwpx:
+        import zip_gate
+        try:
+            zip_gate.guard(src)          # 점검 도구들이 zip을 직접 열기 전에 압축 폭탄·이상한 파트를 거른다
+        except zip_gate.UnsafeArchive as e:
+            print("열지 않았습니다(안전하지 않은 zip):", "; ".join(e.problems))
+            sys.exit(1)
     for name, script, takes_letter in CHECKS:
         if only and name not in only:
             continue
-        if name == "structure" and not is_hwpx:
+        if name in ("structure", "layout") and not is_hwpx:
             continue      # 구조 점검은 .hwpx 패키지에만
         out = run_check(script, [src, *(["--letter"] if takes_letter and letter else [])]).strip()
         ran.append(name)

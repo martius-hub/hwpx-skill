@@ -15,6 +15,7 @@ HWPX 문서 생성 헬퍼 함수 라이브러리.
 
 import re
 import zipfile
+import zip_gate
 from atomic_io import replace_file
 
 # --- 네임스페이스 선언 (section0.xml 루트에 사용) ---
@@ -67,7 +68,7 @@ def xml_escape(text):
 # --- secPr 추출 ---
 def extract_secpr_and_colpr(hwpx_path):
     """레퍼런스 HWPX에서 secPr + colPr 블록 추출."""
-    with zipfile.ZipFile(hwpx_path, "r") as z:
+    with zip_gate.open_zip(hwpx_path) as z:
         data = z.read("Contents/section0.xml").decode("utf-8")
     m = re.search(r"<hp:secPr.*?</hp:secPr>", data, re.DOTALL)
     secpr = m.group() if m else ""
@@ -179,7 +180,7 @@ def make_image_para(binary_item_id, width=40000, height=22500, parapr="19"):
 def add_images_to_hwpx(hwpx_path, images):
     """images: [{"file": "photo.jpg", "id": "img1", "src_path": "/abs/path"}]"""
     tmp = str(hwpx_path) + ".img_tmp"
-    with zipfile.ZipFile(hwpx_path, "r") as zin:
+    with zip_gate.open_zip(hwpx_path) as zin:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
             for item in zin.infolist():
                 data = zin.read(item.filename)
@@ -195,7 +196,7 @@ def add_images_to_hwpx(hwpx_path, images):
 def update_content_hpf(hwpx_path, images):
     """content.hpf에 이미지 항목 등록."""
     tmp = str(hwpx_path) + ".hpf_tmp"
-    with zipfile.ZipFile(hwpx_path, "r") as zin:
+    with zip_gate.open_zip(hwpx_path) as zin:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
             for item in zin.infolist():
                 data = zin.read(item.filename)

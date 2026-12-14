@@ -22,6 +22,7 @@ import re
 import sys
 import tempfile
 import zipfile
+import zip_gate
 from pathlib import Path
 from typing import Any
 
@@ -64,7 +65,7 @@ def strip_linesegarray(hwpx_path: str | Path, output_path: str | Path | None = N
     tmp = Path(tmp_name)
 
     try:
-        with zipfile.ZipFile(src, "r") as zin:
+        with zip_gate.open_zip(src) as zin:
             with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
                 for item in zin.infolist():
                     data = zin.read(item.filename)
@@ -116,7 +117,7 @@ def find_layout_warnings(hwpx_path: str | Path) -> list[dict[str, Any]]:
     from package_inspection import inspect_package
     warnings: list[dict[str, Any]] = inspect_package(Path(hwpx_path))["layout"]["warnings"]
 
-    with zipfile.ZipFile(hwpx_path, "r") as zf:
+    with zip_gate.open_zip(hwpx_path) as zf:
         section_names = [
             name for name in zf.namelist()
             if name.startswith("Contents/section") and name.endswith(".xml")

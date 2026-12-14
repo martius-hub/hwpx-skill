@@ -4,12 +4,16 @@
 사용:
   python3 qa_hwpx.py FILE.hwpx [--origin 원본.hwpx] [--official] [--letter] [--review]
                      [--writing] [--render 출력폴더] [--expected-pages N] [--highlight 글 ...]
+                     [--forbid 글 ...] [--forbid-file 목록.json]
 
 필수 검증(실패하면 ok=false, exit 1):
   verify   verify_hwpx.py   zip·mimetype(맨 앞, 무압축)·필수 파트·XML 파싱
   check    check_hwpx.py    서식 번호 참조·표 칸 수, --origin 을 주면 글자 말고 바뀐 구조가 없는지
+  forbid   residue_check.py --forbid 를 줄 때만: 남으면 안 되는 글(작년 연도·전임자 이름·이전 사업명)이
+                            본문·표·머리말·꼬리말·누름틀·문서 정보·미리보기 글 어디에도 없는지
 
 선택 점검(참고용, ok 에 영향 없음 — 사람이 판단할 힌트):
+  (늘)        residue_check.py 잔존 예시(□□, OOO, (예시), YYYY). 결과의 residue 항목
   --official  gonmun_lint.py 공문서 표기 검수(2025 편람, 요일·금액 한글 병기·맞춤법·외래어 포함)
   --letter    --official 과 함께: 시행문(기안문) 전용 규칙도 본다(hwpx_check official --letter).
               --review 도 주면 별도 항목(official-letter) 없이 review 항목의 official 점검이 --letter 로 돈다
@@ -18,12 +22,14 @@
   --writing   slop_lint.py 윤문(AI 문체 상투어), logic_lint.py 구성(배경→방안→일정·기대효과 목표치).
               보고서·계획서에 쓴다. 기안문·통지문은 구성 규칙이 거의 걸리지 않는다
   --render D  render_hwpx.py 쪽별 그림을 D 에 만든다(Node.js 18+ 필요). 그림은 직접 눈으로 본다.
+              모든 쪽을 한 장에 모은 D/pages-grid.png 도 만든다(Pillow 필요). 먼저 이 한 장으로
+              쪽 배치·빈 공간·표 넘침을 훑고, 이상한 쪽만 쪽별 그림으로 자세히 본다.
   --highlight T  --render 와 함께: 쪽 그림에서 글 T 를 형광펜으로 칠한다(여러 번 줄 수 있다).
               채운 값·고친 문구를 찾아 보기 쉽게 한다. 결과의 render 항목 highlights 에 찾은 수·쪽.
 
 표준 라이브러리만 쓴다(선택 점검이 부르는 도구는 각자의 의존성이 필요하다).
 출력: {"file", "ok", "errors": [check 오류], "placeholders": [채울 ○○ 문단], "alt_text": [설명을 확인할 그림·도형],
-       "required": [...], "advisory": [...]}
+       "forbidden": [남은 금지어], "residue": [남은 예시 값], "required": [...], "advisory": [...]}
 각 항목: {"name", "ok", "exit", "output"}; 도구가 없거나 실행하지 못하면 "error".
 """
 import json
@@ -63,16 +69,17 @@ def run_tool(name, script, *args):
 
 def parse_args(argv):
     opts = {"origin": None, "official": False, "letter": False, "review": False,
-            "writing": False, "render": None, "expected_pages": None, "highlight": []}
+            "writing": False, "render": None, "expected_pages": None, "highlight": [], "forbid": [],
+            "forbid_file": None}
     files = []
     it = iter(argv)
     for a in it:
-        if a in ("--origin", "--render", "--expected-pages", "--highlight"):
+        if a in ("--origin", "--render", "--expected-pages", "--highlight", "--forbid", "--forbid-file"):
             value = next(it, None)
             if value is None:
                 sys.exit(f"{a} 뒤에 값이 필요합니다.\n\n" + __doc__)
-            if a == "--highlight":
-                opts["highlight"].append(value)
+            if a in ("--highlight", "--forbid"):
+                opts[a[2:]].append(value)
             else:
                 opts[a[2:].replace("-", "_")] = value
         elif a in ("--official", "--letter", "--review", "--writing"):
@@ -100,7 +107,12 @@ def main():
 
     required = [run_tool("verify", "verify_hwpx.py", path),
                 run_tool("check", "check_hwpx.py", path, *([o["origin"]] if o["origin"] else []))]
-    advisory = []
+    forbid = [x for w in o["forbid"] for x in ("--forbid", w)]
+    if o["forbid_file"]:
+        forbid += ["--forbid-file", o["forbid_file"]]
+    residue = run_tool("forbid" if forbid else "residue", "residue_check.py", path, *forbid)
+    (required if forbid else []).append(residue)
+    advisory = [] if forbid else [residue]
     if o["official"]:
         advisory.append(run_tool("official", "gonmun_lint.py", "--hwpx", path, "--format", "json"))
         if o["letter"] and not o["review"]:      # --review 가 있으면 그 안의 official 점검이 --letter 로 한 번만 돈다
@@ -118,7 +130,7 @@ def main():
         extra = ["--expected-pages", o["expected_pages"]] if o["expected_pages"] else []
         for mark in o["highlight"]:
             extra += ["--highlight", mark]
-        advisory.append(run_tool("render", "render_hwpx.py", path, "--output-dir", o["render"], *extra))
+        advisory.append(run_tool("render", "render_hwpx.py", path, "--output-dir", o["render"], "--grid", *extra))
 
     lines = required[1].get("output", "").splitlines()
     start = next((i + 1 for i, line in enumerate(lines) if line.startswith("채울 곳(○○)")), len(lines))
@@ -126,8 +138,10 @@ def main():
     alt_text = [line.strip()[2:] for line in lines if line.startswith("  * ")]
     errors = [line[len("오류:"):].strip() for line in lines if line.startswith("오류:")]
     ok = all(e["ok"] for e in required)
+    found = residue.get("report", {})
     report = {"file": path, "ok": ok, "errors": errors, "placeholders": placeholders,
-              "alt_text": alt_text, "required": required, "advisory": advisory}
+              "alt_text": alt_text, "forbidden": found.get("forbidden", []), "residue": found.get("residue", []),
+              "required": required, "advisory": advisory}
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if ok else 1
 

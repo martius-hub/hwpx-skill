@@ -25,6 +25,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+import zip_gate
 from collections import Counter
 
 import doc_lines
@@ -54,7 +55,7 @@ class Exporter:
     def __init__(self, path, assets=None, link_base="."):
         self.path = path
         self.link_base = link_base
-        self.z = zipfile.ZipFile(path)
+        self.z = zip_gate.open_zip(path)
         self.assets = assets
         self.saved = {}
         head = ET.fromstring(self.z.read("Contents/header.xml"))

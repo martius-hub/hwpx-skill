@@ -7,6 +7,7 @@ Usage:
   python3 verify_hwpx.py FILE.hwpx
 """
 import sys, zipfile
+import zip_gate
 import xml.etree.ElementTree as ET
 
 from hwpx_common import t_preview_text, utf8_stdio
@@ -24,12 +25,9 @@ def main():
     path = sys.argv[1]
     errors = []
     try:
-        z = zipfile.ZipFile(path)
+        z = zip_gate.open_zip(path)
     except Exception as e:
         sys.exit(f"NOT A VALID HWPX: cannot open as zip: {e}")
-    bad = z.testzip()
-    if bad:
-        errors.append(f"corrupt zip entry: {bad}")
     names = z.namelist()
     for req in REQUIRED:
         if req not in names:

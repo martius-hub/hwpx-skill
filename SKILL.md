@@ -132,6 +132,9 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 - 라벨 칸이 아니라 그 옆 빈칸 주소에 넣는다(후보는 `preview`, [양식 사전점검](references/form-preflight.md)).
 - 없는 주소·키가 있으면 아무것도 저장하지 않고 exit 2. `inspect`와 찾지 못한 키의 비슷한 문단 제안은 묶음 빈칸·탭 뒤 글까지 본다.
 - 명단·목록이 양식 표의 행보다 많으면 map에 `"rows": {"S0.T1": {"after": 2, "values": [["2", "김철수"], ...]}}`를 넣는다. R2 행을 본떠 아래에 행을 더한다(세로 합친 칸이 걸치면 exit 2).
+- **이미 글자가 있는 표 칸은 덮어쓰지 않는다**(라벨·예시 값·작년 값 보호, exit 2). `○○`·밑줄·`   년   월   일`·단위·`(인)`만 있는 칸과 `예)`로 시작하거나 색·기울임으로 쓴 안내문은 그대로 채운다. 일부러 바꾸면 `"overwrite": ["S0.T0.R1.C1"]`(또는 `true`).
+- 색·기울임 안내문 자리에 쓴 값은 글꼴·크기·굵기는 두고 검정·바로 선 글자로 바뀐다(`"keep_guide_style": true`면 그대로).
+- 동의서·신청서의 `□`는 `"checkboxes": {"S0.T2.R1.C1": "동의함"}`으로 그 글 앞(없으면 뒤)의 상자 하나를 제자리에서 `☑`로 바꾼다. 상자가 하나뿐이면 `true`.
 
 **`fill_fields_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx values.json`**
 
@@ -150,17 +153,18 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 ### 검증 (전달 전에 반드시)
 
 ```bash
-python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--letter]] [--review] [--writing] [--render out/ [--highlight 글 ...]]
+python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--letter]] [--review] [--writing] [--render out/ [--highlight 글 ...]] [--forbid 글 ...]
 ```
 
 - **`"ok": true`여야 전달한다.** 실패 이유는 `errors`, 남은 `○○`는 `placeholders`. 템플릿의 `{{…}}`가 남아 있으면 실패한다.
 - 설명(대체텍스트)이 비었거나 "그림입니다."뿐인 그림·도형은 `alt_text`에 나온다(실패는 아님). 한글의 개체 설명문에 무엇을 보여 주는 그림인지 적는다.
 - 양식을 채웠으면 `--origin`으로 서식·표 구조가 바뀌지 않았는지 꼭 비교한다.
+- 작년 문서를 복제해 고쳤으면 남으면 안 되는 글을 `--forbid 2025년 --forbid 김전임`(또는 `--forbid-file 목록.json`)으로 준다. 본문·표·머리말·꼬리말·문서 정보·미리보기 글 어디든 남아 있으면 `ok`가 false이고 `forbidden`에 자리가 나온다. `□□`·`OOO`·`(예시)`·`YYYY` 같은 잔존 예시는 늘 `residue`에 참고로 나온다.
 - 다음은 참고(`advisory`)이며 `ok`를 바꾸지 않는다.
   - `--official`: 공문 표기·요일·금액 한글 병기·맞춤법
-  - `--review`: 구조·수치·개인정보·예산 식과 표 합계
+  - `--review`: 구조·수치·개인정보·예산 식과 표 합계, 표 병합 과다·빈 줄 연속·한컴 전용 글꼴·제목 줄 반복 누락(`layout_lint.py`)
   - `--writing`: 보고서·계획서의 AI 문체 상투어와 왜→무엇→어떻게 구성. 새로 쓴 보고서·계획서는 이 error를 고쳐서 전달한다([보고서 검수](references/tools.md#보고서-검수-윤문구성예산수치), [구성 뼈대](references/gongmun.md#보고서계획서-구성-왜--무엇을--어떻게)).
-  - `--render`: 쪽별 그림
+  - `--render`: 쪽별 그림과 모든 쪽을 한 장에 모은 `pages-grid.png`(먼저 이 한 장으로 훑는다)
 - 사용자가 준 문장이나 양식 원래 표기에서 나온 지적은 고치지 말고 알리기만 한다.
 - 표·도식이 있거나 쪽 수가 중요하면 `--render`로 쪽별 PNG를 직접 본다. rhwp 렌더는 근사치이며 최종 확인은 한컴에서 한다.
 - 양식을 채웠거나 `patch_hwpx.py`로 고쳤으면 `--render out/ --highlight 홍길동 --highlight "2026. 12. 10."`처럼 넣은 값을 형광펜으로 칠해 자리를 확인한다. 결과의 `highlights.missing`(찾지 못한 차례 번호)이 비어 있어야 한다.

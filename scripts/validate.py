@@ -18,6 +18,7 @@ import argparse
 import sys
 from pathlib import Path
 from zipfile import ZIP_STORED, BadZipFile, ZipFile
+import zip_gate
 
 from lxml import etree
 
@@ -44,7 +45,9 @@ def validate(hwpx_path: str) -> list[str]:
 
     # Check valid ZIP
     try:
-        zf = ZipFile(hwpx_path, "r")
+        zf = zip_gate.open_zip(hwpx_path)
+    except zip_gate.UnsafeArchive as e:
+        return [f"Unsafe or corrupt ZIP archive: {p}" for p in e.problems]
     except BadZipFile:
         return [f"Not a valid ZIP archive: {hwpx_path}"]
 

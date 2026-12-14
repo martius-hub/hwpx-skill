@@ -28,6 +28,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+import zip_gate
 
 import integrity
 from hwpx_common import blank_png, mask_value, png_size, preview_text, section_names, utf8_stdio, write_package
@@ -181,7 +182,7 @@ def main():
         print(__doc__.strip())
         return 0 if argv[:1] in (["-h"], ["--help"]) else 1
     cmd, src = argv[0], argv[1]
-    with zipfile.ZipFile(src) as z:
+    with zip_gate.open_zip(src) as z:
         names = z.namelist()
         data = {n: z.read(n) for n in names}
     secs = section_names(names)

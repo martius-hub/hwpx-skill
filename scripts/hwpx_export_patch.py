@@ -4,6 +4,7 @@ import os
 import re
 import tempfile
 import zipfile
+import zip_gate
 from pathlib import Path
 from typing import BinaryIO, Mapping, Sequence
 from xml.etree import ElementTree
@@ -142,7 +143,7 @@ def normalize_exported_hwpx(
     page_defs: Sequence[Mapping[str, int | bool]] | None = None,
 ) -> None:
     _ = source_file.seek(0)
-    with zipfile.ZipFile(source_file, "r") as source:
+    with zip_gate.open_zip(source_file) as source:
         entries: list[tuple[zipfile.ZipInfo, bytes]] = []
         sections: list[bytes] = []
         names = set(source.namelist())

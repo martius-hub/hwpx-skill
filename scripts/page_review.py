@@ -19,6 +19,7 @@ from __future__ import annotations
 import html
 import re
 import zipfile
+import zip_gate
 from pathlib import Path
 
 PX_PER_MM = 96 / 25.4
@@ -37,7 +38,7 @@ TAIL_MAX_CHARS = 3
 
 def body_area(hwpx: Path) -> dict:
     """Body box of the first section in millimetres (top, bottom, left, right)."""
-    with zipfile.ZipFile(hwpx) as archive:
+    with zip_gate.open_zip(hwpx) as archive:
         section = archive.read("Contents/section0.xml").decode("utf-8")
     page = re.search(r'<hp:pagePr[^>]*width="(\d+)"[^>]*height="(\d+)"', section)
     margin = re.search(r"<hp:margin[^>]*/>", section)

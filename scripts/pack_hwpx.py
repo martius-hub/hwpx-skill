@@ -32,6 +32,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import zip_gate
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "gosu", "tools"))
@@ -184,7 +185,7 @@ def specimen(ref, roles):
 def scrub_package(path):
     """작성자·날짜 같은 문서 정보를 비운다."""
     from lxml import etree
-    with zipfile.ZipFile(path) as z:
+    with zip_gate.open_zip(path) as z:
         items = [(i, z.read(i.filename)) for i in z.infolist()]
     out = []
     for info, raw in items:
@@ -333,7 +334,7 @@ def render_guide(info, extra=""):
 
 def read_pack(pack):
     try:
-        z = zipfile.ZipFile(pack)
+        z = zip_gate.open_zip(pack)
         info = json.loads(z.read("pack.json"))
     except (OSError, KeyError, zipfile.BadZipFile, ValueError) as e:
         sys.exit(f"팩을 읽지 못했습니다: {pack} ({e})")

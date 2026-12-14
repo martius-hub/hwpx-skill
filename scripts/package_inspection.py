@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import re
 import zipfile
+import zip_gate
 from pathlib import Path
 from lxml import etree
 
@@ -40,7 +41,7 @@ def estimated_lines(advances, available):
 
 
 def inspect_package(path: Path) -> dict:
-    with zipfile.ZipFile(path) as archive:
+    with zip_gate.open_zip(path) as archive:
         names = archive.namelist()
         parser = etree.XMLParser(resolve_entities=False, no_network=True)
         header = etree.fromstring(archive.read("Contents/header.xml"), parser)

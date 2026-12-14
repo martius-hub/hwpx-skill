@@ -261,3 +261,15 @@ are adapted from that project's `tools/` at commit `58ba120` (MIT).
   commit `302e91e6` `src/hwpx/data/Skeleton.hwpx`, sha256
   `c91fb77a9933a3e5645a25778e2d2b99e98137ed99572a5d1dd29ef0c0fd4c98`). `scripts/make_hwpx.py`
   uses it as the document skeleton so that no network access is needed.
+
+## pblsketch/ieumoffice (ideas only)
+
+- Source: https://github.com/pblsketch/ieumoffice
+
+No code or text was copied. The following features were written from scratch after the
+corresponding features of that project: the in-place checkbox toggle, the overwrite guard and
+guide-text style reset in `scripts/fill_cells_hwpx.py`; the metered ZIP gate in
+`scripts/zip_gate.py`; the forbidden-word and leftover-example scan in
+`scripts/residue_check.py`; the table-merge, blank-run, Hancom-only-font and
+repeat-header hints in `scripts/layout_lint.py`; and the contact sheet of
+`scripts/render_hwpx.py --grid`.

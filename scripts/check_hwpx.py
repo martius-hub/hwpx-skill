@@ -5,12 +5,14 @@
 
 사용: python3 check_hwpx.py 파일.hwpx [원본.hwpx]
   원본을 함께 주면 글자 말고 바뀐 것(서식·표 구조)이 없는지도 비교한다.
+  fill_cells_hwpx.py 가 안내문 자리(색·기울임 글자)를 채우며 더한 검정·바로 선 글자 모양만은 허용한다.
 끝에 '확인 통과' 가 나오면 정상. 문제가 있으면 '오류:' 줄과 함께 종료 코드 1.
 """
 import re
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+import zip_gate
 
 from hwpx_common import MIMETYPE, alt_text_issues, section_names, t_preview_text, utf8_stdio
 
@@ -51,6 +53,62 @@ def structure(root):
     return out
 
 
+def _style_key(cp):
+    """안내문 서식 정규화가 바꾸는 것(번호·글자색·기울임)을 뺀 글자 모양 지문."""
+    import copy
+    c = copy.deepcopy(cp)
+    for k in ("id", "textColor"):
+        c.attrib.pop(k, None)
+    for it in c.findall(HH + "italic"):
+        c.remove(it)
+    return ET.tostring(c)
+
+
+def plain_twins(old_header, new_header):
+    """fill_cells_hwpx 의 안내문 서식 정규화가 header 에 더한 글자 모양만 다르면 {새 id: 지문}, 아니면 None.
+    새 글자 모양은 원본 것과 글자색(검정)·기울임(없음)만 달라야 한다."""
+    a, b = ET.fromstring(old_header), ET.fromstring(new_header)
+    old = {cp.get("id"): cp for cp in a.iter(HH + "charPr")}
+    keys = {_style_key(cp) for cp in old.values()}
+    holder = b.find(f".//{HH}charProperties")
+    if holder is None:
+        return None
+    twins = {}
+    for cp in list(holder.findall(HH + "charPr")):
+        if cp.get("id") in old:
+            continue
+        italic = cp.find(HH + "italic") is not None
+        if italic or (cp.get("textColor") or "").upper() != "#000000" or _style_key(cp) not in keys:
+            return None
+        twins[cp.get("id")] = _style_key(cp)
+        holder.remove(cp)
+    if not twins:
+        return None
+    old_holder = a.find(f".//{HH}charProperties")
+    holder.set("itemCnt", old_holder.get("itemCnt", ""))
+    return twins if ET.tostring(a) == ET.tostring(b) else None
+
+
+def same_structure(a_root, b_root, twins, old_keys):
+    """구조 지문을 비교하되, 글자 모양 번호가 원본 것의 검정·바로 선 짝(twins)으로 바뀐 run 은 같다고 본다."""
+    a, b = structure(a_root), structure(b_root)
+    if a == b:
+        return True
+    if not twins or len(a) != len(b):
+        return False
+    pat = re.compile(r"\('charPrIDRef', '([^']*)'\)")
+    for x, y in zip(a, b):
+        if x == y:
+            continue
+        ref_b = pat.search(y)
+        ref_a = pat.search(x)
+        if not (ref_a and ref_b and ref_b.group(1) in twins
+                and old_keys.get(ref_a.group(1)) == twins[ref_b.group(1)]
+                and pat.sub("", x) == pat.sub("", y)):
+            return False
+    return True
+
+
 def main():
     if sys.argv[1:] in (["-h"], ["--help"]):
         print(__doc__.strip())
@@ -59,13 +117,14 @@ def main():
         sys.exit(__doc__)
     path = sys.argv[1]
     try:
-        z = zipfile.ZipFile(path)
+        z = zip_gate.open_zip(path)
+    except zip_gate.UnsafeArchive as e:
+        for problem in e.problems:
+            err(problem)
+        sys.exit(1)
     except zipfile.BadZipFile:
         err("zip 파일이 아닙니다")
         sys.exit(1)
-    bad = z.testzip()
-    if bad:
-        err(f"손상된 항목: {bad}")
     infos = z.infolist()
     if not infos:
         err("zip 안에 파일이 없습니다")
@@ -155,7 +214,7 @@ def main():
         alt_issues += alt_text_issues(root)
 
     if len(sys.argv) == 3:
-        zo = zipfile.ZipFile(sys.argv[2])
+        zo = zip_gate.open_zip(sys.argv[2])
         from integrity import changed_entries
         diff, added, removed = changed_entries(sys.argv[2], path)
         stem = lambda n: n.rsplit(".", 1)[0]               # 그림 바꾸기는 확장자만 바꿔 다시 넣는다
@@ -166,13 +225,18 @@ def main():
         others = [n for n in diff + added if n not in secs and n != "Contents/header.xml"]
         if others:
             print("원본과 달라진 파일(본문·서식 밖):", ", ".join(others))
+        twins, old_keys = None, {}
         if "Contents/header.xml" in zo.namelist() and zo.read("Contents/header.xml") != z.read("Contents/header.xml"):
-            err("header.xml(서식 정의)이 원본과 다릅니다")
+            twins = plain_twins(zo.read("Contents/header.xml"), z.read("Contents/header.xml"))
+            if twins is None:
+                err("header.xml(서식 정의)이 원본과 다릅니다")
+            else:
+                old_keys = {cp.get("id"): _style_key(cp)
+                            for cp in ET.fromstring(zo.read("Contents/header.xml")).iter(HH + "charPr")}
+                print(f"안내문 자리를 검정·바로 선 글자로 바꾼 글자 모양 {len(twins)}개가 더해졌습니다(서식 정규화)")
         for s in secs:
             if s in zo.namelist():
-                a = structure(ET.fromstring(zo.read(s)))
-                b = structure(ET.fromstring(z.read(s)))
-                if a != b:
+                if not same_structure(ET.fromstring(zo.read(s)), ET.fromstring(z.read(s)), twins, old_keys):
                     err(f"{s}: 글자 말고 구조·서식이 원본과 달라졌습니다")
         zo.close()
     z.close()                    # 다 읽었다. Windows에서 파일 잠금을 바로 푼다

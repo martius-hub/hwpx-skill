@@ -74,6 +74,11 @@ class Regression(unittest.TestCase):
         data = self.dir / 'map.json'
         data.write_text(json.dumps({'cells': {address: '홍길동'}}), encoding='utf-8')
         filled = self.dir / 'filled.hwpx'
+        refused = run('fill_cells_hwpx.py', 'fill', doc, filled, data)    # 이미 글자가 있는 칸은 막는다
+        self.assertEqual(refused.returncode, 2, refused.stdout)
+        self.assertIn('overwrite', refused.stderr)
+        self.assertFalse(filled.exists())
+        data.write_text(json.dumps({'cells': {address: '홍길동'}, 'overwrite': [address]}), encoding='utf-8')
         self.run_ok('fill_cells_hwpx.py', 'fill', doc, filled, data)
         self.assertIn('홍길동', self.run_ok('verify_hwpx.py', filled))
         self.run_ok('check_hwpx.py', filled, doc)
@@ -689,7 +694,7 @@ class Regression(unittest.TestCase):
         listing = self.run_ok('fill_cells_hwpx.py', 'inspect', doc)
         address = re.search(r'^(\S+)\s+\[칸\] 빈칸$', listing, re.M).group(1)
         data, out = self.dir / 'map.json', self.dir / 'filled.hwpx'
-        data.write_text(json.dumps({'cells': {address: '첫째 줄\n둘째 줄\n셋째 줄'},
+        data.write_text(json.dumps({'cells': {address: '첫째 줄\n둘째 줄\n셋째 줄'}, 'overwrite': True,
                                     'replace': {'앵커 ○○': '앵커 홍길동'}}, ensure_ascii=False),
                         encoding='utf-8')
         self.run_ok('fill_cells_hwpx.py', 'fill', doc, out, data)
@@ -782,7 +787,7 @@ class Regression(unittest.TestCase):
         report = json.loads(self.run_ok('qa_hwpx.py', doc, '--official'))
         self.assertTrue(report['ok'])
         self.assertEqual([e['name'] for e in report['required']], ['verify', 'check'])
-        self.assertEqual([e['name'] for e in report['advisory']], ['official'])
+        self.assertEqual([e['name'] for e in report['advisory']], ['residue', 'official'])
         self.assertEqual(report['placeholders'], ['담당: ○○○'])
         result = run('qa_hwpx.py', doc, '--origin', other)   # 표가 없는 문서와 비교하면 구조가 다르다
         self.assertEqual(result.returncode, 1, result.stderr)
@@ -1018,7 +1023,7 @@ class Regression(unittest.TestCase):
         self.assertIn('2026. 12. 10. 14:00 ~ 16:00 ○○실', checked)    # 묶음 빈칸 뒤 ○○ 도 찾는다
         self.assertIn('2026. 12. 10.', self.run_ok('verify_hwpx.py', doc))
         report = json.loads(self.run_ok('qa_hwpx.py', doc, '--review', '--writing'))
-        self.assertEqual([e['name'] for e in report['advisory']], ['review', 'budget', 'numbers', 'slop', 'logic'])
+        self.assertEqual([e['name'] for e in report['advisory']], ['residue', 'review', 'budget', 'numbers', 'slop', 'logic'])
 
     def test_preview_normalized_labels(self):
         spec = self.dir / 'form.json'
