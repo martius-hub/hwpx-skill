@@ -16,6 +16,8 @@
         한글이 흐리게만 보이고 인쇄하지 않는다.
       - 바꾼 문단의 줄 배치 캐시(hp:linesegarray)를 지우고 미리보기(PrvText·PrvImage)를 새로 만든다.
 
+  --mask-values  inspect·fill 결과에 값 대신 글자 수만 보인다("[가림 3자]"). 개인정보를 채울 때 쓴다.
+
 채우지 않은 누름틀은 unfilled 로 알린다. 표 칸·○○ 글자는 fill_cells_hwpx.py, fill_hwpx.py 를 쓴다.
 누름틀 영역 찾기와 dirty 표시는 kordoc(MIT) src/form/click-here.ts 를 옮긴 것이다.
 """
@@ -28,7 +30,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 import integrity
-from hwpx_common import blank_png, png_size, preview_text, section_names, utf8_stdio, write_package
+from hwpx_common import blank_png, mask_value, png_size, preview_text, section_names, utf8_stdio, write_package
 
 FIELD_BEGIN = re.compile(r"<([A-Za-z0-9_]+:)?fieldBegin\b([^>]*?)(/?)>")
 TEXT_ELEMENT = re.compile(r"<([A-Za-z0-9_]+:)?t\b[^>]*/>|<([A-Za-z0-9_]+:)?t\b[^>]*>.*?</(?:[A-Za-z0-9_]+:)?t>", re.S)
@@ -172,7 +174,9 @@ def norm(name):
 def main():
     argv = sys.argv[1:]
     allow = "--allow-unmatched" in argv
-    argv = [a for a in argv if a != "--allow-unmatched"]
+    masked = "--mask-values" in argv
+    argv = [a for a in argv if a not in ("--allow-unmatched", "--mask-values")]
+    shown = mask_value if masked else (lambda v: v)
     if argv[:1] in (["-h"], ["--help"]) or not argv or len(argv) != {"inspect": 2, "fill": 4}.get(argv[0]):
         print(__doc__.strip())
         return 0 if argv[:1] in (["-h"], ["--help"]) else 1
@@ -187,7 +191,7 @@ def main():
             xml = data[n].decode("utf-8")
             for r in scan(xml):
                 fields.append({"name": r["name"], "placeholder": r["placeholder"],
-                               "value": region_text(xml[r["start"]:r["end"]]), "section": si})
+                               "value": shown(region_text(xml[r["start"]:r["end"]])), "section": si})
         print(json.dumps({"fields": fields}, ensure_ascii=False, indent=2))
         return 0
 
@@ -212,6 +216,8 @@ def main():
     missed = [k for k in raw if norm(k) not in present]
     unfilled = sorted({r["name"] for n in secs for r in scan(new_sections[n].decode("utf-8"))
                        if not region_text(new_sections[n].decode("utf-8")[r["start"]:r["end"]]).strip()})
+    if masked:
+        filled = [dict(f, value=mask_value(f["value"])) for f in filled]
     report = {"output": out, "filled": filled, "missed": missed, "unfilled": unfilled}
     if missed and not allow:
         report["saved"] = False

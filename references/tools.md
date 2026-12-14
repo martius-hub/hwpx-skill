@@ -21,11 +21,12 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,numbers,pri
 
 ```bash
 python3 scripts/redact_hwpx.py 문서.hwpx --dry-run [--names]       # 가릴 곳만 보기
-python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--rules rrn,phone,email,card,account,passport,driver,brn,name,address] [--mask ●]
+python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--rules rrn,phone,email,card,account,passport,driver,brn,crn,name,address] [--mask ●]
 ```
 
 - 서식을 그대로 두고 번호의 숫자·글자만 같은 수의 `●`로 바꾼다. 주민·외국인등록번호는 뒤 7자리, 전화는 가운데 자리, 전자우편은 첫 글자 뒤 로컬 부분, 카드는 가운데 8자리, 계좌는 끝 묶음 앞, 사업자번호는 뒤 5자리.
 - 본문·표·글상자·머리말·꼬리말·각주·메모, 문단 밖 글(문서 정보), 모든 속성값(누름틀 안내문, 하이퍼링크)을 본다. run이 갈라 놓은 번호도 문단 글을 이어서 찾는다. 본문을 고쳤으면 미리보기 글·그림은 새로 만든다. 본문은 그대로인데 옛 미리보기 글(`Preview/PrvText.txt`)에만 번호가 남은 문서는 미리보기 글을 직접 가린다(결과 `found`의 `entry`가 `Preview/PrvText.txt`).
+- `crn`(법인등록번호)은 등기로 공개되는 번호라 기본에서 빠져 있다. `--rules`에 넣으면 `법인(등록)번호` 이름표 옆에서 검증 숫자가 맞는 번호의 뒤 7자리를 가린다(`--rules rrn,phone,…,crn`처럼 다른 규칙과 함께 적는다).
 - `--names`(또는 `--rules`에 `name`·`address`)를 주면 사람 이름과 주소도 가린다. 기본은 꺼져 있다. 모양만으로는 사람 이름과 낱말이 갈리지 않아서, 문맥이 있을 때만 잡는다.
   - 이름: 아래 문맥이 있을 때만 잡고 성은 남긴다(`홍●●`, 겹성 `남궁●●`).
     - 이름표: `성명:`, `이름:`
@@ -48,7 +49,7 @@ python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--rules rrn
 
 고쳐서 새 파일로 저장하는 도구들은 저장 직후 결과를 원본과 바이트·구조로 견준다. 이런 도구들이다.
 - 채우기: `fill_hwpx.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`
-- 편집: `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`
+- 편집: `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `patch_hwpx.py`
 
 견주는 것은 네 가지다.
 - 원본 파일 목록과 순서가 그대로인가(도구가 일부러 더하거나 뺀 것만 다르다)
@@ -113,6 +114,27 @@ ops.json은 위에서부터 차례로 하고, 주소는 모두 원본 기준이�
 - `find`가 여러 문단에 맞거나 주소가 없으면 아무것도 저장하지 않고 exit 2.
 - kordoc(MIT) `src/roundtrip/structure-edit.ts`의 문단 추가·삭제 규칙을 옮겼다.
 
+## 견본 문서를 글로 뽑아 고쳐 넣기: scripts/patch_hwpx.py
+
+```bash
+python3 scripts/patch_hwpx.py export 문서.hwpx 편집.md          # 주소 표지를 단 편집용 글
+python3 scripts/patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx --dry-run   # 바꿀 것만 보기
+python3 scripts/patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx
+```
+
+- 견본 문서 전체를 고쳐 쓸 때 쓴다(문구 몇 개만 바꾸면 `fill_hwpx.py`, 줄 몇 개만 더하면 `para_hwpx.py`).
+- `export`는 문단마다 `<!-- @S0.P3 -->`, 표 칸마다 `<!-- @S0.T0.R1.C2 칸 -->` 표지를 달고 그 아래에 글을 적는다(Markdown 이스케이프 없는 맨 글). 주소는 `fill_cells_hwpx.py inspect`·`para_hwpx.py --list`와 같다.
+- 편집 규칙:
+  - 표지 바로 아래 줄(빈 줄 전까지)이 그 문단의 글이다. 줄을 바꿔 적으면 문단 안 줄 나눔이다.
+  - 문단 표지 아래에 빈 줄을 두고 적은 줄은 그 문단 뒤에 더할 새 문단이다(한 줄 = 한 문단). `○ 새 항목`처럼 기호를 쓰면 같은 기호 문단의 서식을 본뜬다.
+  - 문단을 지우려면 표지 줄과 글을 함께 지운다.
+  - 칸 표지 아래 글 전체가 그 칸의 글이다. 칸은 지우지 못한다(글만 비운다).
+  - `고정` 표지(표·그림·글상자를 품은 문단, 빈 줄 나눔이 있는 문단)의 글은 고치지 않는다. 표 뒤에 문단을 넣으려면 그 표지 아래에 빈 줄을 두고 적는다.
+- 글 수정은 글자 단위로 견주어(difflib) 바뀐 조각만 바꾼다. 그대로인 글자는 원래 run(굵기·글꼴)을 지키고, 굵은 run 안에 넣은 글은 굵게 남는다. 탭·줄 나눔이 걸린 조각을 고치면 문단 글을 통째로 바꾸고(첫 run 서식) 결과 JSON의 `whole_text`에 알린다. 줄 끝 빈칸·끝 빈 줄만 다른 것은 바뀐 것으로 보지 않는다.
+- 문단 더하기·지우기는 `para_hwpx.py` ops로 바꿔 이어서 실행한다(결과 JSON의 `ops`·`para`). 표를 품은 문단 뒤에 더한 문단은 다음 글 문단 앞에 넣어 본뜰 서식을 찾는다.
+- 문제가 하나라도 있으면 아무것도 저장하지 않고 exit 2: 없는 주소, 지운 칸, 고친 고정 문단, 차례가 바뀌거나 두 번 나온 표지, export 뒤에 바뀐 원본(편집 글 머리의 sha256으로 확인).
+- 결과 확인은 `qa_hwpx.py 결과.hwpx`. 문단을 더하거나 지웠으면 구조가 바뀌므로 `--origin` 없이 본다. 글만 고쳤으면 `--origin 문서.hwpx`.
+
 ## 검증 도구를 따로 돌릴 때
 
 따로 돌릴 때는 `python3 scripts/verify_hwpx.py FILE.hwpx`(표준 라이브러리만)에서 `VALID HWPX`가 나와야 한다. zip 구조, mimetype(맨 앞·무압축), 필수 파트, XML 파싱, 본문 텍스트를 확인한다. 도식 문서는 `hwpx_diagrams.py`의 lint 결과도 함께 본다.
@@ -126,6 +148,7 @@ ops.json은 위에서부터 차례로 하고, 주소는 모두 원본 기준이�
 ```bash
 python3 scripts/export_md.py 문서.hwpx                          # 화면에 출력
 python3 scripts/export_md.py 문서.hwpx -o 문서.md --assets img --meta
+python3 scripts/export_md.py 검토본.hwpx --memos                # 한글 메모를 맨 끝 절로
 ```
 
 - 제목: 본문보다 25% 이상 큰 글자 문단을 크기 순서대로 `#`·`##`·`###`.
@@ -133,6 +156,7 @@ python3 scripts/export_md.py 문서.hwpx -o 문서.md --assets img --meta
 - 표: 합친 칸이 없으면 파이프 표, 있으면 `rowspan`·`colspan`을 살린 HTML `<table>`. 칸 안 여러 문단은 `<br>`.
 - 그림: `--assets`를 주면 그림 파일을 꺼내 `![설명](img/image1.png)`, 아니면 `[그림: 설명]`. 설명은 대체텍스트.
 - `--meta`: 문서 정보의 제목·요지·키워드를 YAML 머리글로.
+- `--memos`: 한글 메모(메모 넣기)를 맨 끝 `## 메모 (N)` 절에 `1. **쓴 사람** 「메모를 단 문구」: 메모 글` 꼴로 싣고, 맨 앞에 `<!-- 메모 N개 -->` 한 줄을 둔다. `memo_hwpx.py`로 단 검토 메모나 사람이 한글에서 단 메모를 돌려받아 읽을 때 쓴다. 메모 글은 본문에 섞지 않는다.
 - 머리말·꼬리말·쪽 번호·각주는 싣지 않는다. 글자 모양(색·글꼴)과 쪽 배치는 옮기지 않는다.
 - 내보낸 `.md`는 `make_hwpx_blocks.py 문서.md 새문서.hwpx`로 다시 만들 수 있다(이스케이프와 목록 안 항목 기호를 알아듣는다).
 

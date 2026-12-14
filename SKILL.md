@@ -47,7 +47,8 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 있는 문서에 항목 줄 더하기·지우기("○ 하나 더 넣어 줘"; 표·그림을 품은 문단은 바깥 글만 비우고 표 칸 글은 둔다) | `para_hwpx.py 문서.hwpx --list` → `para_hwpx.py 문서.hwpx 결과.hwpx ops.json` | `qa_hwpx.py 결과.hwpx` |
-| 양식(.hwpx)의 `○○` 같은 자리 표시 글자 바꾸기 | `fill_hwpx.py 양식.hwpx pairs.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
+| 견본 문서 전체를 고쳐 쓰기(문구 수정·표 칸·문단 더하기/지우기를 한 번에) | `patch_hwpx.py export 문서.hwpx 편집.md` → 글만 고침 → `patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
+| 양식(.hwpx)의 `○○` 같은 자리 표시 글자 바꾸기(같은 글자가 여러 곳이면 `occurrence`·`expect`) | `fill_hwpx.py 양식.hwpx pairs.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 양식의 빈 표 칸(라벨 옆 칸) 채우기 | `fill_cells_hwpx.py inspect` → `fill` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 누름틀(클릭하여 입력)이 있는 양식, 표준 기안문 서식 | `fill_fields_hwpx.py inspect` → `fill` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 구형 `.hwp` 양식 | `convert_hwp.py 양식.hwp` 후 위 채우기 | `qa_hwpx.py 양식.hwpx` |
@@ -56,7 +57,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 개인정보 번호를 가린 사본(밖으로 보내기 전, 본문이 그대로여도 옛 미리보기 글까지 가린다), 이름·주소까지면 `--names` | `redact_hwpx.py 문서.hwpx 가린본.hwpx [--names]` (먼저 `--dry-run`) | 결과 JSON `saved`·`remaining`, `qa_hwpx.py 가린본.hwpx --origin 문서.hwpx` |
 | "(인)" 자리에 도장·서명 그림 놓기 | `seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png` | `qa_hwpx.py 날인본.hwpx --render out/` |
 | 견본 문서의 로고·사진 바꾸기 | `image_hwpx.py list` → `replace` | `qa_hwpx.py 결과.hwpx --origin 원본.hwpx` |
-| `.hwpx`를 Markdown으로(위키·메일·다른 AI에 넘길 때) | `export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta]` | 결과 `.md`를 열어 표·항목 확인 |
+| `.hwpx`를 Markdown으로(위키·메일·다른 AI에 넘길 때), 돌려받은 검토본의 메모 읽기는 `--memos` | `export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta] [--memos]` | 결과 `.md`를 열어 표·항목 확인 |
 
 ### 같은 문서를 만드는 길이 여럿일 때
 

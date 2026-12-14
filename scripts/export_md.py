@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 r""".hwpx 를 Markdown 으로 내보낸다 (표준 라이브러리만).
 
-사용: python3 export_md.py 문서.hwpx [-o 문서.md] [--assets 그림폴더] [--meta]
+사용: python3 export_md.py 문서.hwpx [-o 문서.md] [--assets 그림폴더] [--meta] [--memos]
   -o        저장할 .md (없으면 화면에 출력)
   --assets  본문 그림을 이 폴더에 꺼내고 ![설명](폴더/파일) 로 잇는다(없으면 그림 자리만 적는다)
   --meta    문서 정보(제목·요지·키워드)를 맨 앞 YAML 머리글로 싣는다
+  --memos   한글 메모(메모 넣기)를 맨 끝 "## 메모 (N)" 절에 싣는다: 쓴 사람, 메모를 단 문구, 메모 글.
+            맨 앞에는 <!-- 메모 N개 --> 한 줄을 둔다(memo_hwpx.py 로 단 검토 메모를 돌려받아 읽을 때)
 
 옮기는 것
   제목       본문보다 25% 이상 큰 글자 문단은 크기 순서대로 #, ##, ### 제목
@@ -14,7 +16,7 @@ r""".hwpx 를 Markdown 으로 내보낸다 (표준 라이브러리만).
   표         합친 칸이 없으면 파이프 표, 있으면 rowspan·colspan 을 살린 HTML <table>
   그림       대체텍스트(개체 설명문)를 설명으로 쓴다. 한글 기본값("그림입니다.")이면 '그림'
   붙임·끝.   글자 그대로 둔다
-머리말·꼬리말·쪽 번호·각주는 싣지 않는다.
+머리말·꼬리말·쪽 번호·각주는 싣지 않는다. 메모는 --memos 일 때만 싣는다.
 """
 import argparse
 import html
@@ -225,6 +227,50 @@ class Exporter:
         out = ["<table>"] + [f"  <tr>{''.join(cs)}</tr>" for cs in rows if cs] + ["</table>"]
         return "\n".join(out)
 
+    # 메모 -----------------------------------------------------------------
+    def memos(self):
+        """[(쓴 사람, 메모를 단 문구, 메모 글)] — 문서 차례. 메모는 fieldBegin type="MEMO" 의 subList 에
+        글이 있고, 그 fieldBegin 과 fieldEnd(beginIDRef) 사이의 본문 글이 메모를 단 문구다."""
+        found, opened = [], {}
+
+        def body(field):
+            lines = []
+            for sl in field.findall(HP + "subList"):
+                for q in sl.iter(HP + "p"):
+                    lines.append(re.sub(r"[ \t 　]+", " ", "".join(t for t, _ in self._runs(q))).strip())
+            return "\n".join(x for x in lines if x)
+
+        def walk(el):
+            for ch in el:
+                if ch.tag == HP + "fieldBegin":
+                    if ch.get("type") == "MEMO":
+                        author = next((sp.text or "" for sp in ch.iter(HP + "stringParam")
+                                       if sp.get("name") == "Author"), "")
+                        entry = [author.strip(), [], body(ch)]
+                        found.append(entry)
+                        opened[ch.get("id")] = entry
+                    continue                         # 필드 안(메모 글)은 본문 글이 아니다
+                if ch.tag == HP + "fieldEnd":
+                    opened.pop(ch.get("beginIDRef"), None)
+                    continue
+                if ch.tag == HP + "t" and opened:
+                    parts = [ch.text or ""]
+                    for c in ch:
+                        if c.tag in doc_lines.SPACE_CONTROLS:
+                            parts.append(" ")
+                        parts.append(c.tail or "")
+                    for entry in opened.values():
+                        entry[1].append(map_pua("".join(parts)))
+                    continue
+                walk(ch)
+                if ch.tag == HP + "p":
+                    for entry in opened.values():
+                        entry[1].append(" ")
+
+        for root in self.roots:
+            walk(root)
+        return [(a, re.sub(r"\s+", " ", "".join(anchor)).strip(), text) for a, anchor, text in found]
+
     # 전체 -----------------------------------------------------------------
     def blocks(self):
         out = []
@@ -233,14 +279,17 @@ class Exporter:
                 self.block(p, out)
         return out
 
-    def markdown(self, meta=False):
+    def markdown(self, meta=False, memos=False):
         md = []
+        notes = self.memos() if memos else []
         if meta:
             info = read_doc_info(self.path)
             fm = [f"{k}: {yaml_str(v)}" for k, v in (("title", info["title"]), ("summary", info["summary"]),
                                                       ("keywords", info["keywords"])) if v]
             if fm:
                 md += ["---", *fm, "---"]
+        if notes:
+            md.append(f"<!-- 메모 {len(notes)}개: 맨 끝 '메모' 절 -->")
         prev = None
         stack = []      # 목록 단계: 한 번에 한 단계씩만 깊어진다(4칸 이상 들여 써서 코드 블록이 되지 않게)
         for kind, depth, text in self.blocks():
@@ -262,6 +311,15 @@ class Exporter:
             else:
                 md.append(text)
             prev = "list" if listy else kind
+        if memos:
+            md += ["", f"## 메모 ({len(notes)})", ""]
+            for i, (author, anchor, text) in enumerate(notes, 1):
+                who = f"**{esc_inline(author)}** " if author else ""
+                quoted = f"「{esc_inline(anchor)}」" if anchor else "(문구 없음)"
+                note = " / ".join(esc_inline(x) for x in text.split("\n")) or "(빈 메모)"
+                md.append(f"{i}. {who}{quoted}: {note}")
+            if not notes:
+                md.append("메모 없음")
         return "\n".join(md).strip("\n") + "\n"
 
 
@@ -283,13 +341,14 @@ def main():
     ap.add_argument("-o", "--output")
     ap.add_argument("--assets", help="그림을 꺼낼 폴더")
     ap.add_argument("--meta", action="store_true", help="문서 정보를 YAML 머리글로")
+    ap.add_argument("--memos", action="store_true", help="한글 메모를 맨 끝 '메모' 절로")
     args = ap.parse_args()
     try:
         base = os.path.dirname(os.path.abspath(args.output)) if args.output else os.getcwd()
         ex = Exporter(args.hwpx, args.assets, base)
     except (OSError, zipfile.BadZipFile, KeyError, ET.ParseError) as e:
         sys.exit(f"읽을 수 없는 .hwpx: {e}")
-    md = ex.markdown(meta=args.meta)
+    md = ex.markdown(meta=args.meta, memos=args.memos)
     if args.output:
         with open(args.output, "w", encoding="utf-8") as f:
             f.write(md)

@@ -4,9 +4,21 @@ SKILL.md의 요약을 넘는 동작·옵션을 정리한다.
 
 ## 양식 빈칸 채우기: scripts/fill_hwpx.py
 
-`python3 scripts/fill_hwpx.py INPUT.hwpx replacements.json OUTPUT.hwpx [--allow-unmatched]`
+`python3 scripts/fill_hwpx.py INPUT.hwpx replacements.json OUTPUT.hwpx [--allow-unmatched] [--mask-values]`
 
 replacements.json: `[["○○기관", "oo초등학교"], ...]`
+
+같은 글자가 여러 곳에 있으면(신청인·대리인 블록의 `성명: ○○○` 등) 쌍은 모두 바꾼다. 남의 칸을 덮어쓰지 않으려면 객체로 적는다.
+
+```json
+[{"find": "○○○", "replace": "홍길동", "occurrence": 0},
+ {"find": "대리인 성명: ○○○", "replace": "대리인 성명: 김영희", "expect": 1}]
+```
+
+- `occurrence`: 그 차례(0부터)의 일치 하나만 바꾼다. 차례는 문서 차례(구역 → 문단, 표 칸은 글 속 자리)이고, 앞 항목이 바꾼 뒤의 글에서 센다.
+- `expect`: 일치 수가 정확히 이만큼일 때만 바꾼다(앞 항목이 바꾼 뒤의 글에서 센다).
+- 어느 쪽이든 맞지 않으면 아무것도 저장하지 않고 exit 2, 결과 JSON의 `count_mismatch`에 실제 수가 나온다. `occurrence` 항목은 다른 일치를 일부러 남기므로 잔재 검사에서 뺀다. 결과의 `replaced`는 항목마다 실제로 바꾼 일치 수다.
+- `--mask-values`: 결과 JSON·오류 알림에 키·문서 글 대신 글자 수만 보인다(`"#0 [가림 3자]"`). 개인정보를 채울 때 AI 대화 기록에 값이 남지 않게 한다. `fill_cells_hwpx.py fill`, `fill_fields_hwpx.py inspect`·`fill`에도 같은 옵션이 있다.
 
 - 원본은 절대 덮어쓰지 않는다(INPUT ≠ OUTPUT).
 - 문단 전체 텍스트를 이어 붙여 치환하므로 한/글이 텍스트를 여러 run으로 쪼개 둔 경우에도 동작한다. `<hp:fwSpace/>`(고정폭 빈칸)·`<hp:tab/>`·`<hp:lineBreak/>` 같은 인라인 컨트롤 뒤의 글도 찾는다. 컨트롤은 글자 수 0으로 치므로 키는 `map_preflight.py dump`에 보이는 그대로 쓴다.
@@ -32,7 +44,7 @@ labels.json 형식과 후보를 자동으로 고르지 않는 경우는 [양식 
 map.json: `{"cells": {"S0.T0.R1.C1": "3학년 2반", "S0.P5": "문단 전체를 이 글로"}, "replace": {"○○○": "홍길동"}}`. 라벨 칸이 아니라 그 옆 빈칸 주소에 넣는다. 자리 표시 글자 치환만 할 때는 위의 `fill_hwpx.py`(치환 게이트·잔재 검사)를 먼저 쓴다.
 
 - 줄바꿈은 `\n`. 칸 문단에 한 줄씩 넣고, 문단보다 줄이 많으면 남는 줄은 마지막 문단 안에 줄 나눔(`hp:lineBreak`)으로 넣는다. 문단을 새로 만들지 않으므로 `check_hwpx.py 결과 원본` 구조 비교를 통과한다.
-- **게이트**: 없는 주소나 찾지 못한 `replace` 키가 하나라도 있으면 아무것도 저장하지 않고 exit 2(혼동 문자 때문이면 실제 글자를 알려 준다. 날짜·시간의 묶음 빈칸(`<hp:nbSpace/>`)이나 탭 뒤 글까지 이어서 비교하고, 비교 규칙은 `fill_hwpx.py`와 같다). 그래도 저장하려면 맨 뒤에 `--allow-unmatched`.
+- **게이트**: 없는 주소나 찾지 못한 `replace` 키가 하나라도 있으면 아무것도 저장하지 않고 exit 2(혼동 문자 때문이면 실제 글자를 알려 준다. 날짜·시간의 묶음 빈칸(`<hp:nbSpace/>`)이나 탭 뒤 글까지 이어서 비교하고, 비교 규칙은 `fill_hwpx.py`와 같다). 그래도 저장하려면 `--allow-unmatched`. `--mask-values`면 알림에 키·문서 글 대신 글자 수만 보인다.
 - 미리보기를 채운 글로 다시 만든다(`PrvText.txt`는 새 글, `PrvImage.png`는 같은 크기 흰 쪽). 원본 양식의 썸네일이 결과에 남지 않는다.
 - 바꾼 문단의 줄 배치 캐시만 지우고, 표·글상자를 품은 문단의 캐시는 둔다.
 

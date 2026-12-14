@@ -3,7 +3,8 @@
 redact_hwpx.py가 쓴다. kordoc(MIT) src/redact-rules.ts의 규칙을 간추려 옮겼다: 주민·외국인등록번호
 (생년월일 자리 검증), 전화(+82 포함), 전자우편, 카드(Luhn), 계좌(이름표 옆), 여권, 운전면허,
 사업자등록번호(검증 숫자). 이름·주소(name·address)는 pii_names.py에 있고, 무늬만으로는 잘못 가리는
-일이 많아 rules에 직접 넣었을 때만 찾는다.
+일이 많아 rules에 직접 넣었을 때만 찾는다. 법인등록번호(crn)도 등기로 공개되는 번호라 기본에서 빼고,
+rules에 넣었을 때만 "법인(등록)번호" 이름표 옆의 검증 숫자가 맞는 번호를 찾는다.
 
 각 규칙의 정규식에서 이름 그룹 `m`이 가릴 부분이다. 가릴 때는 그 안의 글자·숫자만 바꾸고
 붙임표·빈칸은 남긴다(전자우편은 로컬 부분을 통째로).
@@ -66,6 +67,15 @@ def _brn(m):
     return (10 - total % 10) % 10 == d[9]
 
 
+def _crn(m):
+    """법인등록번호 13자리 검증 숫자: 앞 12자리에 1,2를 번갈아 곱한 합으로 끝자리를 맞춘다."""
+    d = [int(c) for c in _digits(m.group("v"))]
+    if len(d) != 13 or _same(d):
+        return False
+    total = sum(a * (1 if i % 2 == 0 else 2) for i, a in enumerate(d[:12]))
+    return (10 - total % 10) % 10 == d[12]
+
+
 def _account(m):
     d = _digits(m.group("v"))
     return 10 <= len(d) <= 16 and not _same(d) and not re.fullmatch(r"\d+(?:-0+)+", m.group("v"))
@@ -81,6 +91,9 @@ def _email(m):
 
 # (규칙 id, 이름, 정규식, 검증 함수 또는 None)
 RULES = [
+    # 법인등록번호는 주민번호와 꼴(6-7)이 같아 이름표가 있을 때만, 주민번호 규칙보다 먼저 본다(opt-in).
+    ("crn", "법인등록번호",
+     re.compile(r"법\s*인\s*(?:등\s*록\s*)?번\s*호[^\n\d]{0,6}(?P<v>\d{6}\s{0,2}-?\s{0,2}(?P<m>\d{7}))(?![\w-])"), _crn),
     ("rrn", "주민·외국인등록번호",
      re.compile(r"(?<![\w-])(?P<front>\d{6})\s{0,2}-\s{0,2}(?P<back>(?P<m>[1-8]\d{6}))(?![\w])(?!-\d)"), _birth_ok),
     ("rrn", "주민·외국인등록번호(일부 가림)",
@@ -118,17 +131,18 @@ RULES = [
      re.compile(r"(?:계\s*좌(?:\s*번\s*호)?|입\s*금|예\s*금\s*주|은\s*행|농협|신협|수협|우체국|새마을금고|카카오뱅크|토스뱅크)"
                 r"[^\n\d]{0,12}(?P<v>(?P<m>\d{2,6}(?:[- ]\d{1,8}){0,2})[- ]\d{1,8})(?![\w-])"), _account),
 ]
-NUMBER_IDS = sorted({r[0] for r in RULES})
+OPT_IN_IDS = ["crn"]                 # rules에 직접 넣었을 때만 찾는 번호 규칙
+NUMBER_IDS = sorted({r[0] for r in RULES} - set(OPT_IN_IDS))
 NAME_IDS = ["address", "name"]
-RULE_IDS = NUMBER_IDS + NAME_IDS
+RULE_IDS = NUMBER_IDS + OPT_IN_IDS + NAME_IDS
 
 
 def find(text, rules=None, header=None):
     """글에서 찾은 개인정보: [(시작, 끝, 규칙 id, 이름, [가릴 (시작, 끝)])]. 겹치면 앞 규칙이 이긴다.
-    rules가 None이면 번호 규칙만. header는 표 칸 글일 때 그 열의 머리칸 글(이름 규칙이 쓴다)."""
+    rules가 None이면 기본 번호 규칙만(crn 같은 opt-in 규칙은 빼고). header는 표 칸 글일 때 그 열의 머리칸 글(이름 규칙이 쓴다)."""
     taken, out = [], []
     for rid, label, rx, check in RULES:
-        if rules is not None and rid not in rules:
+        if (rid not in rules) if rules is not None else rid in OPT_IN_IDS:
             continue
         for m in rx.finditer(text):
             if check is not None and not check(m):

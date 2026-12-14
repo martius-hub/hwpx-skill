@@ -11,6 +11,7 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
   - 항목 / * 항목   글머리 '-' 항목. 앞 공백 2칸마다 한 단계 깊게
   **굵게**          굵은 글자(문단 안 일부만)
   AI 채팅에서 붙여 넣은 흔적(폭 없는 공백, 【4:0†source】 인용 표시, \*\*이스케이프된 굵게\*\*)은 먼저 지운다
+  도구 조회 잔재(법령명 뒤 (282791)·(법령ID: …), DT_… 통계표 ID, 법정동코드 …, "○○ MCP 조회"의 MCP)도 지운다
   | 표 | 머리 |      파이프 표. 둘째 줄이 |---| 이면 첫 줄은 머리 행, :---: 은 가운데, ---: 은 오른쪽
                     칸 안의 | 는 \| 로, 칸 안 줄바꿈은 <br> 로 쓴다(칸 전체를 **…** 로 감싸면 굵게)
   <!-- pagebreak --> 또는 \newpage    쪽 나누기
@@ -131,9 +132,25 @@ def md_cell(c):
 # 생성형 AI 채팅창에서 붙여 넣은 원고의 흔적. kordoc(MIT) src/hwpx/paste-clean.ts를 옮겼다:
 # 폭 없는 공백·BOM(이모지를 잇는 \u200d는 남김), "【4:0†source】" 같은 인용 표시(†가 든 것만, 【붙임】은 남김),
 # 양쪽이 다 이스케이프된 굵게 짝 "\*\*강조\*\*". 숫자 각주 "[1]"과 코드 펜스 안은 건드리지 않는다.
+# 도구로 자료를 찾아 쓴 원고에 남는 내부 식별자도 지운다. 숫자만 든 괄호는 우편번호·금액·문서번호일 수
+# 있어, 식별자라는 문맥(법령명 바로 뒤, "법령ID"·"DT_"·"법정동코드" 같은 이름표, "MCP 조회")이 있을 때만:
+#   「개인정보 보호법」(282791) → 「개인정보 보호법」   (법령ID: 011357) → (지움)
+#   (통계청 KOSIS, DT_1B04005N) → (통계청 KOSIS)       (법정동코드 1168010100) → (지움)
+#   법제처 MCP 조회 결과 → 법제처 조회 결과           (… MCP 조회 …) 같은 괄호 안의 MCP도 같은 방식
 _INVISIBLE = re.compile("[\u200b\u200c\u2060\ufeff]")
 _CITATION = re.compile(r"[ \t]?【[^【】†\n]*†[^【】\n]*】")
 _ESCAPED_BOLD = re.compile(r"(?<![\\*])\\\*\\\*(?=[^\s\\*<])([^\\\n<]+?)(?<=[^\s\\*>])\\\*\\\*(?!\\\*)")
+# 법령명(「」·『』 또는 …법·령·규칙·조례) 바로 뒤의 6자리 법령ID·MST. 연월(202412)처럼 읽히는 수는 남긴다.
+_LAW_ID = re.compile(r"(?<=[」』법령칙례])[ \t]?\((?!(?:19|20)\d\d(?:0[1-9]|1[0-2])\))\d{6}\)")
+_LAW_ID_LABELED = re.compile(r"[ \t]?\((?:법령\s?(?:ID|일련번호)|법령일련번호|MST|lawId)\s*[:：=]?\s*\d{4,7}\)", re.I)
+# 이름표가 붙은 식별자(괄호 안에서 다른 말과 함께 있어도 그 조각만 지운다)
+_ID_TOKEN = re.compile(r"(?:\s*[,;]\s*|[ \t]?)(?:(?:통계표\s*|표\s*)?(?:ID|tblId)\s*[:：=]?\s*)?(?<![A-Za-z0-9])DT_[0-9A-Za-z_]+"
+                       r"|(?:\s*[,;]\s*|[ \t]?)(?:법정동|행정동|행정표준|지역)\s?코드\s*[:：=]?\s*\d{5,10}", re.I)
+# 지운 자리(\x00)로 비거나 쉼표로 시작하게 된 괄호, 줄 머리에서 지워져 남은 빈칸만 정리한다
+_CUT_PAREN = re.compile(r"[ \t]?\([\s\x00]*\x00[\s\x00]*\)|(?<=\()\x00+\s*[,;]\s*")
+_CUT_LEAD = re.compile(r"^(\s*)\x00+[ \t]*")
+# "OO MCP 조회", "MCP로 검색한" 의 MCP(도구 이름)만 지운다. 조회한 기관 이름은 출처라 남긴다.
+_MCP = re.compile(r"[ \t]?(?<![A-Za-z])MCP(?![A-Za-z])(?=\s?(?:로|으로|에서|를 통해|을 통해|를 써서)?\s?(?:조회|검색|호출|확인))")
 
 
 def clean_pasted(md):
@@ -155,6 +172,13 @@ def clean_pasted(md):
         line, b = _CITATION.subn("", line)
         line, c = _ESCAPED_BOLD.subn(r"**\1**", line)
         removed += a + b + c
+        ids = 0
+        for rx in (_LAW_ID, _LAW_ID_LABELED, _ID_TOKEN, _MCP):
+            line, n = rx.subn("\x00", line)
+            ids += n
+        if ids:
+            line = _CUT_LEAD.sub(r"\1", _CUT_PAREN.sub("", line)).replace("\x00", "")
+        removed += ids
         out.append(line)
     return "\n".join(out), removed
 
@@ -684,7 +708,12 @@ def main():
     if len(args) != (1 if print_spec else 2) or ((print_spec or title) and not is_md):
         sys.exit(__doc__)
     with open(args[0], encoding="utf-8-sig") as f:
-        spec = markdown_to_spec(f.read(), title) if is_md else json.load(f)
+        raw = f.read() if is_md else None
+        spec = markdown_to_spec(raw, title) if is_md else json.load(f)
+    if is_md:
+        removed = clean_pasted(raw)[1]
+        if removed:
+            print(f"붙여 넣은 흔적·내부 식별자 {removed}곳을 지웠습니다(--print-spec 으로 결과 확인).", file=sys.stderr)
     if summary is not None:
         spec["summary"] = summary
     if keywords is not None:

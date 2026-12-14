@@ -184,6 +184,13 @@ def is_pua(c):
     return 0xE000 <= o <= 0xF8FF or 0xF0000 <= o <= 0x10FFFD
 
 
+def mask_value(value):
+    """--mask-values 로 결과(콘솔·JSON)에 실제 값 대신 보일 글: 글자 수만 ("[가림 3자]").
+    개인정보를 채울 때 AI 대화 기록에 값이 남지 않게 한다. 빈 값은 그대로 빈 값."""
+    text = "" if value is None else str(value)
+    return f"[가림 {len(text)}자]" if text else text
+
+
 def fold(s):
     """비교용 정규화: NFC + 혼동 문자 접기 + 공백·글머리 글리프 제거."""
     import unicodedata

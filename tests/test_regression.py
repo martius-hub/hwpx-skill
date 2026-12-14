@@ -1690,3 +1690,157 @@ class Regression(unittest.TestCase):
         self.run_ok('make_hwpx_blocks.py', spec, out)
         info = read_doc_info(out)
         self.assertEqual((info['summary'], info['keywords']), ('한글 키 요지', '가, 나'))
+
+    def test_fill_hwpx_occurrence_expect_and_mask(self):
+        doc = self.make_spec_doc(['신청인 성명: ○○○', '대리인 성명: ○○○', {'table': {'rows': [['성명', '○○○']]}}])
+        data = self.dir / 'r.json'
+        out = self.dir / 'out.hwpx'
+        data.write_text(json.dumps([{'find': '○○○', 'replace': '홍길동', 'occurrence': 1}], ensure_ascii=False),
+                        encoding='utf-8')
+        report = json.loads(self.run_ok('fill_hwpx.py', doc, data, out))
+        self.assertEqual(report['replaced'], {'○○○': 1})
+        from doc_lines import lines
+        self.assertEqual(lines(str(out))[:2], ['신청인 성명: ○○○', '대리인 성명: 홍길동'])
+        # 사람 이름을 키로 쓰는 일은 흔하다: 값·키 대신 글자 수만 보인다
+        data.write_text(json.dumps([['신청인 성명: ○○○', '신청인 성명: 김영희'],
+                                    {'find': '○○○', 'replace': '이철수', 'expect': 2}], ensure_ascii=False),
+                        encoding='utf-8')
+        out2 = self.dir / 'out2.hwpx'
+        result = run('fill_hwpx.py', doc, data, out2, '--mask-values')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('김영희', result.stdout + result.stderr)
+        self.assertNotIn('○○○', result.stdout)
+        self.assertEqual(json.loads(result.stdout)['replaced'], {'#0 [가림 11자]': 1, '#1 [가림 3자]': 2})
+        self.assertEqual(lines(str(out2))[:2], ['신청인 성명: 김영희', '대리인 성명: 이철수'])
+        for entry, why in (({'find': '○○○', 'replace': 'x', 'expect': 1}, 'expect'),
+                           ({'find': '○○○', 'replace': 'x', 'occurrence': 3}, 'occurrence')):
+            with self.subTest(gate=why):
+                data.write_text(json.dumps([entry], ensure_ascii=False), encoding='utf-8')
+                bad = self.dir / f'bad-{why}.hwpx'
+                result = run('fill_hwpx.py', doc, data, bad)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertFalse(bad.exists())
+                self.assertEqual(json.loads(result.stdout)['count_mismatch']['○○○']['found'], 3)
+        preflight = run('map_preflight.py', 'check', doc, '--map', data)
+        self.assertEqual(preflight.returncode, 0, preflight.stderr)
+
+    def test_fill_mask_values_hides_personal_values(self):
+        src = SCRIPTS.parent / 'templates' / 'standard-forms' / 'gian.hwpx'
+        values = self.dir / 'v.json'
+        values.write_text(json.dumps({'제목': '홍길동 개인 요청'}, ensure_ascii=False), encoding='utf-8')
+        out = self.dir / 'f.hwpx'
+        report = self.run_ok('fill_fields_hwpx.py', 'fill', src, out, values, '--mask-values')
+        self.assertNotIn('홍길동', report)
+        self.assertEqual(json.loads(report)['filled'][0]['value'], '[가림 9자]')
+        fields = json.loads(self.run_ok('fill_fields_hwpx.py', 'inspect', out, '--mask-values'))['fields']
+        self.assertNotIn('홍길동', json.dumps(fields, ensure_ascii=False))
+        doc = self.make_example()
+        data = self.dir / 'map.json'
+        data.write_text(json.dumps({'replace': {'김민수 010-1234-5678': 'x'}}, ensure_ascii=False), encoding='utf-8')
+        result = run('fill_cells_hwpx.py', 'fill', doc, self.dir / 'c.hwpx', data, '--mask-values')
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn('김민수', result.stderr + result.stdout)
+        self.assertIn('[가림 17자]', result.stderr)
+
+    def test_pii_crn_is_opt_in(self):
+        import pii_rules
+        text = '법인등록번호: 110111-0006240, 법인번호 1101111234560'
+        self.assertEqual(pii_rules.find(text), [])                       # 기본 규칙에는 없다
+        self.assertNotIn('crn', pii_rules.NUMBER_IDS)
+        masked, found = pii_rules.mask_text(text, {'crn'})
+        self.assertEqual([h[2] for h in found], ['crn'])                 # 검증 숫자가 틀린 둘째 번호는 그대로
+        self.assertEqual(masked, '법인등록번호: 110111-●●●●●●●, 법인번호 1101111234560')
+        doc = self.make_spec_doc(['법인등록번호 110111-0006240'])
+        report = json.loads(self.run_ok('redact_hwpx.py', doc, '--dry-run', '--rules', 'crn,rrn'))
+        self.assertEqual([f['rule'] for f in report['found']], ['crn'])
+
+    def test_pasted_tool_residue(self):
+        from make_hwpx_blocks import clean_pasted
+        cases = {
+            '「개인정보 보호법」(282791)에 따라': '「개인정보 보호법」에 따라',
+            '개인정보 보호법 시행령(282791) 제3조': '개인정보 보호법 시행령 제3조',
+            '인구(통계청 KOSIS, DT_1B04005N) 현황': '인구(통계청 KOSIS) 현황',
+            '인구(DT_1B04005N, 통계청)': '인구(통계청)',
+            '통계표 ID: DT_1B04005N 기준': '기준',
+            '강남구 역삼동(법정동코드 1168010100) 일대': '강남구 역삼동 일대',
+            '법제처 MCP 조회 결과, 개정되었다': '법제처 조회 결과, 개정되었다',
+            '(국가법령정보 MCP로 검색)': '(국가법령정보로 검색)',
+            '(법령ID: 011357) 참조': '참조',
+        }
+        for before, after in cases.items():
+            with self.subTest(text=before):
+                self.assertEqual(clean_pasted(before)[0], after)
+        for keep in ('보고서(202412) 기준', '우편번호(04524) 참고', 'MCP 서버 구축 사업', '빈 괄호 () 유지',
+                     '「민법」(011357) 및 ()'.replace('(011357) ', '')):
+            with self.subTest(keep=keep):
+                self.assertEqual(clean_pasted(keep), (keep, 0))
+        self.assertEqual(clean_pasted('「민법」(011357) 및 ()')[0], '「민법」 및 ()')   # 지운 자리만 정리한다
+        self.assertEqual(clean_pasted('```\n(DT_1B04005N)\n```')[1], 0)          # 코드 펜스 안은 그대로
+        md = self.dir / 'a.md'
+        md.write_text('# 제목\n\n「민법」(011357) 기준\n', encoding='utf-8')
+        result = run('make_hwpx_blocks.py', md, self.dir / 'a.hwpx')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('1곳', result.stderr)
+
+    def test_export_markdown_memos(self):
+        doc = self.make_spec_doc(['신청인 성명: ○○○', {'table': {'rows': [['성명', '○○○']]}}])
+        memos = self.dir / 'm.json'
+        memos.write_text(json.dumps([{'anchor': '신청인 성명', 'text': '확인 필요\n서명 받기'},
+                                     {'anchor': '○○○', 'text': '칸 채울 것', 'occurrence': 1}],
+                                    ensure_ascii=False), encoding='utf-8')
+        out = self.dir / 'memo.hwpx'
+        self.run_ok('memo_hwpx.py', doc, out, memos, '--author', '김검토')
+        md = self.run_ok('export_md.py', out, '--memos')
+        self.assertTrue(md.startswith("<!-- 메모 2개: 맨 끝 '메모' 절 -->"), md)
+        self.assertIn('## 메모 (2)', md)
+        self.assertIn('1. **김검토** 「신청인 성명」: 확인 필요 / 서명 받기', md)
+        self.assertIn('2. **김검토** 「○○○」: 칸 채울 것', md)
+        self.assertEqual(md.count('확인 필요'), 1)                     # 메모 글은 본문에 섞이지 않는다
+        self.assertNotIn('메모', self.run_ok('export_md.py', out))     # --memos 없이는 싣지 않는다
+        self.assertIn('메모 없음', self.run_ok('export_md.py', doc, '--memos'))
+
+    def test_patch_hwpx_edit_insert_delete(self):
+        src = self.dir / 'doc.md'
+        src.write_text('# 운영 계획\n\n1. 목적: **학생 안전** 강화를 위한 점검\n\n- 1차 점검: 3월\n\n- 지울 문단\n\n'
+                       '| 구분 | 담당 |\n|---|---|\n| 총괄 | ○○○ |\n\n끝.\n', encoding='utf-8')
+        doc = self.dir / 'd.hwpx'
+        self.run_ok('make_hwpx_blocks.py', src, doc)
+        edit = self.dir / 'e.md'
+        export = json.loads(self.run_ok('patch_hwpx.py', 'export', doc, edit))
+        self.assertEqual(export['fixed'], ['S0.P4'])                      # 표를 품은 문단
+        same = self.dir / 'same.hwpx'
+        report = json.loads(self.run_ok('patch_hwpx.py', 'apply', doc, edit, same))
+        self.assertEqual((report['edited'], report['ops']), ([], []))     # 손대지 않으면 바뀌는 것이 없다
+        text = edit.read_text(encoding='utf-8')
+        text = text.replace('목적: 학생 안전 강화', '목적: 학생·교직원 안전 강화')
+        text = text.replace('- 1차 점검: 3월\n', '- 1차 점검: 3월 4일\n\n- 2차 점검: 5월\n- 3차 점검: 9월\n')
+        text = text.replace('<!-- @S0.P3 -->\n- 지울 문단\n\n', '')
+        text = text.replace('<!-- @S0.P4 고정 -->\n', '<!-- @S0.P4 고정 -->\n\n※ 담당자는 변경될 수 있음\n')
+        text = text.replace('<!-- @S0.T0.R1.C1 칸 -->\n○○○', '<!-- @S0.T0.R1.C1 칸 -->\n홍길동')
+        edit.write_text(text, encoding='utf-8')
+        out = self.dir / 'out.hwpx'
+        report = json.loads(self.run_ok('patch_hwpx.py', 'apply', doc, edit, out))
+        self.assertTrue(report['saved'], report)
+        self.assertEqual(report['edited'], ['S0.P1', 'S0.P2', 'S0.T0.R1.C1'])
+        self.assertEqual(report['whole_text'], [])
+        self.assertEqual(report['ops'][-1], {'delete': 'S0.P3'})
+        md = self.run_ok('export_md.py', out)
+        self.assertIn('**학생·교직원 안전**', md)                         # 굵은 run 안에 넣은 글은 굵게 남는다
+        self.assertEqual([x for x in md.split('\n') if x.strip()][2:], [
+            '\\- 1차 점검: 3월 4일', '\\- 2차 점검: 5월', '\\- 3차 점검: 9월',
+            '| 구분 | 담당 |', '|---|---|', '| 총괄 | 홍길동 |', '※ 담당자는 변경될 수 있음', '끝.'])
+        self.assertTrue(json.loads(self.run_ok('qa_hwpx.py', out))['ok'])
+        # 고칠 수 없는 것은 아무것도 저장하지 않는다
+        base = edit.read_text(encoding='utf-8')
+        for name, bad in (('cell', base.replace('<!-- @S0.T0.R0.C0 칸 -->\n구분\n', '')),
+                          ('unknown', base.replace('<!-- @S0.P5 -->', '<!-- @S0.P9 -->')),
+                          ('order', base.replace('<!-- @S0.P0 -->\n운영 계획\n', '').replace(
+                              '<!-- @S0.P5 -->', '<!-- @S0.P0 -->\n운영 계획\n\n<!-- @S0.P5 -->')),
+                          ('stale', base.replace(base.split('\n', 1)[0], '<!-- patch_hwpx sha256=' + '0' * 64))):
+            with self.subTest(bad=name):
+                bad_md = self.dir / f'{name}.md'
+                bad_md.write_text(bad, encoding='utf-8')
+                bad_out = self.dir / f'{name}.hwpx'
+                result = run('patch_hwpx.py', 'apply', doc, bad_md, bad_out)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertFalse(bad_out.exists())
