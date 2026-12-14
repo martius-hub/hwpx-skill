@@ -275,3 +275,6 @@ repeat-header hints in `scripts/layout_lint.py`; and the contact sheet of
 `scripts/render_hwpx.py --grid`. The press-release header-table exemption and the blank-run
 threshold in `scripts/layout_lint.py --ai-friendly` follow the measurements published in that
 project's `docs/plans/ai-friendly-docs.md` (sections 8.1 and 8.2); only the findings are cited.
+`scripts/replace_font.py`, the ambiguous-anchor refusal in `scripts/seal_hwpx.py` and
+`scripts/memo_hwpx.py`, and the lost-object check in `scripts/integrity.py` were likewise written from
+scratch after that project's `replace_font` operation and the safety rules of its `hwp apply` command.

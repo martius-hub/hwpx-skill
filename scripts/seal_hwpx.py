@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """한글 문서(.hwpx)의 "(인)" 같은 문구 위에 도장·서명 그림을 놓은 사본을 만든다 (표준 라이브러리만 사용).
 
-  python3 seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png [--anchor "(인)"] [--occurrence 0]
+  python3 seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png [--anchor "(인)"] [--occurrence N]
                        [--size-mm 15] [--mode auto|overlap|right] [--dx-mm 0] [--dy-mm 0]
 
 - 그림은 글 앞에 떠 있는 개체(글자처럼 취급 안 함, 글과 함께 움직이지 않음, 겹침 허용)로 놓는다.
@@ -14,6 +14,8 @@
   --dx-mm/--dy-mm로 보정한 뒤 qa_hwpx.py --render 로 눈으로 확인한다.
 - 그림은 BinData/imageN.확장자로 넣고 content.hpf에 올린다. 크기는 한 변(긴 쪽) --size-mm, 기본은
   글자 크기의 1.6배(7~18mm). 투명 배경 PNG를 권한다. 앵커를 찾지 못하면 저장하지 않고 exit 2.
+- 문구가 문서에 여러 번 있는데 --occurrence(0부터)를 주지 않으면, 자리마다 앞뒤 글을 보여 주고
+  저장하지 않는다(exit 2). 신청인·보증인처럼 "(인)"이 여럿인 양식에서 엉뚱한 자리에 찍지 않게 한다.
 - 도장 그림은 사용자가 준 것만 쓴다. 남의 도장·서명을 만들거나 바꾸지 않는다.
 """
 import json
@@ -150,8 +152,19 @@ def pic_xml(item, w, h, x, y, ids):
         '<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>도장</hp:shapeComment></hp:pic>')
 
 
+def ambiguous_places(hits, anchor, width=15):
+    """여러 자리에 맞은 문구: [{occurrence, section, context}] (앞뒤 글 width 자)."""
+    out = []
+    for k, hit in enumerate(hits):
+        name, text, at = hit[0], hit[4], hit[6]
+        before = text[max(0, at - width):at].lstrip()
+        after = text[at + len(anchor):at + len(anchor) + width].rstrip()
+        out.append({"occurrence": k, "section": name, "context": f"{before}[{anchor}]{after}"})
+    return out
+
+
 def parse_args(argv):
-    opts = {"anchor": "(인)", "occurrence": 0, "size-mm": None, "mode": "auto", "dx-mm": 0.0, "dy-mm": 0.0}
+    opts = {"anchor": "(인)", "occurrence": None, "size-mm": None, "mode": "auto", "dx-mm": 0.0, "dy-mm": 0.0}
     pos = []
     i = 0
     while i < len(argv):
@@ -169,7 +182,7 @@ def parse_args(argv):
         sys.exit(__doc__)
     if not opts["anchor"]:
         sys.exit("--anchor 는 빈 글자일 수 없습니다.")
-    if opts["occurrence"] < 0:
+    if opts["occurrence"] is not None and opts["occurrence"] < 0:
         sys.exit("--occurrence 는 0 이상이어야 합니다.")
     for key in ("size-mm", "dx-mm", "dy-mm"):
         v = opts[key]
@@ -192,26 +205,28 @@ def main():
     pkg = Package(src)
     heights, align = styles(pkg)
     anchor, want = opts["anchor"], opts["occurrence"]
-    seen, hit = 0, None
+    hits = []
     for name in pkg.sections():
         root = pkg.tree(name)
         parents = parents_of(root)
         for p in body_paragraphs(root, parents):
             text, locs = text_map(p)
             at = text.find(anchor)
-            while at >= 0 and hit is None:
-                if seen == want:
-                    hit = (name, root, parents, p, text, locs, at)
-                seen += 1
+            while at >= 0:
+                hits.append((name, root, parents, p, text, locs, at))
                 at = text.find(anchor, at + len(anchor))
-            if hit:
-                break
-        if hit:
-            break
+    if want is None and len(hits) > 1:
+        print(json.dumps({"saved": False,
+                          "error": f"'{anchor}' 문구가 문서에 {len(hits)}번 있어 어느 자리인지 정할 수 없음. "
+                                   "--occurrence 로 고르세요",
+                          "places": ambiguous_places(hits, anchor)}, ensure_ascii=False, indent=2))
+        return 2
+    hit = hits[want or 0] if len(hits) > (want or 0) else None
     if hit is None:
-        print(json.dumps({"saved": False, "error": f"'{anchor}' {want}번째를 찾지 못함(문서에 {seen}번 있음)"},
+        print(json.dumps({"saved": False, "error": f"'{anchor}' {want or 0}번째를 찾지 못함(문서에 {len(hits)}번 있음)"},
                          ensure_ascii=False, indent=2))
         return 2
+    want = want or 0
     name, root, parents, p, text, locs, at = hit
     t = locs[at][0] if locs[at] else next(loc[0] for loc in locs if loc)
     run = parents[t]

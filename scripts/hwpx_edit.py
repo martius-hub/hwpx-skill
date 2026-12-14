@@ -96,7 +96,7 @@ class Package:
                         if p and f"xmlns:{p}=" not in start)
         return (XML_DECL + s[:m.end()] + extra + s[m.end():]).encode("utf-8")
 
-    def save(self, out, refresh_preview=True):
+    def save(self, out, refresh_preview=True, may_drop=()):
         if os.path.exists(out) and os.path.samefile(out, self.path) \
                 or os.path.realpath(out) == os.path.realpath(self.path):
             sys.exit("원본과 다른 파일 이름으로 저장해 주세요.")
@@ -119,7 +119,7 @@ class Package:
         orig = [i.filename for i in self.zip.infolist()]
         integrity.guard(self.path, out, changed=set(self.data), text_only=self.text_only, attrs=self.text_attrs,
                         added=[n for n in self.names if n not in orig],
-                        removed=[n for n in orig if n not in self.names])
+                        removed=[n for n in orig if n not in self.names], may_drop=may_drop)
 
 
 def parents_of(root):

@@ -391,6 +391,87 @@ class AiFriendly(Base):
         self.assertTrue(report['ok'])                             # 참고용이라 ok 에 영향 없음
 
 
+class ReplaceFont(Base):
+    PRESS = Path(__file__).resolve().parents[1] / 'templates' / 'press-release.hwpx'
+
+    def faces(self, doc, lang='HANGUL'):
+        with zipfile.ZipFile(doc) as z:
+            from xml.etree import ElementTree as ET
+            head = ET.fromstring(z.read('Contents/header.xml'))
+        return [f.get('face') for ff in head.iter(HH + 'fontface') if ff.get('lang') == lang
+                for f in ff.findall(HH + 'font')]
+
+    def test_hangul_only_clears_layout_hint(self):
+        before = json.loads(self.run_ok('layout_lint.py', self.PRESS, '--json'))
+        self.assertTrue([f for f in before['findings'] if f['rule'] == 'hangul_only_font'])
+        out = self.dir / 'out.hwpx'
+        report = json.loads(self.run_ok('replace_font.py', self.PRESS, out, '--hangul-only'))
+        self.assertTrue(report['saved'])
+        self.assertIn({'from': '휴먼명조', 'to': '함초롬바탕'},
+                      [{k: c[k] for k in ('from', 'to')} for c in report['changes']])
+        after = json.loads(self.run_ok('layout_lint.py', out, '--json'))
+        self.assertFalse([f for f in after['findings'] if f['rule'] == 'hangul_only_font'])
+        self.run_ok('verify_hwpx.py', out)
+        with zipfile.ZipFile(self.PRESS) as a, zipfile.ZipFile(out) as b:   # header.xml 만 바뀐다
+            changed = [n for n in a.namelist() if a.read(n) != b.read(n)]
+        self.assertEqual(changed, ['Contents/header.xml'])
+
+    def test_map_rename_and_missing(self):
+        out = self.dir / 'out.hwpx'
+        self.run_ok('replace_font.py', self.PRESS, out, '--map', '휴먼명조=나눔명조')
+        faces = self.faces(out)
+        self.assertIn('나눔명조', faces)
+        self.assertNotIn('휴먼명조', faces)
+        missing = run('replace_font.py', self.PRESS, self.dir / 'no.hwpx', '--map', '없는글꼴=바탕')
+        self.assertEqual(missing.returncode, 2)
+        self.assertFalse((self.dir / 'no.hwpx').exists())
+        listing = json.loads(self.run_ok('replace_font.py', self.PRESS, '--list'))
+        self.assertIn('휴먼명조', [f['face'] for f in listing['fonts']])
+
+
+class EditSafety(Base):
+    def test_integrity_counts_objects(self):
+        import integrity
+        doc = self.make(['앞', {'table': {'rows': [['a', 'b']]}}, '뒤'])
+        out = self.dir / 'lost.hwpx'
+        with zipfile.ZipFile(doc) as z, zipfile.ZipFile(out, 'w') as w:
+            for info in z.infolist():
+                data = z.read(info)
+                if info.filename == 'Contents/section0.xml':
+                    data = re.sub(rb'<hp:tbl\b.*?</hp:tbl>', b'', data, flags=re.S)
+                w.writestr(info, data)
+        issues = integrity.compare(doc, out, changed={'Contents/section0.xml'})
+        self.assertIn('표가 없어짐: 원본 1개 → 결과 0개', issues)
+        self.assertEqual(integrity.compare(doc, out, changed={'Contents/section0.xml'}, may_drop=('tbl',)), [])
+
+    def test_seal_refuses_ambiguous_anchor(self):
+        from hwpx_common import blank_png
+        doc = self.make(['신청인 홍길동 (인)', '보증인 김보증 (인)'])
+        seal = self.dir / 'seal.png'
+        seal.write_bytes(blank_png(40, 40))
+        out = self.dir / 'sealed.hwpx'
+        result = run('seal_hwpx.py', doc, out, seal)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual([p['occurrence'] for p in report['places']], [0, 1])
+        self.assertIn('김보증 [(인)]', report['places'][1]['context'])
+        self.assertFalse(out.exists())
+        self.assertEqual(json.loads(self.run_ok('seal_hwpx.py', doc, out, seal, '--occurrence', '1'))['occurrence'], 1)
+
+    def test_memo_refuses_ambiguous_anchor(self):
+        doc = self.make(['예산 검토', '예산 확정'])
+        memos = self.dir / 'memos.json'
+        memos.write_text(json.dumps([{'anchor': '예산', 'text': '확인'}], ensure_ascii=False), encoding='utf-8')
+        out = self.dir / 'memo.hwpx'
+        result = run('memo_hwpx.py', doc, out, memos)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('2번 있어', result.stdout)
+        self.assertFalse(out.exists())
+        memos.write_text(json.dumps([{'anchor': '예산', 'text': '확인', 'occurrence': 1}], ensure_ascii=False),
+                         encoding='utf-8')
+        self.run_ok('memo_hwpx.py', doc, out, memos)
+
+
 class Grid(Base):
     @unittest.skipUnless(shutil.which('node'), 'Node.js 없음')
     def test_render_grid(self):

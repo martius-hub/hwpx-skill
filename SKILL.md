@@ -50,6 +50,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 있는 문서에 항목 줄 더하기·지우기("○ 하나 더 넣어 줘") | `para_hwpx.py 문서.hwpx --list` → `para_hwpx.py 문서.hwpx 결과.hwpx ops.json` | `qa_hwpx.py 결과.hwpx` |
 | 견본 문서 전체를 고쳐 쓰기(문구·표 칸·문단을 한 번에) | `patch_hwpx.py export 문서.hwpx 편집.md` → 글만 고침 → `patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | "(인)" 자리에 도장·서명 그림 놓기 | `seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png` | `qa_hwpx.py 날인본.hwpx --render out/` |
+| 한컴 전용 글꼴(휴먼명조·한양신명조 등)을 다른 프로그램에서도 같은 글꼴로 | `replace_font.py 문서.hwpx 결과.hwpx --hangul-only` 또는 `--map "휴먼명조=함초롬바탕"` | `layout_lint.py 결과.hwpx`, `qa_hwpx.py 결과.hwpx` |
 | 견본 문서의 로고·사진 바꾸기 | `image_hwpx.py list` → `replace` | `qa_hwpx.py 결과.hwpx --origin 원본.hwpx` |
 
 **점검·내보내기**

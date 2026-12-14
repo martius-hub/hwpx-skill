@@ -3,7 +3,8 @@
 
   python3 memo_hwpx.py 문서.hwpx 검토본.hwpx memos.json [--author 검토자]
       memos.json: [{"anchor": "찾을 문구", "text": "메모 글", "occurrence": 0}, ...]
-      occurrence는 같은 문구가 여럿일 때 몇 번째(0부터)인지. 메모 글의 \\n은 메모 안 줄이 된다.
+      occurrence는 같은 문구가 여럿일 때 몇 번째(0부터)인지. 문구가 여러 번 있는데 occurrence가 없으면
+      자리마다 앞뒤 글을 보여 주고 저장하지 않는다(exit 2). 메모 글의 \\n은 메모 안 줄이 된다.
 
   python3 memo_hwpx.py 문서.hwpx 검토본.hwpx --lint [--writing] [--author 검토자]
       gonmun_lint.py(공문 표기)의 지적을 그 문구에 메모로 단다. --writing이면 slop_lint.py(AI 문체
@@ -88,24 +89,31 @@ class Document:
             root = pkg.tree(name)
             self.secs.append((name, root, parents_of(root)))
 
-    def locate(self, anchor, occurrence):
-        """(구역 이름, 루트, 부모 표, 문단, 시작 글자) 또는 (None, 찾은 수)."""
-        seen = 0
+    def locate(self, anchor):
+        """문구가 맞은 자리 [(구역 이름, 루트, 부모 표, 문단, 시작 글자, 문단 글)]."""
+        hits = []
         for name, root, parents in self.secs:
             for p in body_paragraphs(root, parents):
                 text, _ = text_map(p)
                 at = text.find(anchor)
                 while at >= 0:
-                    if seen == occurrence:
-                        return (name, root, parents, p, at), seen
-                    seen += 1
+                    hits.append((name, root, parents, p, at, text))
                     at = text.find(anchor, at + len(anchor))
-        return None, seen
+        return hits
 
     def add(self, anchor, text, occurrence, fid, num, author, now):
-        hit, seen = self.locate(anchor, occurrence)
-        if hit is None:
-            return f"'{anchor}' {occurrence}번째를 찾지 못함(문서에 {seen}번 있음)"
+        hits = self.locate(anchor)
+        if occurrence is None and len(hits) > 1:
+            places = []
+            for k, (name, _r, _pa, _p, at, full) in enumerate(hits):
+                places.append(f"{k}: {full[max(0, at - 15):at].lstrip()}[{anchor}]"
+                              f"{full[at + len(anchor):at + len(anchor) + 15].rstrip()}")
+            return (f"'{anchor}' 문구가 문서에 {len(hits)}번 있어 어느 자리인지 정할 수 없음. "
+                    f"occurrence(0부터)로 고르세요: " + " / ".join(places))
+        occurrence = occurrence or 0
+        if occurrence >= len(hits):
+            return f"'{anchor}' {occurrence}번째를 찾지 못함(문서에 {len(hits)}번 있음)"
+        hit = hits[occurrence][:5]
         name, root, parents, p, at = hit
         full, locs = text_map(p)
         end_pt = cut_point(locs, at + len(anchor), len(full))
@@ -195,6 +203,9 @@ def main():
         if not isinstance(ops, list) or not all(isinstance(o, dict) and o.get("anchor") and o.get("text")
                                                 for o in ops):
             sys.exit('memos.json은 [{"anchor": "문구", "text": "메모 글"}] 목록이어야 합니다.')
+        if any(o.get("occurrence") is not None and (isinstance(o["occurrence"], bool)
+               or not isinstance(o["occurrence"], int) or o["occurrence"] < 0) for o in ops):
+            sys.exit("occurrence 는 0 이상의 정수여야 합니다.")
     pkg = Package(src)
     doc = Document(pkg)
     num = 0
@@ -205,14 +216,15 @@ def main():
     now = datetime.datetime.now(datetime.timezone.utc)
     placed, missed = [], []
     for op in ops:
-        err = doc.add(op["anchor"], str(op["text"]), int(op.get("occurrence", 0)), fid, num + 1,
+        occurrence = op.get("occurrence")
+        err = doc.add(op["anchor"], str(op["text"]), None if occurrence is None else int(occurrence), fid, num + 1,
                       op.get("author", author), now)
         if err:
             missed.append(err)
             continue
         num += 1
         fid += 1
-        placed.append({"anchor": op["anchor"], "occurrence": int(op.get("occurrence", 0)), "number": num})
+        placed.append({"anchor": op["anchor"], "occurrence": int(occurrence or 0), "number": num})
     report = {"output": out, "placed": placed}
     if missed and not use_lint:
         report.update({"missed": missed, "saved": False})
