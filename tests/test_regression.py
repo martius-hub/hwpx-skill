@@ -1,5 +1,6 @@
 import html
 import importlib.util
+import io
 import hashlib
 import json
 import os
@@ -1799,6 +1800,77 @@ class Regression(unittest.TestCase):
         self.assertEqual(md.count('확인 필요'), 1)                     # 메모 글은 본문에 섞이지 않는다
         self.assertNotIn('메모', self.run_ok('export_md.py', out))     # --memos 없이는 싣지 않는다
         self.assertIn('메모 없음', self.run_ok('export_md.py', doc, '--memos'))
+
+    def make_agency_doc(self, name, title_size):
+        spec = self.dir / f'{name}.json'
+        spec.write_text(json.dumps({'page_number': True, 'blocks': [
+            {'text': f'2026년 사업 {name} 결과 보고', 'align': 'center', 'size': title_size, 'bold': True, 'font': 1},
+            {'text': '2026. 12. 4.(금) 평생학습과', 'align': 'right', 'size': 11},
+            {'blank': 1},
+            {'text': [{'text': '□ '}, {'text': '(목적) ', 'bold': True}, {'text': f'시민 독서 습관 {name}'}]},
+            {'text': 'ㅇ 참여 시민 380명', 'level': 1},
+            {'text': '※ 세부 내용은 붙임 참고', 'size': 10},
+            {'table': {'header_row': True, 'rows': [['구분', '신청', '참여'], ['1주차', '380', '341'], ['계', '380', '341']]}},
+            '붙임 1. 완주자 현황 1부.  끝.']}, ensure_ascii=False), encoding='utf-8')
+        doc = self.dir / f'{name}.hwpx'
+        self.run_ok('make_hwpx_blocks.py', spec, doc)
+        # 개인정보가 든 머리말을 넣는다
+        header = ('<hp:ctrl><hp:header id="1" applyPageType="BOTH"><hp:subList id="" textDirection="HORIZONTAL" '
+                  'lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="42520" '
+                  'textHeight="4252" hasTextRef="0" hasNumRef="0"><hp:p id="0" paraPrIDRef="0" styleIDRef="0" '
+                  'pageBreak="0" columnBreak="0" merged="0"><hp:run charPrIDRef="0"><hp:t>담당 연락처 010-1234-5678 '
+                  'reader@example.go.kr</hp:t></hp:run></hp:p></hp:subList></hp:header></hp:ctrl>')
+        with zipfile.ZipFile(doc) as z:
+            items = [(i, z.read(i.filename)) for i in z.infolist()]
+        with zipfile.ZipFile(doc, 'w') as z:
+            for info, raw in items:
+                if info.filename == 'Contents/section0.xml':
+                    raw = raw.replace(b'</hp:secPr>', b'</hp:secPr>' + header.encode(), 1)
+                z.writestr(info, raw, zipfile.ZIP_STORED if info.filename == 'mimetype' else zipfile.ZIP_DEFLATED)
+        return doc
+
+    def test_pack_hwpx_majority_style(self):
+        odd = self.make_agency_doc('odd', 16)          # 제목만 작은 문서를 맨 앞에
+        docs = [odd, self.make_agency_doc('a', 18), self.make_agency_doc('b', 18)]
+        pack = self.dir / '평생학습과.kpack'
+        self.assertNotEqual(run('pack_hwpx.py', 'build', pack, docs[0]).returncode, 0)    # 한 편은 안 된다
+        out = json.loads(self.run_ok('pack_hwpx.py', 'build', pack, *docs, '--name', '평생학습과'))
+        self.assertEqual(out['documents']['문서1'], 'odd.hwpx')
+        self.assertNotEqual(out['base'], '문서1')
+        self.assertEqual(out['roles']['title'], '2/3')
+        self.assertEqual(out['lost_in_sample'], [])
+        self.assertEqual(out['masked_in_header_footer'], 2)
+        info = json.loads(self.run_ok('pack_hwpx.py', 'info', pack))
+        self.assertEqual(info['roles']['title']['style']['size'], 18)
+        self.assertEqual([(d['document'], d['role']) for d in info['deviations']], [('문서1', 'title')])
+        self.assertEqual(info['dates'], {'YYYY. M. D.(요일)': 3})
+        self.assertEqual(info['ends_with_kkeut'], 3)
+        with zipfile.ZipFile(pack) as z:
+            raw = b''.join(z.read(n) for n in z.namelist())
+            with z.open('sample.hwpx') as f:
+                sample = zipfile.ZipFile(io.BytesIO(f.read()))
+        for secret in ('odd.hwpx', '1234-5678', 'reader@', '시민 독서 습관', '완주자', '380'):
+            self.assertNotIn(secret.encode(), raw)
+        body = b''.join(sample.read(n) for n in sample.namelist() if n.startswith(('Contents/', 'Preview/PrvText')))
+        for secret in ('1234-5678', 'reader@', '시민 독서', '완주자', '341'):
+            self.assertNotIn(secret.encode('utf-8'), body)
+            self.assertNotIn(secret.encode('utf-16-le'), body)
+        guide = self.run_ok('pack_hwpx.py', 'info', pack, '--guide')
+        self.assertIn('평생학습과 작성 요령', guide)
+        self.assertIn('문서1 제목: 크기 16pt(다수 18pt)', guide)
+        content = self.dir / 'content.txt'
+        content.write_text('# 2027년 독서 마라톤 계획\n> 2027. 1. 5.(화) 평생학습과\n\n□ (목적) 새 계획\nㅇ 대상 500명\n'
+                           '| 구분 | 신청 | 참여 |\n| 1주차 | 10 | 9 |\n붙임 1. 세부 계획 1부.  끝.\n', encoding='utf-8')
+        result = self.dir / 'result.hwpx'
+        self.run_ok('pack_hwpx.py', 'write', pack, content, result)
+        self.run_ok('verify_hwpx.py', result)
+        text = self.run_ok('export_md.py', result)
+        self.assertIn('2027년 독서 마라톤 계획', text)
+        self.assertIn('새 계획', text)
+        shown = self.run_ok('like_hwpx.py', result, '--show')
+        self.assertRegex(shown, r'제목\s+1개\s+\S+ 18pt center')
+        self.assertNotEqual(run('pack_hwpx.py', 'write', pack, content, pack).returncode, 0)
+        self.assertNotEqual(run('pack_hwpx.py', 'info', content).returncode, 0)
 
     def test_patch_hwpx_edit_insert_delete(self):
         src = self.dir / 'doc.md'
