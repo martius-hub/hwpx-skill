@@ -97,6 +97,7 @@ scripts/
   finalize_hwpx.py        생성·치환 후 최종 품질 점검(구조/레이아웃/표기)
   fix_namespaces.py       템플릿 XML 네임스페이스 접두어 정규화(ns0 → hp 등)
   render_hwpx.py          페이지 렌더링(한컴 있으면 한컴 PDF, pdftoppm 또는 PyMuPDF 있으면 PNG까지; 없으면 rhwp SVG와 PNG(Chromium 있으면 PDF도, 없으면 resvg로 PNG), 번들 글꼴도 한국어 글꼴도 없으면 warnings로 안내)
+  highlight.py            렌더 쪽 그림에 찾을 글을 형광펜으로 칠하기(render_hwpx.py --highlight가 호출)
   page_review.py          렌더된 페이지 사실 추출(채움률·하단 여백·꼬리 줄; render_hwpx.py가 호출)
   typeset.py              새로 만든 문서의 선택 자동 조판
   check_locked.py         확정 문구 누락·변경 점검
@@ -158,6 +159,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 템플릿으로 조립 | `python3 scripts/build_hwpx.py --template gonmun2025 --output 틀.hwpx` → `map_preflight.py dump 틀.hwpx`로 `{{…}}` 키 확인 → `fill_hwpx.py`로 모두 채움(남으면 검증 실패) |
 | 구조 검증·마무리 | `python3 scripts/validate.py 결과.hwpx` / `python3 scripts/finalize_hwpx.py 결과.hwpx --strip-linesegarray --layout` (편집·치환 뒤 줄 배치 캐시 제거) |
 | 페이지 렌더 검증 | `python3 scripts/render_hwpx.py 결과.hwpx --output-dir out/` (쪽별 PNG와 `out/render.json`의 `page_review` 확인) |
+| 넣은 값 형광펜 확인 | `python3 scripts/render_hwpx.py 결과.hwpx --output-dir out/ --highlight 홍길동` (`render.json`의 `highlights`) |
 | 공문서 검수 | `python3 scripts/gonmun_lint.py --hwpx 결과.hwpx` |
 | 보고서 문체 검수 | `python3 scripts/munche_lint.py 원고.md` |
 | 보고서 윤문·구성 검수 | `python3 scripts/slop_lint.py 원고.md` / `python3 scripts/logic_lint.py 원고.md` (`.hwpx`도 받음) |

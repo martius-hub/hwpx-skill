@@ -232,7 +232,16 @@ python-hwpx로 만든 파일은 한글 뷰어에서 빈 페이지로 보일 수 
 
 ```bash
 python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/
+python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highlight 홍길동 --highlight "2026. 12. 10."
+python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highlights-file 값목록.json   # ["홍길동", ...]
 ```
+
+`--highlight`(여러 번) 또는 `--highlights-file`(JSON 글 목록)은 쪽 그림에서 그 글을 반투명 노란 형광펜으로 칠한다. 채운 값·고친 문구가 어디에 들어갔는지 빨리 찾아 보려는 것이고, `.hwpx`는 건드리지 않는다(`scripts/highlight.py`).
+
+- rhwp 엔진: 쪽 SVG의 글자(글자마다 `<text>` 하나)를 차례대로 이어 찾는다. 빈칸은 무시하고 줄이 바뀌어도 이어 찾으며, 줄마다 사각형 하나를 쪽의 맨 위에 그린다. 쪽 SVG와 `pages.html`에 함께 넣으므로 Chromium PNG와 resvg PNG 모두에 나온다. `page_review`는 칠하기 전 그림으로 잰다.
+- 한컴 엔진: PyMuPDF가 있으면 PDF 글자 위치로 칠한 `highlighted.pdf`를 만들어 쪽 PNG를 그것으로 만든다(`document.pdf`는 그대로). 없으면 `highlights.unavailable`에 이유를 남긴다. PDF에서는 `found`가 칠한 자리 수라 한 번 찾은 글이 여럿으로 셀 수 있다.
+- render.json의 `highlights.items`에는 찾을 글 대신 차례 번호(`index`)·글자 수·찾은 수·쪽만 적는다(값이 개인정보일 수 있다). 찾지 못한 차례는 `highlights.missing`.
+- `qa_hwpx.py 결과.hwpx --render out/ --highlight 홍길동`으로 함께 돌릴 수 있다.
 
 기본(engine=auto)은 Windows에서 pywin32가 있으면 실제 한글 엔진(Hancom COM)으로 PDF를 만들고, pywin32가 없거나 그 외 환경에서는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다(PDF는 Chromium과 pdftoppm 또는 PyMuPDF가 있을 때만. 그 경로가 없거나 실패하면 resvg-py로 쪽 SVG를 바로 PNG로 바꾸고 render.json에 `image_engine: "resvg"`와 앞 경로가 멈춘 이유 `image_fallback`을 남긴다. resvg도 못 쓰면 SVG와 page_review만 나오고 status가 `partial`). pywin32는 있지만 한컴 한글이 설치되지 않은 Windows에서도 auto는 rhwp로 넘어가고, 그 이유를 render.json의 `hancom_unavailable`에 남긴다. `--engine hancom|rhwp`로 엔진을 직접 고를 수도 있다(hancom을 직접 고르면 한컴이 없을 때 넘어가지 않고 실패로 알린다). 쪽별 PNG를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. PNG 이름은 엔진이 아니라 PDF를 그림으로 바꾸는 도구에 따라 다르다: `pdftoppm`이면 `page-1.png`(10쪽 이상이면 `page-01.png`, 쪽 수 자릿수에 맞춰 앞에 0), `pdftoppm`이 없어 PyMuPDF로 바꾸거나 rhwp의 resvg 경로면 `page-001.png`. rhwp의 SVG는 언제나 `page-001.svg`. 실제 파일 목록은 render.json의 `page_images`에 있다. render.json의 page_review에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다.
 

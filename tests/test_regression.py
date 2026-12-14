@@ -1,4 +1,5 @@
 import html
+import importlib.util
 import hashlib
 import json
 import os
@@ -1560,7 +1561,7 @@ class Regression(unittest.TestCase):
         output = self.dir / 'render'
         missing = {'ok': False, 'status': 'not_run', 'unavailable': True, 'message': 'no Hancom'}
 
-        def fake_rhwp(source, out):
+        def fake_rhwp(source, out, highlights=None):
             out.mkdir(parents=True, exist_ok=True)
             self.assertFalse((out / 'document.pdf').exists())
             return {'ok': True, 'status': 'ok', 'engine': 'rhwp', 'pages': 1}
@@ -1844,3 +1845,63 @@ class Regression(unittest.TestCase):
                 result = run('patch_hwpx.py', 'apply', doc, bad_md, bad_out)
                 self.assertEqual(result.returncode, 2, result.stdout)
                 self.assertFalse(bad_out.exists())
+
+    def test_highlight_matches_glyphs_across_lines(self):
+        import highlight
+        def glyph(c, x, y, extra=''):
+            return f'<text x="{x}" y="{y}" font-size="16"{extra}>{c}</text>'
+        body = ''.join(glyph(c, 100 + 16 * i, 200) for i, c in enumerate('성명홍길'))
+        body += glyph('동', 100, 230) + glyph('·', 116, 230, ' fill-opacity="0"') + glyph('끝', 124, 230)
+        body += '<text x="1" y="1" font-size="16" transform="rotate(90)">홍</text>'
+        svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000"><rect/>{body}</svg>'
+        gs = highlight.glyphs(svg)
+        hits = highlight.find(gs, '홍 길동')                      # 빈칸은 무시하고 줄을 넘어 찾는다
+        self.assertEqual(len(hits), 1)
+        boxes = highlight.rects(gs, hits[0])
+        self.assertEqual([(round(x), round(y)) for x, y, _w, _h in boxes], [(132, 186), (100, 216)])
+        self.assertEqual(len(highlight.find(gs, '동끝')), 1)        # 안 보이는 가운뎃점은 건너뛴다
+        self.assertEqual(highlight.find(gs, '없는글'), [])
+        layers, items = highlight.page_overlays([svg, svg], ['홍길동', '없음'])
+        self.assertEqual(items[0], {'index': 0, 'chars': 3, 'found': 2, 'pages': [1, 2]})
+        self.assertEqual(items[1]['found'], 0)
+        self.assertIn('id="hwpx-highlights"', layers[0])
+        self.assertTrue(highlight._inject(svg, layers[0]).endswith(layers[0] + '</svg>'))   # 쪽의 맨 위에 그린다
+
+    @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
+    def test_render_highlights_rhwp_pages(self):
+        doc = self.make_spec_doc(['신청인 성명: 홍길동', {'table': {'rows': [['날짜', '2026. 12. 10.']]}}])
+        output = self.dir / 'render'
+        with patch('render_hwpx._find_chrome', return_value=None):
+            report = render_document(doc, output, engine='rhwp', highlights=['홍길동', '2026. 12. 10.', '없는 글'])
+        marks = report['highlights']
+        self.assertEqual([i['found'] for i in marks['items']], [1, 1, 0])
+        self.assertEqual(marks['missing'], [2])
+        self.assertNotIn('홍길동', json.dumps(marks, ensure_ascii=False))   # 값은 결과에 남기지 않는다
+        svg = (output / 'page-001.svg').read_text(encoding='utf-8')
+        page_html = (output / 'pages.html').read_text(encoding='utf-8')
+        self.assertEqual(svg.count('hwpx-highlights'), 1)
+        self.assertEqual(page_html.count('hwpx-highlights'), 1)
+        self.assertLess(svg.index('hwpx-highlights'), svg.rindex('</svg>'))
+        self.assertEqual(report['page_review']['pages'][0]['page'], 1)      # 쪽 점검은 칠하기 전 그림으로 했다
+        qa = json.loads(self.run_ok('qa_hwpx.py', doc, '--render', self.dir / 'qa', '--highlight', '홍길동'))
+        render = next(a for a in qa['advisory'] if a['name'] == 'render')
+        self.assertEqual(render['report']['highlights']['items'][0]['found'], 1)
+        self.assertNotEqual(run('qa_hwpx.py', doc, '--highlight', '홍길동').returncode, 0)  # --render 없이는 멈춘다
+
+    @unittest.skipUnless(importlib.util.find_spec('pymupdf') or importlib.util.find_spec('fitz'), 'requires PyMuPDF')
+    def test_highlight_pdf_with_pymupdf(self):
+        import highlight
+        try:
+            import pymupdf as fitz
+        except ImportError:
+            import fitz
+        pdf = self.dir / 'a.pdf'
+        doc = fitz.open()
+        doc.new_page().insert_text((72, 100), 'name: Hong Gildong')
+        doc.save(str(pdf))
+        doc.close()
+        marked = self.dir / 'b.pdf'
+        result = highlight.highlight_pdf(pdf, marked, ['Gildong', 'absent'])
+        self.assertEqual(result['items'][0]['pages'], [1])
+        self.assertEqual(result['missing'], [1])
+        self.assertTrue(marked.is_file())

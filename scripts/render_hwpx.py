@@ -2,6 +2,13 @@
 
 Rendering never implies visual approval. The rhwp engine is an approximation:
 its page facts are advisory and Hancom remains the final check.
+
+--highlight TEXT (repeatable) or --highlights-file list.json paints each text
+with a translucent yellow marker on the page SVGs, pages.html and PNGs, so a
+filled value or patched phrase is quick to find by eye (highlight.py). The
+.hwpx is never touched. Hancom PDFs are painted only when PyMuPDF is
+installed. The report lists, per text, its index, length, match count and
+pages (not the text itself, which may be personal data) under "highlights".
 """
 
 import argparse
@@ -230,7 +237,7 @@ def _font_warning() -> str | None:
             "번들 글꼴을 받고, Debian·Ubuntu는 fonts-noto-cjk를 설치해도 바로 맞게 그려진다.")
 
 
-def _render_rhwp(source: Path, output: Path) -> dict:
+def _render_rhwp(source: Path, output: Path, highlights=None) -> dict:
     """Extend the Node diagnostics with page review and available page images."""
     from page_review import review_pages
 
@@ -281,7 +288,10 @@ def _render_rhwp(source: Path, output: Path) -> dict:
         return report
     svgs = [output / name for name in report["svgs"]]
     report["page_svgs"] = [str(p) for p in svgs]
-    report["page_review"] = review_pages(source, svgs)
+    report["page_review"] = review_pages(source, svgs)   # 형광펜을 칠하기 전 그림으로 본다
+    if highlights:
+        from highlight import highlight_rhwp
+        report["highlights"] = highlight_rhwp(output, report["svgs"], report.get("html"), highlights)
     report["page_images"] = []
     warning = _font_warning()
     if warning:
@@ -341,8 +351,8 @@ def _render_rhwp(source: Path, output: Path) -> dict:
     return report
 
 
-def _rhwp_report(source: Path, output: Path, expected_pages) -> dict:
-    report = _render_rhwp(source, output)
+def _rhwp_report(source: Path, output: Path, expected_pages, highlights=None) -> dict:
+    report = _render_rhwp(source, output, highlights)
     report.update(
         source=str(source),
         source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
@@ -367,7 +377,7 @@ def _rhwp_report(source: Path, output: Path, expected_pages) -> dict:
 
 
 def render_document(
-    source: Path, output: Path, expected_pages=None, engine: str = "hancom"
+    source: Path, output: Path, expected_pages=None, engine: str = "hancom", highlights=None
 ) -> dict:
     source = source.resolve()
     output = output.resolve()
@@ -386,15 +396,16 @@ def render_document(
     auto = engine == "auto"
     if auto:
         engine = "hancom" if _hancom_available() else "rhwp"
+    highlights = [h for h in (highlights or []) if isinstance(h, str) and h.strip()]
     if engine == "rhwp":
-        return _rhwp_report(source, output, expected_pages)
+        return _rhwp_report(source, output, expected_pages, highlights)
     output.mkdir(parents=True, exist_ok=True)
     pdf = output / "document.pdf"
     report = run_hancom(source, pdf=pdf)
     if auto and report.get("unavailable"):
         # pywin32는 있지만 한컴 한글이 없는 Windows: rhwp로 넘어간다.
         pdf.unlink(missing_ok=True)
-        fallback = _rhwp_report(source, output, expected_pages)
+        fallback = _rhwp_report(source, output, expected_pages, highlights)
         fallback["hancom_unavailable"] = report.get("message")
         return fallback
     report.update(
@@ -404,8 +415,15 @@ def render_document(
     )
     if report["ok"]:
         report["pdf_sha256"] = hashlib.sha256(pdf.read_bytes()).hexdigest()
+        pages_pdf = pdf
+        if highlights:
+            from highlight import highlight_pdf
+            marked = output / "highlighted.pdf"
+            report["highlights"] = highlight_pdf(pdf, marked, highlights)
+            if marked.is_file():
+                pages_pdf = marked                # 쪽 그림은 칠한 사본으로, document.pdf 는 그대로
         rasterizer = shutil.which("pdftoppm") or importlib.util.find_spec("fitz")
-        report["page_images"] = _rasterize(pdf, output) if rasterizer else []
+        report["page_images"] = _rasterize(pages_pdf, output) if rasterizer else []
         if rasterizer:
             report["ok"] = bool(report["page_images"])
         else:
@@ -444,10 +462,23 @@ if __name__ == "__main__":
         default="auto",
         help="auto: Hancom on Windows, vendored rhwp elsewhere (approximate)",
     )
+    parser.add_argument(
+        "--highlight", action="append", default=[], metavar="TEXT",
+        help="paint this text with a marker on the page images (repeatable)",
+    )
+    parser.add_argument(
+        "--highlights-file", type=Path, help='JSON list of texts to paint, e.g. ["홍길동", "2026. 12. 10."]'
+    )
     args = parser.parse_args()
+    marks = list(args.highlight)
     try:
+        if args.highlights_file:
+            extra = json.loads(args.highlights_file.read_text(encoding="utf-8-sig"))
+            if not isinstance(extra, list) or not all(isinstance(x, str) for x in extra):
+                raise ValueError("--highlights-file must hold a JSON list of strings")
+            marks += extra
         result = render_document(
-            args.source, args.output_dir, args.expected_pages, engine=args.engine
+            args.source, args.output_dir, args.expected_pages, engine=args.engine, highlights=marks
         )
     except Exception as exc:
         result = {
