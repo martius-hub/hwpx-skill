@@ -17,7 +17,7 @@
   보도자료·서식 문서가 아니라 보고서·계획서에 쓴다.
   nested_table       표 안의 표("적용 전" 예시: 표 안의 표 등 복잡한 구조)
   table_caption      3행 이상 표 위에 제목이 없음. 제목은 표 바로 앞 문단의 "< ○○ 추진일정 >"·"[표 1] …"·
-                     "표 1. …" 꼴("적용 전" 예시: 표 제목 부재)
+                     "표 1. …" 꼴("적용 전" 예시: 표 제목 부재). 보도자료 머리말 표(보도시점·담당 부서)는 뺀다
   heading_table      제목·목차를 표로 꾸밈: 1행 표에 번호 칸(1, Ⅰ)과 짧은 제목 칸만 있음, 또는 "서면보고 | 날짜 |
                      부서" 머리정보를 표 칸에 나눔("적용 전" 예시: 디자인 표를 활용한 제목·목차 꾸미기)
   period_abbrev      '25하), '26상) 같은 기간 줄임말("적용 후": '25년 하반기)
@@ -61,6 +61,10 @@ REPORT_KIND = re.compile(r"^\s*(?:서면|대면|구두|전화|메일)?\s*보\s*�
 DATE = re.compile(r"\d{4}\s*\.\s*\d{1,2}\s*\.|\d{1,2}\s*\.\s*\d{1,2}\s*\.?\s*\(\s*[월화수목금토일]\s*\)")
 PERIOD_ABBREV = re.compile(r"[‘’'`]\s?\d{2}\s?(?:상|하)(?!\s?반)")
 LETTER_SPACED = re.compile(r"^\s*[가-힣](?:\s+[가-힣]){1,3}\s*$")
+# 보도자료 머리말·담당자 표(보도시점·지면, 담당 부서·책임자). 자료가 아니라 문서 정보라 표 제목을 따지지 않는다.
+# 이음오피스(pblsketch/ieumoffice) docs/plans/ai-friendly-docs.md 8.1: 행안부 보도자료 40개에서 "표 제목 없음"
+# 131곳 중 119곳이 이런 머리말 표였다.
+PRESS_LABEL = re.compile(r"^(?:보도(?:시점|일시|일자|시간)?|배포(?:일시|일자)?|엠바고)$")
 ITEM = re.compile(r"^\s*[○◦∘□❍ㅇ\-–·ㆍ]\s*(.+)$")
 
 
@@ -173,6 +177,14 @@ def check_tables(sec, out, ai):
             check_ai_table(sec, address, tbl, rows, cols, cells, out, ai)
 
 
+def press_metadata(texts):
+    """보도자료 머리말 표: '보도시점'·'배포일시'·'엠바고' 칸이 있거나, '담당 부서'와 '책임자'·'담당자' 칸이 함께 있다."""
+    labels = {re.sub(r"\s+", "", t) for t in texts}
+    if any(PRESS_LABEL.match(t) for t in labels):
+        return True
+    return "담당부서" in labels and bool(labels & {"책임자", "담당자"})
+
+
 def check_ai_table(sec, address, tbl, rows, cols, cells, out, ai):
     texts = [cell_text(tc) for tc in cells]
     filled = [t for t in texts if t]
@@ -200,7 +212,7 @@ def check_ai_table(sec, address, tbl, rows, cols, cells, out, ai):
                 f"표 {address}: 글이 든 1칸 표('{filled[0][:20]}'). 제목 상자라면 본문 글로 적는다"
                 "(법정 서식·보도자료 제목 상자는 그대로 둔다)")
             return
-    if rows >= CAPTION_MIN_ROWS and cols >= 2:
+    if rows >= CAPTION_MIN_ROWS and cols >= 2 and not press_metadata(texts):
         i = sec.holder_index(tbl)
         candidates = []
         if i is not None:

@@ -372,6 +372,17 @@ class AiFriendly(Base):
         result = run('layout_lint.py', doc, '--strict')           # --strict 는 --ai-friendly 와 함께
         self.assertNotEqual(result.returncode, 0)
 
+    def test_press_metadata_tables(self):
+        doc = self.make([
+            {'table': {'rows': [['보도시점', '(온라인) 8. 24.(월) 12:00'], ['', '(지  면) 8. 25.(화) 조간'],
+                                ['배포', '8. 24.(월) 09:00']]}},
+            {'table': {'rows': [['담당 부서', '혁신행정담당관', '책임자', '과장 ○○○'],
+                                ['', '', '담당자', '주무관 ○○○'], ['', '', '', '']]}},
+            {'table': {'rows': [['기관명', '담당자', '연락처'], ['가', '○○○', '1'], ['나', '○○○', '2']]}},
+        ], 'press.hwpx')
+        found = [a for r, a in self.lint(doc) if r == 'table_caption']
+        self.assertEqual(found, ['S0.T2'])                        # 머리말·담당 표는 빼고 자료 표만
+
     def test_qa_option(self):
         doc = self.make(self.BEFORE, 'before.hwpx')
         report = json.loads(self.run_ok('qa_hwpx.py', doc, '--ai-friendly'))

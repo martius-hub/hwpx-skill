@@ -272,4 +272,6 @@ guide-text style reset in `scripts/fill_cells_hwpx.py`; the metered ZIP gate in
 `scripts/zip_gate.py`; the forbidden-word and leftover-example scan in
 `scripts/residue_check.py`; the table-merge, blank-run, Hancom-only-font and
 repeat-header hints in `scripts/layout_lint.py`; and the contact sheet of
-`scripts/render_hwpx.py --grid`.
+`scripts/render_hwpx.py --grid`. The press-release header-table exemption and the blank-run
+threshold in `scripts/layout_lint.py --ai-friendly` follow the measurements published in that
+project's `docs/plans/ai-friendly-docs.md` (sections 8.1 and 8.2); only the findings are cited.
