@@ -18,7 +18,6 @@ The following files are copies or adaptations of that project's files:
 - `scripts/document_model.py`
 - `scripts/hancom_worker.py` — Windows 한컴 COM 워커
 - `scripts/convert_hwp_hancom.ps1` — HWP → HWPX 변환
-- `scripts/hwpx_export_patch.py` — 변환 결과 정규화
 - `scripts/validate.py` — 구조 검사
 - `scripts/package_inspection.py`, `scripts/typeset_checks.py` — 패키지·조판 점검
 - `scripts/hwpx_helpers.py`
@@ -56,6 +55,9 @@ The following files are copies or adaptations of that project's files:
 - `scripts/hwpx_common.py` — the confusable-character fold table (`fold`, `is_pua`)
   shared by `fill_hwpx.py`, `fill_cells_hwpx.py` and `map_preflight.py` is from
   `scripts/map_preflight.py`.
+- `scripts/hwpx_export_patch.py` — 변환 결과 정규화. Local change: the upstream step that deleted
+  whitespace-only `<hp:t>` runs placed right before an `<hp:tbl>` was removed. That whitespace belongs to
+  the source paragraph; deleting it moved tables and dropped pages from converted documents.
 - `scripts/fill_cells_hwpx.py` — the near-match hint for unmatched keys are adapted from `scripts/map_preflight.py`.
   The address-based inspect/fill logic is original to this repository.
 - `scripts/fill_hwpx.py` — the preflight/unmatched-key gate and residue check are

@@ -10,9 +10,6 @@ from xml.etree import ElementTree
 from atomic_io import replace_file
 
 
-WHITESPACE_TABLE_PREFIX_RE = re.compile(
-    rb"<hp:t\b[^>]*>[\t\r\n ]*</hp:t>(?=<hp:tbl\b)"
-)
 IMAGE_ITEM_RE = re.compile(
     rb"<opf:item\b(?=[^>]*\bmedia-type=[\"']image/)[^>]*?/>",
     re.IGNORECASE,
@@ -154,7 +151,6 @@ def normalize_exported_hwpx(
             if item.filename == "Contents/content.hpf":
                 data = _mark_embedded_images(data)
             if item.filename.startswith("Contents/") and item.filename.endswith(".xml"):
-                data = WHITESPACE_TABLE_PREFIX_RE.sub(b"", data)
                 section_match = SECTION_NAME_RE.match(item.filename)
                 if section_match:
                     section_index = int(section_match.group(1))
