@@ -22,7 +22,7 @@ git sparse-checkout set --no-cone '/*' '!/scripts/vendor/'
 
 ### Windows 환경 (Antigravity 등)
 
-`render_hwpx.py`는 `pywin32`와 한컴 한글이 있으면 한컴 COM으로 실제 렌더링하고, 없으면 `rhwp` WASM으로 폴백한다(`--engine auto`, 기본값). `pywin32`만 있고 한컴 한글이 없는 Windows에서도 rhwp로 넘어가며, 결과 `render.json`의 `hancom_unavailable`에 이유가 남는다. `--engine hancom`으로 직접 고르면 넘어가지 않고 실패로 알린다. 구형 `.hwp`는 `convert_hwp.py`가 한컴 한글이 있으면 한컴 COM(`scripts/convert_hwp_hancom.ps1`)으로 바꾼다(`--engine auto`, 기본값). 검증·점검 도구(`verify_hwpx.py`, `check_hwpx.py`, `hwpx_check.py`, `validate.py`, `gonmun_lint.py`, `slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`, `map_preflight.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`, `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `integrity.py`, `difftext.py`, `export_md.py`)는 화면 출력을 UTF-8로 바꾸므로 콘솔이 cp949여도 `PYTHONUTF8=1` 없이 돈다.
+`render_hwpx.py`는 `pywin32`와 한컴 한글이 있으면 한컴 COM으로 실제 렌더링하고, 없으면 `rhwp` WASM으로 폴백한다(`--engine auto`, 기본값). `pywin32`만 있고 한컴 한글이 없는 Windows에서도 rhwp로 넘어가며, 결과 `render.json`의 `hancom_unavailable`에 이유가 남는다. `--engine hancom`으로 직접 고르면 넘어가지 않고 실패로 알린다. 구형 `.hwp`는 `convert_hwp.py`가 한컴 한글이 있으면 한컴 COM(`scripts/convert_hwp_hancom.ps1`)으로 바꾼다(`--engine auto`, 기본값). 검증·점검 도구(`verify_hwpx.py`, `check_hwpx.py`, `hwpx_check.py`, `validate.py`, `gonmun_lint.py`, `slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`, `map_preflight.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`, `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `patch_hwpx.py`, `integrity.py`, `difftext.py`, `export_md.py`)는 화면 출력을 UTF-8로 바꾸므로 콘솔이 cp949여도 `PYTHONUTF8=1` 없이 돈다.
 
 Windows에서 깊은 폴더(전체 경로 약 180자 이상)에 받으면 git 내부 파일(`.git/objects/pack/pack-<해시>.keep`, 저장소 폴더 기준 약 80자) 경로가 260자를 넘어 `Filename too long`으로 clone이 실패한다. `C:\work`처럼 짧은 경로에 받거나 `git -c core.longpaths=true clone --depth 1 ...`로 받는다(저장소 안 파일 경로는 가장 긴 것이 44자다).
 
@@ -72,12 +72,12 @@ cd hwpx-skill
 SKILL.md                  스킬 정의(규칙, 요청→스크립트 라우팅, 도구 요약, 검증). 상세는 references/
 scripts/
   make_hwpx.py            새 문서 생성(고정 서식: 본문 12pt, 제목 16pt 굵게, doc_type 생략(기본)/formal/report, formal은 붙임이 없어도 본문 끝에 "  끝." 표시)
-  fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할·빈칸 컨트롤 무관, 치환 사전검증 게이트, 미리보기 갱신)
+  fill_hwpx.py            양식 빈칸 채우기(원본 불변, 런 분할·빈칸 컨트롤 무관, 치환 사전검증 게이트, occurrence·expect로 같은 글자 중 하나만, --mask-values, 미리보기 갱신)
   make_hwpx_blocks.py     표·항목 깊이·쪽 나누기가 있는 글 문서 생성, Markdown 원고도 받음(``` ·~~~ 코드 블록), 쪽 번호·문서요지·키워드(summary·keywords 또는 요지·키워드 키), 칸 글자색·바탕색·세로 정렬, 별표 서식 선(표준 라이브러리만)
-  export_md.py            .hwpx → Markdown(제목·항목 깊이·합친 칸 표·그림 대체텍스트, 다시 make_hwpx_blocks로 되돌릴 수 있음, 표준 라이브러리만)
+  export_md.py            .hwpx → Markdown(제목·항목 깊이·합친 칸 표·그림 대체텍스트, --memos면 한글 메모 절, 다시 make_hwpx_blocks로 되돌릴 수 있음, 표준 라이브러리만)
   fill_cells_hwpx.py      표 칸·문단을 주소(S0.T1.R2.C1)로 채우기(inspect는 묶음 빈칸·탭 뒤 글까지 보여 줌, 표준 라이브러리만, 실패 시 저장 안 함, 미리보기 갱신)
   fill_fields_hwpx.py     누름틀(클릭하여 입력)을 이름으로 채우기(표준 라이브러리만, 실패 시 저장 안 함, 미리보기 갱신)
-  redact_hwpx.py          개인정보를 서식 그대로 가린 사본(주민·전화·전자우편·카드·계좌·여권·면허·사업자, --names면 이름·주소, 본문이 그대로일 때 옛 미리보기 글도 가림, 다시 검사)
+  redact_hwpx.py          개인정보를 서식 그대로 가린 사본(주민·전화·전자우편·카드·계좌·여권·면허·사업자, 법인번호는 --rules crn, --names면 이름·주소, 본문이 그대로일 때 옛 미리보기 글도 가림, 다시 검사)
   memo_hwpx.py            문구에 한글 메모 달기, 공문 표기·AI 문체 지적을 메모로 단 검토본(--lint)
   seal_hwpx.py            "(인)" 자리에 도장·서명 그림을 글 앞 개체로 놓기(표·쪽이 늘지 않음)
   image_hwpx.py           문서 안 그림 목록·바꾸기(틀 유지, 원본 크기·자르기 맞춤)
@@ -90,6 +90,7 @@ scripts/
   hwp2hwpx.py             구형 .hwp → .hwpx 변환(python-hwpx; convert_hwp.py --engine python-hwpx와 같은 엔진)
   like_hwpx.py            예시 문서 모양 그대로 새 문서
   para_hwpx.py            있는 문서에 같은 기호 문단을 본떠 문단 더하기·지우기(표·그림을 품은 문단은 바깥 글만 비우고 표 칸 글은 둠)
+  patch_hwpx.py           견본 문서를 주소 표지 단 글로 뽑아 고친 뒤 되돌려 넣기(글 수정은 바뀐 조각만, 칸 수정, 문단 더하기·지우기는 para_hwpx로, 표준 라이브러리만)
   map_preflight.py        치환 맵 사전검증(채우기 전에 안 맞을 키·헷갈리는 키·잔여 플레이스홀더 탐지)
   build_hwpx.py           템플릿 + XML 오버라이드로 문서 조립(본문 없는 서식 폴더는 빈 문서를 만들지 않고 멈춤)
   validate.py             HWPX 구조 검증(선택: 레이아웃·한컴 검사)
@@ -146,7 +147,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 표·단계 문서 | `python3 scripts/make_hwpx_blocks.py spec.json 결과.hwpx` (예시는 `references/gongmun.md`) |
 | 서식 문서 | `python3 scripts/make_hwpx_blocks.py examples/forms/quote.json 견적서.hwpx` (유형·규칙은 `references/forms.md`. 표에 `"lines": "form"`을 주면 별표 서식처럼 안쪽 회색 선, 칸에 `"color"`·`"fill"`·`"valign"`) |
 | Markdown 원고로 | `python3 scripts/make_hwpx_blocks.py 원고.md 결과.hwpx` (`--print-spec`으로 바꾼 명세 미리 보기) |
-| Markdown으로 내보내기 | `python3 scripts/export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta]` |
+| Markdown으로 내보내기 | `python3 scripts/export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta] [--memos]` |
 | 주소로 칸 채우기 | `python3 scripts/fill_cells_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx map.json` |
 | 개인정보 가린 사본 | `python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--names]` (`--dry-run`으로 미리 보기) |
 | 점검 지적 메모 검토본 | `python3 scripts/memo_hwpx.py 문서.hwpx 검토본.hwpx --lint` |
@@ -169,6 +170,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 자동 조판(새 문서만) | `python3 scripts/typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` |
 | 예시 모양 복제 | `python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 | 문단 더하기·지우기 | `python3 scripts/para_hwpx.py 문서.hwpx 결과.hwpx ops.json` (`--list`로 주소 보기) |
+| 견본 전체 고쳐 쓰기 | `python3 scripts/patch_hwpx.py export 문서.hwpx 편집.md` → 고침 → `patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx` |
 
 의존성: python3 + lxml(기본; `make_hwpx_blocks.py`·`fill_cells_hwpx.py`·`check_hwpx.py`·`verify_hwpx.py`·`qa_hwpx.py`와 윤문·구성·예산·수치 검수기는 표준 라이브러리만). 도식은 Pillow(아이콘·그림을 쓰면 resvg-py도), `convert_hwp.py`는 한컴 한글(Windows), Node.js 18+(scripts/vendor/rhwp), python-hwpx 가운데 하나, `hwp2hwpx.py`는 python-hwpx, rhwp 페이지 렌더는 Node.js 18+(scripts/vendor/rhwp 사용). rhwp 렌더는 Chromium(또는 `HWPX_CHROME`으로 지정)과 `pdftoppm`(Poppler) 또는 PyMuPDF가 있으면 PDF를 거쳐 쪽별 PNG를 만들고, 없거나 실패하면 resvg-py로 쪽 SVG를 바로 PNG로 바꾼다(PDF는 없음, `font-weight`만으로 굵게 적힌 바탕 계열 글자는 굵은 바탕 글꼴이 설치돼 있지 않으면 보통 굵기로 그려짐). resvg 경로는 번들 글꼴을 fonttools로 한 번 TTF로 풀어 캐시(`HWPX_FONT_CACHE`, 기본 `~/.cache/hwpx-skill/fonts`)에 둔다. 한컴 렌더도 PDF를 PNG로 바꿀 때 `pdftoppm`, 없으면 PyMuPDF를 쓴다. 한국어 글꼴이 없는 컴퓨터에서도 바탕 계열은 저장소에 든 RHWP Public Batang, 고딕 계열은 Pretendard(둘 다 OFL-1.1)로 그리므로 따로 글꼴을 설치하지 않아도 된다. 한 번에 설치하려면 `pip install -r requirements.txt`. `make_hwpx.py`는 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 뼈대로 쓰므로 네트워크가 필요 없다.
 

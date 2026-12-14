@@ -4,9 +4,28 @@
 Runs in the workspace box (python3 + lxml). Never overwrites the input.
 
 Usage:
-  python3 fill_hwpx.py INPUT.hwpx REPLACEMENTS.json OUTPUT.hwpx [--allow-unmatched]
+  python3 fill_hwpx.py INPUT.hwpx REPLACEMENTS.json OUTPUT.hwpx [--allow-unmatched] [--mask-values]
 
 REPLACEMENTS JSON: [["○○기관", "oo초등학교"], ["2026.  ○. ○.", "2026. 12. 10."], ...]
+
+A pair replaces every occurrence. When the same text appears in several
+places (성명 of the applicant and of the agent, "○○○" in two blocks), use an
+object to pin the change down:
+
+  {"find": "○○○", "replace": "홍길동", "occurrence": 0}   # only the 1st match (0-based)
+  {"find": "○○○", "replace": "홍길동", "expect": 1}       # all, but only if exactly 1 match
+
+"occurrence" counts matches in document order (sections, then paragraphs,
+then left to right; table cells where they sit in the text) on the text as it
+stands when this entry is applied. "expect" is the number of matches the key
+must have in the input. When either check fails, nothing is written (exit 2)
+and the report lists the counts under "count_mismatch". A key with an
+"occurrence" is exempt from the residue check (its other matches stay by
+design); the report's "replaced" shows how many matches each key changed.
+
+--mask-values prints a character count ("[가림 3자]") instead of keys and
+document text in the report and diagnostics, so personal data put into a form
+does not end up in an AI conversation log.
 
 Replacement works on the concatenated text of each paragraph (so it also
 matches text split across runs, and text after inline controls such as
@@ -79,7 +98,7 @@ from lxml import etree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import integrity
-from hwpx_common import blank_png, fold, png_size, preview_text, section_names
+from hwpx_common import blank_png, fold, mask_value, png_size, preview_text, section_names
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 
@@ -112,10 +131,12 @@ def tokens_text(toks):
     return "".join(c for c, _ in toks if c is not None)
 
 
-def replace_tokens(toks, old, repl):
+def replace_tokens(toks, old, repl, select=None):
     """str.replace on the token list: every non-overlapping match, left to
     right. The new characters belong to the hp:t of the match's first
-    character; controls strictly inside a match are dropped with it."""
+    character; controls strictly inside a match are dropped with it.
+    select, when given, is called once per match (in order) and only the
+    matches it returns True for are replaced."""
     if not old:
         return toks, 0
     idx = [i for i, (c, _) in enumerate(toks) if c is not None]
@@ -125,13 +146,16 @@ def replace_tokens(toks, old, repl):
     if start == -1:
         return toks, 0
     while start != -1:
-        first, last = idx[start], idx[start + len(old) - 1]
-        out.extend(toks[done:first])
-        owner = toks[first][1]
-        out.extend((c, owner) for c in repl)
-        done = last + 1
-        count += 1
+        if select is None or select():
+            first, last = idx[start], idx[start + len(old) - 1]
+            out.extend(toks[done:first])
+            owner = toks[first][1]
+            out.extend((c, owner) for c in repl)
+            done = last + 1
+            count += 1
         start = text.find(old, start + len(old))
+    if not count:
+        return toks, 0
     out.extend(toks[done:])
     return out, count
 
@@ -173,6 +197,61 @@ def collect_texts(zf):
             except Exception:
                 continue
     return [t for t in texts if t.strip()]
+
+
+def normalize(raw):
+    """REPLACEMENTS JSON as a list of dicts {old, new, occurrence, expect}.
+    A [old, new] pair has neither check."""
+    if not isinstance(raw, list):
+        raise ValueError("REPLACEMENTS must be a JSON array")
+    out = []
+    for item in raw:
+        if isinstance(item, (list, tuple)) and len(item) == 2:
+            entry = {"old": item[0], "new": item[1], "occurrence": None, "expect": None}
+        elif isinstance(item, dict) and "find" in item and "replace" in item:
+            extra = set(item) - {"find", "replace", "occurrence", "expect"}
+            if extra:
+                raise ValueError(f"unknown keys {sorted(extra)} in {item}")
+            entry = {"old": item["find"], "new": item["replace"],
+                     "occurrence": item.get("occurrence"), "expect": item.get("expect")}
+            for k in ("occurrence", "expect"):
+                v = entry[k]
+                if v is not None and (not isinstance(v, int) or isinstance(v, bool) or v < 0):
+                    raise ValueError(f"{k} must be a whole number >= 0: {item}")
+        else:
+            raise ValueError(f'each entry is ["old", "new"] or {{"find", "replace", ...}}: {item}')
+        if not isinstance(entry["old"], str) or not isinstance(entry["new"], str) or not entry["old"]:
+            raise ValueError(f"find/replace must be text and find non-empty: {item}")
+        out.append(entry)
+    return out
+
+
+def count_checks(texts, entries):
+    """Entries whose match count breaks "expect", or which have fewer matches
+    than "occurrence" needs: {index: {"found": n, "expect"|"occurrence": k}}.
+    Counts are taken the way the fill applies them: entry by entry, each on the
+    paragraph texts as the entries before it left them."""
+    bad, texts = {}, list(texts)
+    for i, e in enumerate(entries):
+        old, new, occ = e["old"], e["new"], e["occurrence"]
+        found = sum(t.count(old) for t in texts)
+        if e["expect"] is not None and found != e["expect"]:
+            bad[i] = {"found": found, "expect": e["expect"]}
+        elif occ is not None and found and found <= occ:
+            bad[i] = {"found": found, "occurrence": occ}
+        if occ is None:
+            texts = [t.replace(old, new) for t in texts]
+            continue
+        seen = 0
+        for j, t in enumerate(texts):
+            n = t.count(old)
+            if seen <= occ < seen + n:
+                parts = t.split(old)
+                k = occ - seen + 1
+                texts[j] = old.join(parts[:k]) + new + old.join(parts[k:])
+                break
+            seen += n
+    return bad
 
 
 def preflight(texts, replacements):
@@ -219,7 +298,10 @@ def drop_lineseg(p):
     return len(segs)
 
 
-def fill_section(data, replacements, counts, stats=None):
+def fill_section(data, replacements, counts, stats=None, picks=None, replaced=None):
+    """picks: per replacement, None (replace all) or [occurrence, seen] shared
+    across sections so that occurrences count in document order. replaced:
+    per replacement, number of matches changed (counts is per paragraph)."""
     root = etree.fromstring(data)
     changed = False
     for p in root.iter(f"{{{HP}}}p"):
@@ -229,9 +311,18 @@ def fill_section(data, replacements, counts, stats=None):
         toks = para_tokens(p)
         new = toks
         for i, (old, repl) in enumerate(replacements):
-            new, n = replace_tokens(new, old, repl)
+            pick = picks[i] if picks else None
+            select = None
+            if pick is not None:
+                def select(pick=pick):
+                    hit = pick[1] == pick[0]
+                    pick[1] += 1
+                    return hit
+            new, n = replace_tokens(new, old, repl, select)
             if n:
                 counts[i] += 1
+                if replaced is not None:
+                    replaced[i] += n
         if new is not toks:
             write_tokens(ts, new)
             removed = drop_lineseg(p)
@@ -266,32 +357,57 @@ def main():
         return
     argv = sys.argv[1:]
     allow_unmatched = "--allow-unmatched" in argv
-    argv = [a for a in argv if a != "--allow-unmatched"]
+    masked = "--mask-values" in argv
+    argv = [a for a in argv if a not in ("--allow-unmatched", "--mask-values")]
     if len(argv) != 3:
         sys.exit(__doc__)
+    shown = mask_value if masked else (lambda v: v)
     inp, repl_path, out = argv
     if os.path.realpath(inp) == os.path.realpath(out) or (
             os.path.exists(out) and os.path.samefile(inp, out)):
         sys.exit("output must differ from input (original is never overwritten)")
-    replacements = json.loads(open(repl_path, encoding="utf-8").read())
+    try:
+        specs = normalize(json.loads(open(repl_path, encoding="utf-8-sig").read()))
+    except ValueError as exc:
+        sys.exit(f"REPLACEMENTS: {exc}")
+    replacements = [(e["old"], e["new"]) for e in specs]
 
-    # Gate step 1: preflight. Nothing is written when a key cannot match.
+    def key(i):          # report key; masked keys of the same length must not collide
+        return f"#{i} {mask_value(specs[i]['old'])}" if masked else specs[i]["old"]
+
+    # Gate step 1: preflight. Nothing is written when a key cannot match
+    # or when a key's match count breaks its "expect"/"occurrence".
     with zipfile.ZipFile(inp) as zin:
         input_texts = collect_texts(zin)
     unmatched, suggestions = preflight(input_texts, replacements)
     if unmatched and not allow_unmatched:
-        print(json.dumps({"ok": False, "not_found": unmatched,
-                          "suggestions": suggestions}, ensure_ascii=False))
+        print(json.dumps({"ok": False, "not_found": [shown(o) for o in unmatched],
+                          "suggestions": {shown(k): shown(v) for k, v in suggestions.items()}},
+                         ensure_ascii=False))
         for old in unmatched:
-            print(f"[치환 실패] 키를 문서에서 찾지 못함: {old}", file=sys.stderr)
+            print(f"[치환 실패] 키를 문서에서 찾지 못함: {shown(old)}", file=sys.stderr)
             if old in suggestions:
-                print(f"  · 혼동문자 불일치 가능 — 실제 원문: {suggestions[old]}",
+                print(f"  · 혼동문자 불일치 가능 — 실제 원문: {shown(suggestions[old])}",
                       file=sys.stderr)
         print("  키를 고친 뒤 다시 실행. 의도적으로 무시하려면 --allow-unmatched.",
               file=sys.stderr)
         sys.exit(2)
+    mismatch = count_checks(input_texts, specs)
+    if mismatch:
+        print(json.dumps({"ok": False, "count_mismatch": {key(i): v for i, v in mismatch.items()}},
+                         ensure_ascii=False))
+        for i, info in mismatch.items():
+            old = specs[i]["old"]
+            want = (f"expect {info['expect']}" if "expect" in info
+                    else f"occurrence {info['occurrence']}(0부터)")
+            print(f"[치환 중단] '{shown(old)}' 는 문서에 {info['found']}곳 — {want} 와 맞지 않음. "
+                  "아무것도 저장하지 않았습니다. 키를 더 길게(앞뒤 글자 포함) 쓰거나 occurrence 를 고치세요.",
+                  file=sys.stderr)
+        sys.exit(2)
 
     counts = [0] * len(replacements)
+    replaced = [0] * len(replacements)
+    picks = [None if e["occurrence"] is None else [e["occurrence"], 0] for e in specs]
     stats = {"lineseg_removed": 0}
     changed = False
     with zipfile.ZipFile(inp) as zin:
@@ -299,7 +415,7 @@ def main():
         for item in zin.infolist():
             data = zin.read(item.filename)
             if item.filename.startswith("Contents/section") and item.filename.endswith(".xml"):
-                filled = fill_section(data, replacements, counts, stats)
+                filled = fill_section(data, replacements, counts, stats, picks, replaced)
                 changed = changed or filled is not data
                 data = filled
             entries.append([item, data])
@@ -314,19 +430,23 @@ def main():
 
     # Gate step 2: residue check on the written output.
     with zipfile.ZipFile(out) as z:
-        residue = find_residue(collect_texts(z), replacements)
+        residue = find_residue(collect_texts(z),
+                               [r for r, e in zip(replacements, specs) if e["occurrence"] is None])
 
     report = {"output": out, "ok": not residue,
-              "matches": {r[0]: c for r, c in zip(replacements, counts)},
+              "matches": {key(i): c for i, c in enumerate(counts)},
+              "replaced": {key(i): c for i, c in enumerate(replaced)},
               "lineseg_removed": stats["lineseg_removed"]}
+    if masked:
+        report["masked"] = True
     if preview:
         report["preview"] = preview
     if allow_unmatched and unmatched:
-        report["unmatched_allowed"] = unmatched
+        report["unmatched_allowed"] = [shown(o) for o in unmatched]
     if residue:
-        report["residue"] = residue
+        report["residue"] = [shown(o) for o in residue]
         print(json.dumps(report, ensure_ascii=False))
-        print("[잔재 검사 실패] 출력에 원본 문구가 남아 있음: " + ", ".join(residue),
+        print("[잔재 검사 실패] 출력에 원본 문구가 남아 있음: " + ", ".join(report["residue"]),
               file=sys.stderr)
         sys.exit(2)
     print(json.dumps(report, ensure_ascii=False))

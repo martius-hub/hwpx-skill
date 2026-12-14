@@ -120,10 +120,17 @@ def cmd_check(a):
     paras = load_paras(a.file)
     joined = "\n".join(t for t, _ in paras)
     folded = [(fold(t), t, split) for t, split in paras]
-    raw = json.load(open(a.map, encoding="utf-8"))
-    # fill_hwpx.py 형식([["키", "값"], ...])과 사전 형식({"키": "값"}) 둘 다 받는다.
+    raw = json.load(open(a.map, encoding="utf-8-sig"))
+    # fill_hwpx.py 형식([["키", "값"], {"find": "키", "replace": "값", "occurrence": 0}, ...])과
+    # 사전 형식({"키": "값"}) 둘 다 받는다.
     as_pairs = isinstance(raw, list)
-    mapping = dict(raw) if as_pairs else raw
+    if as_pairs:
+        mapping = {}
+        for item in raw:
+            k, v = (item["find"], item["replace"]) if isinstance(item, dict) else item
+            mapping[k] = v
+    else:
+        mapping = raw
 
     ok, fixable, missing, multi = [], [], [], []
     for key, val in mapping.items():
@@ -148,8 +155,17 @@ def cmd_check(a):
             # 문단 전체를 키로 삼는다 — 부분 추출은 다시 어긋날 수 있다
             fixed.pop(key, None)
             fixed[para] = val
-        json.dump([list(kv) for kv in fixed.items()] if as_pairs else fixed,
-                  open(a.fix, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        if as_pairs:          # 항목 꼴(쌍·객체)과 occurrence·expect 는 그대로 두고 키만 바꾼다
+            rename = {key: para for key, _v, para, _s in fixable}
+            out = []
+            for item in raw:
+                if isinstance(item, dict):
+                    out.append(dict(item, find=rename.get(item["find"], item["find"])))
+                else:
+                    out.append([rename.get(item[0], item[0]), item[1]])
+        else:
+            out = fixed
+        json.dump(out, open(a.fix, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
     print(f"총 {len(mapping)}개 키 — 정상 {len(ok)} / 교정필요 {len(fixable)} / "
           f"문단합침 {len(multi)} / 미발견 {len(missing)}")

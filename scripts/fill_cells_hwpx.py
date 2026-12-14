@@ -28,6 +28,8 @@
       미리보기는 채운 글로 다시 만든다: Preview/PrvText.txt는 새 글, Preview/PrvImage.png는
       같은 크기의 흰 쪽(원본 양식의 썸네일이 남지 않게). 한컴에서 다시 저장하면 그림이 새로 그려진다.
       바꾼 문단만 줄 배치 캐시(hp:linesegarray)를 지우고, 표·글상자를 품은 문단의 캐시는 둔다.
+      --mask-values 를 붙이면 알림에 replace 키·문서 글자 대신 글자 수만 보인다("[가림 3자]").
+      개인정보를 채울 때 AI 대화 기록에 값이 남지 않게 한다.
 """
 import io
 import os
@@ -39,7 +41,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 import integrity
-from hwpx_common import (XML_DECL, blank_png, fold, png_size, preview_text, section_names,
+from hwpx_common import (XML_DECL, blank_png, fold, mask_value, png_size, preview_text, section_names,
                          utf8_stdio, write_package)
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
@@ -390,9 +392,12 @@ def main():
         print(__doc__.strip())
         return
     argv = sys.argv[1:]
-    allow_unmatched = argv[:1] == ["fill"] and argv[-1:] == ["--allow-unmatched"]
-    if allow_unmatched:
-        argv = argv[:-1]
+    is_fill = argv[:1] == ["fill"]
+    allow_unmatched = is_fill and "--allow-unmatched" in argv
+    masked = is_fill and "--mask-values" in argv
+    if is_fill:
+        argv = [a for a in argv if a not in ("--allow-unmatched", "--mask-values")]
+    shown = mask_value if masked else (lambda v: v)
     if not argv or len(argv) + 1 != {"inspect": 3, "preview": 4, "fill": 5}.get(argv[0]):
         sys.exit(__doc__)
     sys.argv[1:] = argv
@@ -453,10 +458,10 @@ def main():
         if not cnt:
             hint = suggest(old, index)
             if hint:
-                missed.append(f"replace: '{old}' 를 찾지 못함 — {hint[0]} 의 실제 글자는 '{hint[1]}' "
+                missed.append(f"replace: '{shown(old)}' 를 찾지 못함 — {hint[0]} 의 실제 글자는 '{shown(hint[1])}' "
                               "(·/‧, 따옴표, 물결, 공백 같은 눈에 안 띄는 차이). 이 글자를 키로 다시 쓰세요")
             else:
-                missed.append(f"replace: '{old}' 를 찾지 못함")
+                missed.append(f"replace: '{shown(old)}' 를 찾지 못함")
     lookup = dict(index)
     for addr, text in mp.get("cells", {}).items():
         obj = lookup.get(addr)
