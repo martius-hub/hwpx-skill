@@ -64,7 +64,10 @@ class ZipGate(Base):
             for info in src.infolist():
                 dst.writestr(info, src.read(info))
             for name, data in extra:
-                dst.writestr(name, data, compress_type=zipfile.ZIP_DEFLATED)
+                info = zipfile.ZipInfo('placeholder')
+                info.filename = name        # Windows의 ZipInfo는 역슬래시를 /로 바꾸므로 이름을 나중에 넣는다
+                info.compress_type = zipfile.ZIP_DEFLATED
+                dst.writestr(info, data)
         return bad
 
     def test_normal_document_passes(self):
