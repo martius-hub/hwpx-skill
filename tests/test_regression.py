@@ -1337,6 +1337,45 @@ class Regression(unittest.TestCase):
             with zipfile.ZipFile(made) as z:
                 self.assertNotIn('synthetic', z.read('Contents/content.hpf').decode('utf-8'))
 
+    def test_doc_links_resolve(self):
+        # 문서 안 상대 링크는 있는 파일을, #앵커는 그 문서의 제목(GitHub 슬러그)을 가리켜야 한다
+        import unicodedata
+        root = SCRIPTS.parent
+
+        def strip_code(text):
+            text = re.sub(r'(?ms)^(```|~~~).*?^\1[^\n]*$', '', text)     # 코드 블록
+            return re.sub(r'`[^`\n]*`', '', text)                         # 인라인 코드
+
+        def slug(heading):
+            heading = re.sub(r'`([^`]*)`', r'\1', heading).strip().lower()
+            kept = ''.join(c for c in heading if c in ' -_' or unicodedata.category(c)[0] in 'LN')
+            return kept.replace(' ', '-')
+
+        def anchors(path):
+            found, seen = set(), {}
+            for m in re.finditer(r'(?m)^#{1,6} +(.+?) *#*$', strip_code(path.read_text(encoding='utf-8'))):
+                s = slug(m.group(1))
+                n = seen.get(s, 0)
+                seen[s] = n + 1
+                found.add(s if n == 0 else f'{s}-{n}')
+            return found
+
+        docs = [root / 'README.md', root / 'SKILL.md', root / 'THIRD_PARTY_NOTICES.md',
+                *sorted(root.glob('references/*.md')), *sorted(root.glob('examples/*.md'))]
+        broken = []
+        for doc in docs:
+            for m in re.finditer(r'\]\(([^)\s]+)\)', strip_code(doc.read_text(encoding='utf-8'))):
+                target = m.group(1)
+                if re.match(r'[a-z]+:', target):                         # http(s)·mailto 는 보지 않는다
+                    continue
+                path, _, frag = target.partition('#')
+                dest = (doc.parent / path).resolve() if path else doc
+                if not dest.exists():
+                    broken.append(f'{doc.relative_to(root)}: {target} (파일 없음)')
+                elif frag and dest.suffix == '.md' and frag not in anchors(dest):
+                    broken.append(f'{doc.relative_to(root)}: {target} (제목 없음)')
+        self.assertEqual(broken, [])
+
     def test_old_law_name_rule(self):
         from gonmun_lint import lint_text
         found = lint_text('「행정 효율과 협업 촉진에 관한 규정 시행규칙」 제2조\n사무관리규정에 따라\n')['findings']
