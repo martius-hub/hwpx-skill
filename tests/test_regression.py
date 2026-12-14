@@ -491,6 +491,24 @@ class Regression(unittest.TestCase):
         self.assertNotEqual(run('convert_hwp.py', source, '-o', source).returncode, 0)
         self.assertEqual(source.read_bytes(), before)
 
+    def test_export_patch_keeps_whitespace_before_tables(self):
+        # 표 바로 앞의 공백 글자(<hp:t>   </hp:t>)는 원본 문단의 일부다. 지우면 표가 밀려
+        # 중첩 표가 있는 문서에서 쪽이 사라졌다(20쪽 → 18쪽).
+        from hwpx_export_patch import normalize_exported_hwpx
+        run_xml = (b'<hp:run charPrIDRef="0"><hp:t>   </hp:t><hp:tbl id="1" rowCnt="1" colCnt="1"/>'
+                   b'</hp:run><hp:run charPrIDRef="0"><hp:t>\t</hp:t><hp:tbl id="2" rowCnt="1" colCnt="1"/></hp:run>')
+        section = (b'<?xml version="1.0" encoding="UTF-8"?><hs:sec xmlns:hs="urn:s" xmlns:hp="urn:p">'
+                   b'<hp:p>' + run_xml + b'</hp:p></hs:sec>')
+        source = io.BytesIO()
+        with zipfile.ZipFile(source, 'w') as z:
+            z.writestr('Contents/section0.xml', section)
+        out = self.dir / 'normalized.hwpx'
+        normalize_exported_hwpx(source, out)
+        with zipfile.ZipFile(out) as z:
+            body = z.read('Contents/section0.xml')
+        self.assertIn(b'<hp:t>   </hp:t><hp:tbl id="1"', body)
+        self.assertIn(b'<hp:t>\t</hp:t><hp:tbl id="2"', body)
+
     def test_hwp2hwpx_with_python_hwpx(self):
         try:
             import hwpx  # noqa: F401  (python-hwpx)
