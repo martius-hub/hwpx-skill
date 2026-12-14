@@ -89,6 +89,7 @@ scripts/
   hwpx_check.py           점검 스위트(구조/수치/개인정보/공문서 표기)
   hwp2hwpx.py             구형 .hwp → .hwpx 변환(python-hwpx; convert_hwp.py --engine python-hwpx와 같은 엔진)
   like_hwpx.py            예시 문서 모양 그대로 새 문서
+  pack_hwpx.py            기관 서식 팩: 문서 여러 편의 다수 모양으로 견본·작성 요령을 묶고(.kpack) 그 모양으로 새 문서
   para_hwpx.py            있는 문서에 같은 기호 문단을 본떠 문단 더하기·지우기(표·그림을 품은 문단은 바깥 글만 비우고 표 칸 글은 둠)
   patch_hwpx.py           견본 문서를 주소 표지 단 글로 뽑아 고친 뒤 되돌려 넣기(글 수정은 바뀐 조각만, 칸 수정, 문단 더하기·지우기는 para_hwpx로, 표준 라이브러리만)
   map_preflight.py        치환 맵 사전검증(채우기 전에 안 맞을 키·헷갈리는 키·잔여 플레이스홀더 탐지)
@@ -171,6 +172,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 예산·견적 검산 | `python3 scripts/budget_basis.py budget.json` (단가×수량, 공급가액·부가세·총액. 형식은 `references/form-preflight.md`) |
 | 자동 조판(새 문서만) | `python3 scripts/typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` |
 | 예시 모양 복제 | `python3 scripts/like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
+| 기관 서식 팩 | `python3 scripts/pack_hwpx.py build 팩.kpack 문서1.hwpx 문서2.hwpx` → `pack_hwpx.py write 팩.kpack 내용.txt 결과.hwpx` |
 | 문단 더하기·지우기 | `python3 scripts/para_hwpx.py 문서.hwpx 결과.hwpx ops.json` (`--list`로 주소 보기) |
 | 견본 전체 고쳐 쓰기 | `python3 scripts/patch_hwpx.py export 문서.hwpx 편집.md` → 고침 → `patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx` |
 

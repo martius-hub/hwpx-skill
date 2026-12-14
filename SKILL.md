@@ -46,6 +46,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 서식 문서(회의록·이력서·견적서·청구서·재직/경력증명서·품의서·지출결의서·출장 신청서/복명서·위임장·근로계약서·신청서·개인정보 동의서·가정통신문과 회신서) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py` ([서식 문서](references/forms.md)) | `qa_hwpx.py 결과.hwpx --render out/` |
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
+| "우리 기관 문서는 늘 이 모양"(같은 기관 문서 여러 편) | `pack_hwpx.py build 팩.kpack 문서1.hwpx 문서2.hwpx …` → `pack_hwpx.py write 팩.kpack 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 있는 문서에 항목 줄 더하기·지우기("○ 하나 더 넣어 줘"; 표·그림을 품은 문단은 바깥 글만 비우고 표 칸 글은 둔다) | `para_hwpx.py 문서.hwpx --list` → `para_hwpx.py 문서.hwpx 결과.hwpx ops.json` | `qa_hwpx.py 결과.hwpx` |
 | 견본 문서 전체를 고쳐 쓰기(문구 수정·표 칸·문단 더하기/지우기를 한 번에) | `patch_hwpx.py export 문서.hwpx 편집.md` → 글만 고침 → `patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 양식(.hwpx)의 `○○` 같은 자리 표시 글자 바꾸기(같은 글자가 여러 곳이면 `occurrence`·`expect`) | `fill_hwpx.py 양식.hwpx pairs.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
@@ -100,6 +101,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 - 세 도구 모두 바꾼 문단의 줄 배치 캐시를 스스로 지우고 미리보기를 새로 만든다(원본 썸네일이 남지 않음). `--allow-unmatched`, 서식이 따라가는 규칙 등은 [채우기 상세](references/fill.md).
 - 구형 `.hwp`: `convert_hwp.py 양식.hwp`로 바꾼 뒤 채운다. 한컴 한글 → rhwp(Node.js) → python-hwpx 가운데 쓸 수 있는 엔진을 골라 바꾸고, 고른 엔진과 건너뛴 이유를 알려 준다(`--engine`으로 직접 고름). 같은 이름의 `.hwpx`가 있으면 멈춘다(`--force`). 배포용·암호 문서는 한글에서 "다른 이름으로 저장 → HWPX"를 부탁한다.
 - 예시 모양 복제: `like_hwpx.py 예시.hwpx --show`로 문단 종류를 보고 `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx`([도구 상세](references/tools.md)).
+- 기관 서식 팩: 문서가 여러 편이면 `pack_hwpx.py build`로 종류마다 다수 모양을 골라 견본·작성 요령을 한 파일(.kpack)에 묶는다. `info 팩.kpack --guide`로 요령을 읽고 `write`로 쓴다. 머리말·꼬리말 개인정보는 ○ 로 가려지니 결과에서 실제 값으로 바꾼다.
 
 ### 검증 (전달 전에 반드시)
 

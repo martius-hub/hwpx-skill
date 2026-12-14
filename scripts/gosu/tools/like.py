@@ -156,6 +156,7 @@ class Ref:
             else:
                 self.tmpl[k] = ps[0]
         self.count = {k: len(v) for k, v in counts.items()}
+        self.groups = counts      # 종류별 문단 전부(pack_hwpx.py 가 다수결에 쓴다)
 
     def pick(self, kind, warn):
         if kind in self.tmpl: return self.tmpl[kind]
@@ -296,8 +297,8 @@ def parse(lines):
     return out
 
 
-def build(ref_path, content_path, out_path):
-    ref = Ref(ref_path)
+def build(ref_path, content_path, out_path, ref=None):
+    ref = ref or Ref(ref_path)      # pack_hwpx.py 는 견본 문단을 골라 둔 Ref 를 넘긴다
     items = parse(open(content_path, encoding='utf8').read().split('\n'))
     warn = set()
     new = []
