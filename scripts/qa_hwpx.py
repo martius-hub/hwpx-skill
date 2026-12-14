@@ -3,7 +3,7 @@
 
 사용:
   python3 qa_hwpx.py FILE.hwpx [--origin 원본.hwpx] [--official] [--letter] [--review]
-                     [--writing] [--render 출력폴더] [--expected-pages N]
+                     [--writing] [--render 출력폴더] [--expected-pages N] [--highlight 글 ...]
 
 필수 검증(실패하면 ok=false, exit 1):
   verify   verify_hwpx.py   zip·mimetype(맨 앞, 무압축)·필수 파트·XML 파싱
@@ -18,6 +18,8 @@
   --writing   slop_lint.py 윤문(AI 문체 상투어), logic_lint.py 구성(배경→방안→일정·기대효과 목표치).
               보고서·계획서에 쓴다. 기안문·통지문은 구성 규칙이 거의 걸리지 않는다
   --render D  render_hwpx.py 쪽별 그림을 D 에 만든다(Node.js 18+ 필요). 그림은 직접 눈으로 본다.
+  --highlight T  --render 와 함께: 쪽 그림에서 글 T 를 형광펜으로 칠한다(여러 번 줄 수 있다).
+              채운 값·고친 문구를 찾아 보기 쉽게 한다. 결과의 render 항목 highlights 에 찾은 수·쪽.
 
 표준 라이브러리만 쓴다(선택 점검이 부르는 도구는 각자의 의존성이 필요하다).
 출력: {"file", "ok", "errors": [check 오류], "placeholders": [채울 ○○ 문단], "alt_text": [설명을 확인할 그림·도형],
@@ -61,15 +63,18 @@ def run_tool(name, script, *args):
 
 def parse_args(argv):
     opts = {"origin": None, "official": False, "letter": False, "review": False,
-            "writing": False, "render": None, "expected_pages": None}
+            "writing": False, "render": None, "expected_pages": None, "highlight": []}
     files = []
     it = iter(argv)
     for a in it:
-        if a in ("--origin", "--render", "--expected-pages"):
+        if a in ("--origin", "--render", "--expected-pages", "--highlight"):
             value = next(it, None)
             if value is None:
                 sys.exit(f"{a} 뒤에 값이 필요합니다.\n\n" + __doc__)
-            opts[a[2:].replace("-", "_")] = value
+            if a == "--highlight":
+                opts["highlight"].append(value)
+            else:
+                opts[a[2:].replace("-", "_")] = value
         elif a in ("--official", "--letter", "--review", "--writing"):
             opts[a[2:]] = True
         elif a.startswith("--"):
@@ -78,6 +83,8 @@ def parse_args(argv):
             files.append(a)
     if len(files) != 1:
         sys.exit(__doc__)
+    if opts["highlight"] and not opts["render"]:
+        sys.exit("--highlight 는 --render 와 함께 씁니다.")
     return files[0], opts
 
 
@@ -109,6 +116,8 @@ def main():
         advisory.append(run_tool("logic", "logic_lint.py", path, "--json"))
     if o["render"]:
         extra = ["--expected-pages", o["expected_pages"]] if o["expected_pages"] else []
+        for mark in o["highlight"]:
+            extra += ["--highlight", mark]
         advisory.append(run_tool("render", "render_hwpx.py", path, "--output-dir", o["render"], *extra))
 
     lines = required[1].get("output", "").splitlines()
