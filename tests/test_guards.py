@@ -289,7 +289,9 @@ class LayoutLint(Base):
         off = self.rewrite(doc, 'Contents/section0.xml', lambda x: x.replace('repeatHeader="1"', 'repeatHeader="0"'))
         found = self.findings(off)
         self.assertIn('repeat_header', [f['type'] for f in found])
-        self.assertEqual([f['table'] for f in found if f['type'] == 'repeat_header'], [1])
+        self.assertEqual([f['address'] for f in found if f['type'] == 'repeat_header'], ['S0.T0'])
+        self.assertEqual([f['address'] for f in found if f['type'] == 'deep_merge'], ['S0.T1'])
+        self.assertEqual([f['address'] for f in found if f['type'] == 'blank_run'], ['S0.P1'])
 
     def test_hangul_only_font(self):
         doc = self.make(['본문'])
@@ -303,6 +305,171 @@ class LayoutLint(Base):
         out = self.run_ok('hwpx_check.py', doc, '--only', 'layout')
         self.assertIn('blank_run', out)
         self.assertIn('##### layout', out)
+
+
+class AiFriendly(Base):
+    """행정안전부 보도자료(2026. 8. 24.)의 <참고> 행정문서 작성 예시를 본떠 만든 적용 전·후 문서."""
+    BEFORE = [
+        {'table': {'rows': [['서면보고', '2026. 8. 24.(월)', '혁신행정담당관 ○○○']]}},
+        {'table': {'rows': [['행정안전부 ○○사업 추진 계획']]}},
+        {'table': {'rows': [['1', '추진 배경']]}},
+        '○ □□관련 개선 요구 지속',
+        "- '25하), '26상) 직원 설문조사시 00% 개선 필요 응답",
+        {'table': {'rows': [['Ⅱ', '주요 내용']]}},
+        '○ 추진절차',
+        {'table': {'rows': [['구분', '내  용', '비고'], ['추진절차', '희망기관 접수 → 심사', ''],
+                            ['세부일정', '9월 기관 접수', '']]}},
+    ]
+    AFTER = [
+        '행정안전부 ○○사업 추진 계획',
+        '서면보고 / 2026. 8. 24.(월) / 혁신행정담당관 ○○○',
+        '1. 추진 배경',
+        '○ 직원들의 □□에 대한 개선 요구가 지속적으로 제기되고 있음',
+        "- △△부서에서 '25년 하반기, '26년 상반기 직원 대상 설문조사를 실시한 결과, 00%가 개선이 필요하다고 응답함",
+        '2. 주요 내용',
+        '○ (추진절차) ①희망기관 접수, ②심사, ③실시기관 확정의 3단계로 추진함',
+        '< ○○사업 세부 추진일정 >',
+        {'table': {'rows': [['기간', '내용', '일정'],
+                            [{'text': '9월', 'rowspan': 2}, {'text': '사업 희망기관 접수', 'rowspan': 2}, '1주차'],
+                            ['2주차'], ['10월', '사업 실시', '']]}},
+        '3. 향후 계획',
+        '○ 인구 유입 성과가 우수한 프로그램에 기금 활용이 확대될 수 있도록 기금 배분체계 개편안을 마련할 예정임',
+    ]
+
+    def lint(self, doc, *flags):
+        report = json.loads(self.run_ok('layout_lint.py', doc, '--ai-friendly', *flags, '--json'))
+        self.assertEqual(report['ruleset'], 'mois-ai-friendly-2026-08')
+        return [(f['rule'], f['address']) for f in report['findings']]
+
+    def test_before_is_flagged(self):
+        doc = self.make(self.BEFORE, 'before.hwpx')
+        found = self.lint(doc)
+        self.assertIn(('heading_table', 'S0.T0'), found)          # 서면보고 | 날짜 | 부서
+        self.assertIn(('heading_table', 'S0.T2'), found)          # 1 | 추진 배경
+        self.assertIn(('heading_table', 'S0.T3'), found)          # Ⅱ | 주요 내용
+        self.assertIn(('table_caption', 'S0.T4'), found)
+        self.assertIn('period_abbrev', {r for r, _ in found})
+        self.assertNotIn('title_box', {r for r, _ in found})      # 1칸 표·낱자 띄움·명사 끝맺음은 --strict
+        strict = self.lint(doc, '--strict')
+        self.assertIn(('title_box', 'S0.T1'), strict)
+        self.assertIn(('letter_spacing', 'S0.T4.R0.C1'), strict)
+        self.assertEqual(sorted(a for r, a in strict if r == 'noun_ending'), ['S0.P4', 'S0.P5'])      # S0.P0 은 구역 설정 문단
+
+    def test_after_is_clean(self):
+        doc = self.make(self.AFTER, 'after.hwpx')
+        self.assertEqual(self.lint(doc, '--strict'), [])         # 본문 행 세로 병합 2칸은 '단순한 병합'
+
+    def test_default_mode_and_templates(self):
+        doc = self.make(self.BEFORE, 'before.hwpx')
+        plain = json.loads(self.run_ok('layout_lint.py', doc, '--json'))
+        self.assertNotIn('ruleset', plain)
+        self.assertEqual([f for f in plain['findings'] if f['rule'] in ('heading_table', 'table_caption')], [])
+        # 법정 간이기안문·보도자료 템플릿의 1칸 표·머리 표는 기본 보고서 규칙에서 꾸미기로 보지 않는다
+        root = Path(__file__).resolve().parents[1] / 'templates'
+        for name in ('standard-forms/gian-simple.hwpx', 'press-release.hwpx'):
+            found = self.lint(root / name)
+            self.assertFalse([f for f in found if f[0] in ('heading_table', 'title_box')], name)
+        result = run('layout_lint.py', doc, '--strict')           # --strict 는 --ai-friendly 와 함께
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_press_metadata_tables(self):
+        doc = self.make([
+            {'table': {'rows': [['보도시점', '(온라인) 8. 24.(월) 12:00'], ['', '(지  면) 8. 25.(화) 조간'],
+                                ['배포', '8. 24.(월) 09:00']]}},
+            {'table': {'rows': [['담당 부서', '혁신행정담당관', '책임자', '과장 ○○○'],
+                                ['', '', '담당자', '주무관 ○○○'], ['', '', '', '']]}},
+            {'table': {'rows': [['기관명', '담당자', '연락처'], ['가', '○○○', '1'], ['나', '○○○', '2']]}},
+        ], 'press.hwpx')
+        found = [a for r, a in self.lint(doc) if r == 'table_caption']
+        self.assertEqual(found, ['S0.T2'])                        # 머리말·담당 표는 빼고 자료 표만
+
+    def test_qa_option(self):
+        doc = self.make(self.BEFORE, 'before.hwpx')
+        report = json.loads(self.run_ok('qa_hwpx.py', doc, '--ai-friendly'))
+        entry = next(e for e in report['advisory'] if e['name'] == 'ai-friendly')
+        self.assertTrue(entry['report']['findings'])
+        self.assertTrue(report['ok'])                             # 참고용이라 ok 에 영향 없음
+
+
+class ReplaceFont(Base):
+    PRESS = Path(__file__).resolve().parents[1] / 'templates' / 'press-release.hwpx'
+
+    def faces(self, doc, lang='HANGUL'):
+        with zipfile.ZipFile(doc) as z:
+            from xml.etree import ElementTree as ET
+            head = ET.fromstring(z.read('Contents/header.xml'))
+        return [f.get('face') for ff in head.iter(HH + 'fontface') if ff.get('lang') == lang
+                for f in ff.findall(HH + 'font')]
+
+    def test_hangul_only_clears_layout_hint(self):
+        before = json.loads(self.run_ok('layout_lint.py', self.PRESS, '--json'))
+        self.assertTrue([f for f in before['findings'] if f['rule'] == 'hangul_only_font'])
+        out = self.dir / 'out.hwpx'
+        report = json.loads(self.run_ok('replace_font.py', self.PRESS, out, '--hangul-only'))
+        self.assertTrue(report['saved'])
+        self.assertIn({'from': '휴먼명조', 'to': '함초롬바탕'},
+                      [{k: c[k] for k in ('from', 'to')} for c in report['changes']])
+        after = json.loads(self.run_ok('layout_lint.py', out, '--json'))
+        self.assertFalse([f for f in after['findings'] if f['rule'] == 'hangul_only_font'])
+        self.run_ok('verify_hwpx.py', out)
+        with zipfile.ZipFile(self.PRESS) as a, zipfile.ZipFile(out) as b:   # header.xml 만 바뀐다
+            changed = [n for n in a.namelist() if a.read(n) != b.read(n)]
+        self.assertEqual(changed, ['Contents/header.xml'])
+
+    def test_map_rename_and_missing(self):
+        out = self.dir / 'out.hwpx'
+        self.run_ok('replace_font.py', self.PRESS, out, '--map', '휴먼명조=나눔명조')
+        faces = self.faces(out)
+        self.assertIn('나눔명조', faces)
+        self.assertNotIn('휴먼명조', faces)
+        missing = run('replace_font.py', self.PRESS, self.dir / 'no.hwpx', '--map', '없는글꼴=바탕')
+        self.assertEqual(missing.returncode, 2)
+        self.assertFalse((self.dir / 'no.hwpx').exists())
+        listing = json.loads(self.run_ok('replace_font.py', self.PRESS, '--list'))
+        self.assertIn('휴먼명조', [f['face'] for f in listing['fonts']])
+
+
+class EditSafety(Base):
+    def test_integrity_counts_objects(self):
+        import integrity
+        doc = self.make(['앞', {'table': {'rows': [['a', 'b']]}}, '뒤'])
+        out = self.dir / 'lost.hwpx'
+        with zipfile.ZipFile(doc) as z, zipfile.ZipFile(out, 'w') as w:
+            for info in z.infolist():
+                data = z.read(info)
+                if info.filename == 'Contents/section0.xml':
+                    data = re.sub(rb'<hp:tbl\b.*?</hp:tbl>', b'', data, flags=re.S)
+                w.writestr(info, data)
+        issues = integrity.compare(doc, out, changed={'Contents/section0.xml'})
+        self.assertIn('표가 없어짐: 원본 1개 → 결과 0개', issues)
+        self.assertEqual(integrity.compare(doc, out, changed={'Contents/section0.xml'}, may_drop=('tbl',)), [])
+
+    def test_seal_refuses_ambiguous_anchor(self):
+        from hwpx_common import blank_png
+        doc = self.make(['신청인 홍길동 (인)', '보증인 김보증 (인)'])
+        seal = self.dir / 'seal.png'
+        seal.write_bytes(blank_png(40, 40))
+        out = self.dir / 'sealed.hwpx'
+        result = run('seal_hwpx.py', doc, out, seal)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual([p['occurrence'] for p in report['places']], [0, 1])
+        self.assertIn('김보증 [(인)]', report['places'][1]['context'])
+        self.assertFalse(out.exists())
+        self.assertEqual(json.loads(self.run_ok('seal_hwpx.py', doc, out, seal, '--occurrence', '1'))['occurrence'], 1)
+
+    def test_memo_refuses_ambiguous_anchor(self):
+        doc = self.make(['예산 검토', '예산 확정'])
+        memos = self.dir / 'memos.json'
+        memos.write_text(json.dumps([{'anchor': '예산', 'text': '확인'}], ensure_ascii=False), encoding='utf-8')
+        out = self.dir / 'memo.hwpx'
+        result = run('memo_hwpx.py', doc, out, memos)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('2번 있어', result.stdout)
+        self.assertFalse(out.exists())
+        memos.write_text(json.dumps([{'anchor': '예산', 'text': '확인', 'occurrence': 1}], ensure_ascii=False),
+                         encoding='utf-8')
+        self.run_ok('memo_hwpx.py', doc, out, memos)
 
 
 class Grid(Base):

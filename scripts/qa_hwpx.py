@@ -4,7 +4,7 @@
 사용:
   python3 qa_hwpx.py FILE.hwpx [--origin 원본.hwpx] [--official] [--letter] [--review]
                      [--writing] [--render 출력폴더] [--expected-pages N] [--highlight 글 ...]
-                     [--forbid 글 ...] [--forbid-file 목록.json]
+                     [--forbid 글 ...] [--forbid-file 목록.json] [--ai-friendly]
 
 필수 검증(실패하면 ok=false, exit 1):
   verify   verify_hwpx.py   zip·mimetype(맨 앞, 무압축)·필수 파트·XML 파싱
@@ -19,6 +19,9 @@
               --review 도 주면 별도 항목(official-letter) 없이 review 항목의 official 점검이 --letter 로 돈다
   --review    hwpx_check.py 구조·수치·개인정보·공문 표기 점검(lxml 필요),
               budget_lint.py 산출근거 식·표 합계 재계산, number_lint.py 본문 수치 ↔ 표 수치 대조
+  --ai-friendly  layout_lint.py --ai-friendly: 행정안전부 「인공지능(AI) 친화적 문서 작성」 핵심 원칙(2026. 8.)에
+              맞춰 보고서의 표 안의 표·표 제목·제목 꾸미기 표·기간 줄임말을 본다(보고서·계획서용).
+              결과의 advisory 항목 이름은 ai-friendly
   --writing   slop_lint.py 윤문(AI 문체 상투어), logic_lint.py 구성(배경→방안→일정·기대효과 목표치).
               보고서·계획서에 쓴다. 기안문·통지문은 구성 규칙이 거의 걸리지 않는다
   --render D  render_hwpx.py 쪽별 그림을 D 에 만든다(Node.js 18+ 필요). 그림은 직접 눈으로 본다.
@@ -70,7 +73,7 @@ def run_tool(name, script, *args):
 def parse_args(argv):
     opts = {"origin": None, "official": False, "letter": False, "review": False,
             "writing": False, "render": None, "expected_pages": None, "highlight": [], "forbid": [],
-            "forbid_file": None}
+            "forbid_file": None, "ai_friendly": False}
     files = []
     it = iter(argv)
     for a in it:
@@ -82,8 +85,8 @@ def parse_args(argv):
                 opts[a[2:]].append(value)
             else:
                 opts[a[2:].replace("-", "_")] = value
-        elif a in ("--official", "--letter", "--review", "--writing"):
-            opts[a[2:]] = True
+        elif a in ("--official", "--letter", "--review", "--writing", "--ai-friendly"):
+            opts[a[2:].replace("-", "_")] = True
         elif a.startswith("--"):
             sys.exit(f"알 수 없는 옵션: {a}\n\n" + __doc__)
         else:
@@ -123,6 +126,8 @@ def main():
         advisory.append(run_tool("review", "hwpx_check.py", path, *letter))
         advisory.append(run_tool("budget", "budget_lint.py", path, "--json"))
         advisory.append(run_tool("numbers", "number_lint.py", path, "--json"))
+    if o["ai_friendly"]:
+        advisory.append(run_tool("ai-friendly", "layout_lint.py", path, "--ai-friendly", "--json"))
     if o["writing"]:
         advisory.append(run_tool("slop", "slop_lint.py", path, "--json"))
         advisory.append(run_tool("logic", "logic_lint.py", path, "--json"))

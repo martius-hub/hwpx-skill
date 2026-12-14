@@ -120,6 +120,7 @@ python3 scripts/memo_hwpx.py 문서.hwpx 검토본.hwpx memos.json   # [{"anchor
 - 본문 글·서식은 그대로 두고 문구 앞뒤에 한글 메모 필드를 끼운다. 받는 사람은 한글의 메모 창에서 지적과 제안을 본다. "이 문서 점검해 줘"에 JSON 목록 대신 검토본으로 답할 때 쓴다.
 - `--lint`는 `gonmun_lint.py`(공문 표기) 지적을, `--writing`을 더하면 `slop_lint.py`(AI 문체) 지적도 그 문구에 단다. 찾지 못한 지적은 `skipped`로 알린다. 직접 준 memos.json에서 문구를 찾지 못하면 저장하지 않고 exit 2.
 - 메모 모양이 없는 문서에는 한글 기본 메모 모양을 넣는다. 메모를 단 문단은 줄 배치 캐시를 지운다. 메모가 구조를 바꾸므로 `qa_hwpx.py --origin` 대신 `qa_hwpx.py 검토본.hwpx`로 확인한다. 메모 글은 검수기·미리보기 글에 섞이지 않는다.
+- 같은 문구가 문서에 여러 번 있는데 `occurrence`를 주지 않으면, 자리마다 앞뒤 글을 보여 주고 저장하지 않는다(exit 2). `seal_hwpx.py`도 같다(`--occurrence N`). 신청인·보증인처럼 "(인)"이 여럿인 양식에서 엉뚱한 자리에 찍지 않게 한다.
 - 메모 XML 꼴은 kordoc(MIT) `src/form/memo.ts`(한글 저장본과 같은 꼴)를 옮겼다.
 
 ### 개인정보 가리기: scripts/redact_hwpx.py
@@ -153,17 +154,30 @@ python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--rules rrn
 - `hwpx_check.py`의 `privacy` 점검은 찾기만 하고, 이 도구는 가린 사본을 만든다.
 - 규칙은 kordoc(MIT) `src/redact-rules.ts`·`src/redact-name-address.ts`, 동작은 `src/redact-hwpx.ts`를 간추려 옮겼다(`scripts/pii_rules.py`, `scripts/pii_names.py`).
 
+### 글꼴 바꾸기: scripts/replace_font.py
+
+```bash
+python3 scripts/replace_font.py 문서.hwpx --list                                   # 쓰인 글꼴과 글 조각 수
+python3 scripts/replace_font.py 문서.hwpx 결과.hwpx --hangul-only [--serif 함초롬바탕] [--sans 함초롬돋움]
+python3 scripts/replace_font.py 문서.hwpx 결과.hwpx --map "휴먼명조=함초롬바탕" [--map "옛=새" …]
+```
+
+- `layout_lint.py`의 `hangul_only_font` 힌트(한컴 한글에만 딸린 글꼴)를 고치는 짝이다. `--hangul-only`는 같은 기준으로 글꼴을 골라, 이름에 명조·바탕·신명·세명이 들면 `--serif`, 아니면 `--sans`로 바꾼다.
+- header.xml의 글꼴 목록만 고친다. 같은 언어 목록에 새 이름이 이미 있으면 글자 모양의 글꼴 번호만 그쪽으로 옮기고, 없으면 그 자리 글꼴의 이름을 바꾼다(옛 글꼴의 대체 글꼴·유형 정보·넣은 글꼴 표시는 지운다). 본문·표·서식 번호는 그대로다.
+- `--map`의 옛 이름이 문서에 없으면 저장하지 않고 exit 2. 결과는 header.xml이 원본과 달라 `qa_hwpx.py --origin` 대신 `qa_hwpx.py 결과.hwpx`로 확인한다.
+
 ### 저장할 때 무결성 검사: scripts/integrity.py
 
 고쳐서 새 파일로 저장하는 도구들은 저장 직후 결과를 원본과 바이트·구조로 견준다. 이런 도구들이다.
 - 채우기: `fill_hwpx.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`
-- 편집: `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `patch_hwpx.py`
+- 편집: `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `patch_hwpx.py`, `replace_font.py`
 
-견주는 것은 네 가지다.
+견주는 것은 다섯 가지다.
 - 원본 파일 목록과 순서가 그대로인가(도구가 일부러 더하거나 뺀 것만 다르다)
 - 손대지 않은 파일이 바이트까지 같은가(미리보기는 새로 만드니 뺀다)
 - 바꾼 XML이 엄격하게 읽히는가
 - 글만 고치는 도구(`fill_hwpx.py`, `redact_hwpx.py`)는 구역의 태그 순서가 원본과 같은가
+- 본문 구역의 표·그림·도형·수식·OLE·차트·누름틀·메모·하이퍼링크·책갈피·각주·미주·머리말·꼬리말 수가 줄지 않았는가(편집 도중 개체를 통째로 잃지 않게. 일부러 지우는 도구는 `may_drop`으로 종류를 밝힌다)
 
 - 어긋나면 결과를 지우고 exit 2 한다. 도구 버그이니 메시지를 그대로 알린다.
 - 따로 확인할 때는 `python3 scripts/integrity.py 원본.hwpx 결과.hwpx`를 쓴다. 이때는 바뀐·더해진·없어진 파일 목록도 보여 준다.
@@ -181,7 +195,7 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,layout,numb
 ```
 
 - `structure`: 표 안의 표, 좁은 칸, 칸보다 넓은 그림, 도형 밖으로 넘치는 글, 겹친 도형(.hwpx만)
-- `layout`(`layout_lint.py`, 표준 라이브러리만): 세로로 3행 이상 합쳤거나 합친 칸이 1/3을 넘는 표, 빈 문단 5개 이상 연속, 한컴 한글에만 딸린 글꼴(한양·휴먼·신명·HCI·`#`·`-`로 시작하는 글꼴 등, 다른 프로그램에서 다른 글꼴로 바뀜), 본문 높이를 넘는데 제목 줄 반복이 꺼진 표. 모두 힌트이며 구조 점검 통과·실패에 영향이 없다. 따로 돌릴 때 `python3 scripts/layout_lint.py FILE.hwpx [--json]`
+- `layout`(`layout_lint.py`, 표준 라이브러리만): 세로로 3행 이상 합쳤거나 합친 칸이 1/3을 넘는 표, 빈 문단 5개 이상 연속, 한컴 한글에만 딸린 글꼴(한양·휴먼·신명·HCI·`#`·`-`로 시작하는 글꼴 등, 다른 프로그램에서 다른 글꼴로 바뀜), 본문 높이를 넘는데 제목 줄 반복이 꺼진 표. 병합 점유율은 `sum(행폭×열폭−1)/(행×열)`. 모두 힌트이며 구조 점검 통과·실패에 영향이 없다. 결과의 `address`는 `fill_cells_hwpx.py inspect`와 같은 주소(`S0.T2`, `S0.P12`). 따로 돌릴 때 `python3 scripts/layout_lint.py FILE.hwpx [--json]`
 - `numbers`: 인원·비율 짝 대조, 표 합계 대조, 채우지 않은 자리(○○, [확인])
 - `privacy`: 주민·외국인등록번호 꼴(생년월일 검증), 전화번호(+82 포함), 전자우편, 카드번호(Luhn), 계좌번호(계좌·은행 이름표 옆), 여권·운전면허·사업자등록번호, 학년·반과 함께 적힌 이름, 생년월일, 주소, 사진의 GPS 정보. 주민번호·카드번호는 반드시 지움(exit 1), 나머지는 살펴봄
 - `official`: 항목 기호 차례, 날짜·시간 표기. `--letter`를 붙이면 공문 꼴 문서의 금액 한글 병기·붙임·끝. 표시도 본다
@@ -199,6 +213,35 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,layout,numb
    - 빈 ZIP, UTF-8이 아닌 mimetype, 칸 주소(`cellAddr`)가 없는 표 칸도 멈추지 않고 `오류:`로 보고한다.
 
 설명(대체텍스트, 한글의 개체 설명문)이 없거나 한글 기본값("그림입니다.", "사각형입니다.", "원본 그림의 이름: …")뿐인 그림·도형도 `대체텍스트를 확인할 그림·도형` 아래 `  * ` 줄로 알린다(`qa_hwpx.py`의 `alt_text`). 오류는 아니다. 화면낭독기가 읽으므로 무엇을 보여 주는지 짧게 적는다(예: "학교 전경 사진", "2026년 예산 추이 그래프"). 글이 든 글상자와 선은 보지 않는다.
+
+### AI 친화 보고서 (행정안전부, 2026. 8.)
+
+행정안전부는 2026. 8. 24. 보도자료(혁신행정담당관, 「복잡한 표·그림 대신 고품질 텍스트로 행안부, 인공지능(AI) 친화적 보고서 전면 도입」)로 실·국장 보고서까지 AI 친화적 작성을 넓혔다. 핵심 원칙은 둘이다.
+
+1. 표·그림 데이터의 구조 명확화: 표·그림은 상단에 제목을 표기하고 번호 등으로 순서 표시, 셀은 단순하게 병합
+2. 보고서 맥락의 명확화: 문장은 서술식으로 작성, 항목 표시 표준화(Ⅰ., 1., 가., 1), 가)), 불필요한 시각적 꾸미기 지양
+
+```bash
+python3 scripts/layout_lint.py 보고서.hwpx --ai-friendly [--strict] [--json]   # qa_hwpx.py --ai-friendly 와 같다
+```
+
+| 규칙 | 켜짐 | 원문 근거 |
+|---|---|---|
+| `nested_table` 표 안의 표 | `--ai-friendly` | 원칙 1, 예시 "표 안의 표 등 복잡한 구조" |
+| `table_caption` 3행 이상 표 위에 `< ○○ >`·`[표 1]`·`표 1.` 꼴 제목이 없음. `보도시점`·`배포`·`엠바고` 칸이 있거나 `담당 부서`와 `책임자`·`담당자` 칸이 함께 있는 머리말·담당 표는 뺀다 | `--ai-friendly` | 원칙 1, 예시 "표 제목 부재" |
+| `heading_table` 번호 칸 + 짧은 제목 칸뿐인 1행 표, `서면보고 \| 날짜 \| 부서` 머리정보 표 | `--ai-friendly` | 원칙 2, 예시 "디자인 표를 활용한 제목·목차 꾸미기" |
+| `period_abbrev` `'25하)`·`'26상)` | `--ai-friendly` | 예시 적용 후 "'25년 하반기" |
+| `title_box` 글이 든 1칸 표 | `--strict` | 예시의 제목 상자. 법정 간이기안문·보도자료 제목 상자도 이 꼴이라 기본은 끔 |
+| `letter_spacing` `내  용`처럼 낱자 사이 띄움 | `--strict` | 예시 "적용 전" 표 머리. 서식 라벨(`성   명`)도 걸림 |
+| `noun_ending` ○·- 항목이 명사로 끝남(`… 개선 요구 지속`) | `--strict` | 원칙 2 "서술식" |
+
+- 원문의 "서술식"은 `~합니다`가 아니다. 예시의 적용 후 문장은 `… 제기되고 있음`, `… 응답함`, `… 마련할 예정임`처럼 주어와 서술어를 갖춘 문장이다. 그래서 어미(서술식·개조식) 혼용은 보지 않고, 명사로 끝나 서술어가 빠진 항목만 본다.
+- 셀 병합은 예시의 적용 후 표에도 본문 행 세로 병합 2칸이 있다. 병합 과다는 기본 규칙의 `deep_merge`(세로 3행 이상 또는 점유율 1/3 이상)로만 본다.
+- 한컴 전용 글꼴·빈 줄 연속은 원칙에 없는 일반 호환성 힌트다(기본 규칙). 원문 보도자료도 휴먼명조를 쓴다.
+- HY 글꼴(HY견명조·HY헤드라인M 등)은 MS Office 한국어판에도 함께 설치되므로 한컴 전용으로 보지 않는다. 이음오피스(pblsketch/ieumoffice)의 행정문서 점검은 HY 글꼴도 한글 전용으로 본다. 둘 다 공식 목록은 아니다.
+- 기준값은 이음오피스가 행안부 보도자료 40개·보고서 18개로 잰 결과(`docs/plans/ai-friendly-docs.md` 8.1·8.2절)와 맞춰 보았다. 빈 줄 기준 5(3이면 40/40 문서에서 걸림), 표 제목 규칙에서 머리말 표 제외(보도자료 "표 제목 없음" 131곳 중 119곳이 머리말 표)가 그 결과다.
+- 보도자료·기안문·서식 문서에는 쓰지 않는다(표 제목이 없는 머리 표가 정상이다).
+- 원칙과 예시는 행정안전부 보도자료(2026. 8. 24.)에서 옮겼다. "가이드라인 2.0"이라는 이름이나 금지 글꼴 목록은 보도자료에 없다.
 
 ### 잔존 예시·금지어: scripts/residue_check.py
 
