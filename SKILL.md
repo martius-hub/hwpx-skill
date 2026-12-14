@@ -19,7 +19,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 ## 준비
 
 - 경로 `scripts/...`는 저장소 루트 기준. 작업 폴더가 다르면 절대 경로로 쓴다.
-- 처음 한 번 `pip install -r requirements.txt`(시스템 Python이면 `--break-system-packages`). `make_hwpx_blocks.py`, `fill_cells_hwpx.py`, `check_hwpx.py`, `verify_hwpx.py`, `qa_hwpx.py`는 설치 없이 돈다.
+- 처음 한 번 `pip install -r requirements.txt`(시스템 Python이면 `--break-system-packages`). lxml이 필요한 것은 `fill_hwpx.py`, `make_hwpx.py`, `build_hwpx.py`·`gonmun.py`, `like_hwpx.py`, `pack_hwpx.py`, `validate.py`, `finalize_hwpx.py`, `typeset.py`, `convert_hwp.py`, 도식(`hwpx_diagrams.py`, Pillow도)이고, 나머지 채우기·편집·점검 도구는 설치 없이 돈다.
 - 렌더(`render_hwpx.py`)는 Node.js 18+와 `scripts/vendor`가 필요하다(가벼운 클론이면 `git sparse-checkout add scripts/vendor`). 엔진·PNG 경로·글꼴은 [도구 상세](references/tools.md)와 [rhwp 호환성](references/rhwp-compatibility.md).
 - Windows에서 깊은 폴더에 clone하면 `Filename too long`이 날 수 있다. `C:\work`처럼 짧은 경로나 `git -c core.longpaths=true clone --depth 1 ...`.
 

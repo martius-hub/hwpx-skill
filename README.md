@@ -129,12 +129,12 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 
 ## 의존성
 
-기본은 **python3 + lxml**이다. 한 번에 설치하려면 `pip install -r requirements.txt`.
+채우기·편집·점검 도구 대부분은 **표준 라이브러리만으로** 돈다. 새 문서 생성·양식 치환·변환 등 일부가 lxml을 쓴다. 한 번에 설치하려면 `pip install -r requirements.txt`. 도구별 목록은 [`requirements.txt`](requirements.txt) 주석에 있다.
 
 | 필요한 것 | 쓰는 곳 |
 |---|---|
-| (없음, 표준 라이브러리만) | `make_hwpx_blocks.py`, `fill_cells_hwpx.py`, `check_hwpx.py`, `verify_hwpx.py`, `qa_hwpx.py`, 윤문·구성·예산·수치 검수기 |
-| lxml | 그 밖의 대부분 도구 |
+| (없음, 표준 라이브러리만) | `qa_hwpx.py`를 비롯한 점검·검수기, `make_hwpx_blocks.py`, `fill_cells_hwpx.py`·`fill_fields_hwpx.py`, 편집 도구(`para`·`patch`·`redact`·`memo`·`seal`·`image`), `export_md.py` 등 |
+| lxml | `fill_hwpx.py`, `make_hwpx.py`, `build_hwpx.py`·`gonmun.py`, `like_hwpx.py`, `pack_hwpx.py`, `validate.py`, `finalize_hwpx.py`, `typeset.py`, `convert_hwp.py` |
 | Pillow (아이콘·그림을 쓰면 resvg-py도) | 도식(`hwpx_diagrams.py`) |
 | 한컴 한글(Windows), Node.js 18+, python-hwpx 중 하나 | `.hwp` 변환(`convert_hwp.py`) |
 | python-hwpx | `hwp2hwpx.py` |
