@@ -88,7 +88,8 @@ def inspect(source, lim=None):
         seen = set()
         for info in infos:
             name = info.filename
-            bad = name_problem(name)
+            # Windows의 zipfile은 읽을 때 역슬래시를 /로 바꾼다. 어느 OS에서나 같게 보려고 원래 이름을 본다
+            bad = name_problem(getattr(info, "orig_filename", name)) or name_problem(name)
             if bad:
                 problems.append(bad)
             if name in seen:
