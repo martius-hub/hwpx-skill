@@ -258,5 +258,68 @@ class Residue(Base):
         self.assertIn('forbid', [e['name'] for e in report['required']])
 
 
+class LayoutLint(Base):
+    def rewrite(self, doc, part, change):
+        out = self.dir / ('x-' + doc.name)
+        with zipfile.ZipFile(doc) as src, zipfile.ZipFile(out, 'w') as dst:
+            for info in src.infolist():
+                data = src.read(info)
+                if info.filename == part:
+                    data = change(data.decode('utf-8')).encode('utf-8')
+                dst.writestr(info, data)
+        return out
+
+    def findings(self, doc):
+        return json.loads(self.run_ok('layout_lint.py', doc, '--json'))['findings']
+
+    def test_clean_document(self):
+        doc = self.make(['본문', {'blank': 2}, {'table': {'rows': [['a', 'b'], ['c', 'd']]}}])
+        self.assertEqual(self.findings(doc), [])
+        self.assertTrue(self.run_ok('layout_lint.py', doc).strip().endswith('OK'))
+
+    def test_findings(self):
+        long_rows = [['구분', '내용']] + [[str(i), '내용 ' * 3] for i in range(60)]
+        doc = self.make(['제목', {'blank': 6}, '본문', {'table': {'rows': long_rows}},
+                         {'table': {'rows': [[{'text': 'a', 'rowspan': 3}, 'b'], ['c'], ['d']]}}])
+        types = [f['type'] for f in self.findings(doc)]
+        self.assertEqual(sorted(types), ['blank_run', 'deep_merge'])    # 만든 표는 제목 줄 반복이 켜져 있다
+        off = self.rewrite(doc, 'Contents/section0.xml', lambda x: x.replace('repeatHeader="1"', 'repeatHeader="0"'))
+        found = self.findings(off)
+        self.assertIn('repeat_header', [f['type'] for f in found])
+        self.assertEqual([f['table'] for f in found if f['type'] == 'repeat_header'], [1])
+
+    def test_hangul_only_font(self):
+        doc = self.make(['본문'])
+        font = self.rewrite(doc, 'Contents/header.xml', lambda x: re.sub(r'face="[^"]+"', 'face="한양신명조"', x))
+        found = [f for f in self.findings(font) if f['type'] == 'hangul_only_font']
+        self.assertEqual([f['font'] for f in found], ['한양신명조'])
+        self.assertIn('함초롬바탕', found[0]['message'])
+
+    def test_hwpx_check_runs_layout(self):
+        doc = self.make(['제목', {'blank': 6}, '끝'])
+        out = self.run_ok('hwpx_check.py', doc, '--only', 'layout')
+        self.assertIn('blank_run', out)
+        self.assertIn('##### layout', out)
+
+
+class Grid(Base):
+    @unittest.skipUnless(shutil.which('node'), 'Node.js 없음')
+    def test_render_grid(self):
+        from PIL import Image
+        doc = self.make(['첫 쪽', {'page_break': True}, '둘째 쪽', {'page_break': True}, '셋째 쪽'])
+        out = self.dir / 'render'
+        report = json.loads(self.run_ok('render_hwpx.py', doc, '--output-dir', out, '--engine', 'rhwp', '--grid'))
+        self.assertEqual(report['grid']['status'], 'ok')
+        self.assertEqual(report['grid']['pages'], len(report['page_images']))
+        with Image.open(out / 'pages-grid.png') as im:
+            self.assertGreater(im.width, 400)
+        saved = json.loads((out / 'render.json').read_text(encoding='utf-8'))
+        self.assertEqual(saved['grid']['status'], 'ok')
+
+    def test_grid_without_images(self):
+        import render_hwpx
+        self.assertEqual(render_hwpx.make_grid([], self.dir / 'g.png')['status'], 'not_run')
+
+
 if __name__ == '__main__':
     unittest.main()

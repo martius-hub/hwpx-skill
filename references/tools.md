@@ -177,10 +177,11 @@ python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--rules rrn
 만들거나 채운 문서, 또는 받은 문서를 점검한다. 결과는 '다시 볼 곳' 목록이며 최종 판단은 사람이 한다.
 
 ```bash
-python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,numbers,privacy,official]
+python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,layout,numbers,privacy,official]
 ```
 
 - `structure`: 표 안의 표, 좁은 칸, 칸보다 넓은 그림, 도형 밖으로 넘치는 글, 겹친 도형(.hwpx만)
+- `layout`(`layout_lint.py`, 표준 라이브러리만): 세로로 3행 이상 합쳤거나 합친 칸이 1/3을 넘는 표, 빈 문단 5개 이상 연속, 한컴 한글에만 딸린 글꼴(한양·휴먼·신명·HCI·`#`·`-`로 시작하는 글꼴 등, 다른 프로그램에서 다른 글꼴로 바뀜), 본문 높이를 넘는데 제목 줄 반복이 꺼진 표. 모두 힌트이며 구조 점검 통과·실패에 영향이 없다. 따로 돌릴 때 `python3 scripts/layout_lint.py FILE.hwpx [--json]`
 - `numbers`: 인원·비율 짝 대조, 표 합계 대조, 채우지 않은 자리(○○, [확인])
 - `privacy`: 주민·외국인등록번호 꼴(생년월일 검증), 전화번호(+82 포함), 전자우편, 카드번호(Luhn), 계좌번호(계좌·은행 이름표 옆), 여권·운전면허·사업자등록번호, 학년·반과 함께 적힌 이름, 생년월일, 주소, 사진의 GPS 정보. 주민번호·카드번호는 반드시 지움(exit 1), 나머지는 살펴봄
 - `official`: 항목 기호 차례, 날짜·시간 표기. `--letter`를 붙이면 공문 꼴 문서의 금액 한글 병기·붙임·끝. 표시도 본다
@@ -198,6 +199,21 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,numbers,pri
    - 빈 ZIP, UTF-8이 아닌 mimetype, 칸 주소(`cellAddr`)가 없는 표 칸도 멈추지 않고 `오류:`로 보고한다.
 
 설명(대체텍스트, 한글의 개체 설명문)이 없거나 한글 기본값("그림입니다.", "사각형입니다.", "원본 그림의 이름: …")뿐인 그림·도형도 `대체텍스트를 확인할 그림·도형` 아래 `  * ` 줄로 알린다(`qa_hwpx.py`의 `alt_text`). 오류는 아니다. 화면낭독기가 읽으므로 무엇을 보여 주는지 짧게 적는다(예: "학교 전경 사진", "2026년 예산 추이 그래프"). 글이 든 글상자와 선은 보지 않는다.
+
+### 잔존 예시·금지어: scripts/residue_check.py
+
+작년 문서를 복제해 올해 문서를 만들 때 남은 문구를 문서 전체(본문·표 칸·머리말·꼬리말·각주·글상자·누름틀 글·문서 정보·미리보기 글)에서 찾는다. 표준 라이브러리만 쓴다.
+
+```bash
+python3 scripts/residue_check.py 결과.hwpx --forbid 2025년 --forbid 김전임 [--forbid-file 목록.json] [--mask-values]
+```
+
+- `--forbid`로 준 글이 하나라도 남으면 exit 1(`qa_hwpx.py --forbid`면 `ok`가 false). 공백과 눈에 안 띄는 문자 차이는 무시하고 견준다.
+- 기본 잔존 예시 패턴 `□□`·`OOO`·`(예시)`·`YYYY`는 참고로만 알린다(`--no-defaults`로 끔). `○○`는 `check_hwpx.py`가 따로 알린다. `홍길동` 같은 예시 이름은 실제 이름일 수 있어 기본 목록에 없으니 필요하면 `--forbid`로 준다.
+
+### 입력 zip 안전 검사: scripts/zip_gate.py
+
+받은 `.hwpx`를 여는 도구(검증·채우기·편집·내보내기·렌더)는 먼저 `zip_gate`로 거른다. zip 헤더의 크기를 믿지 않고 실제로 풀면서 바이트를 세다가 파트 수(4096개)·파트 크기(256 MiB)·전체 크기(1024 MiB)·비정상 압축률을 넘으면 멈춘다. `../`·절대 경로·역슬래시 이름, 같은 이름 파트 두 개, CRC 오류도 막는다. 상한은 `HWPX_ZIP_MAX_ENTRIES`·`HWPX_ZIP_MAX_ENTRY_MB`·`HWPX_ZIP_MAX_TOTAL_MB` 환경 변수로 바꾼다. 따로 확인할 때 `python3 scripts/zip_gate.py FILE.hwpx`.
 
 ### 최종화·네임스페이스·구조 검사
 
@@ -296,7 +312,7 @@ python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highl
 python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highlights-file 값목록.json   # ["홍길동", ...]
 ```
 
-쪽별 PNG를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다. 기본 rhwp 버전과 업그레이드 시험은 [rhwp 호환성](rhwp-compatibility.md).
+쪽별 PNG를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. `--grid`를 붙이면 모든 쪽을 한 장에 모은 `pages-grid.png`(Pillow 필요)도 만든다. 그림 한 장으로 쪽 배치·빈 공간·표 넘침을 먼저 훑고 이상한 쪽만 쪽별 PNG로 본다(`qa_hwpx.py --render`는 늘 만든다). rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다. 기본 rhwp 버전과 업그레이드 시험은 [rhwp 호환성](rhwp-compatibility.md).
 
 **엔진 고르기** (`--engine auto|hancom|rhwp`, 기본 auto)
 

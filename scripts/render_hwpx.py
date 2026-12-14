@@ -9,6 +9,10 @@ filled value or patched phrase is quick to find by eye (highlight.py). The
 .hwpx is never touched. Hancom PDFs are painted only when PyMuPDF is
 installed. The report lists, per text, its index, length, match count and
 pages (not the text itself, which may be personal data) under "highlights".
+
+--grid also puts every page PNG on one contact sheet (pages-grid.png, needs
+Pillow): one picture shows page flow, empty space and table overflow at a
+glance. The report gets a "grid" entry; without Pillow it says not_run.
 """
 
 import argparse
@@ -377,7 +381,59 @@ def _rhwp_report(source: Path, output: Path, expected_pages, highlights=None) ->
     return report
 
 
+GRID_NAME = "pages-grid.png"
+GRID_MAX_WIDTH = 2400
+
+
+def make_grid(images, target: Path) -> dict:
+    """쪽 그림을 한 장(컨택트 시트)으로 모은다. 쪽 배치·빈 공간·표 넘침을 그림 한 장으로 훑어보게 한다.
+    Pillow가 없으면 만들지 않고 이유를 돌려준다."""
+    try:
+        from PIL import Image, ImageDraw
+    except ImportError:
+        return {"status": "not_run", "message": "Pillow is not installed; no contact sheet."}
+    pages = [Path(p) for p in images if Path(p).is_file()]
+    if not pages:
+        return {"status": "not_run", "message": "no page images"}
+    count = len(pages)
+    cols = 1 if count == 1 else 2 if count <= 4 else 3 if count <= 9 else 4 if count <= 16 else 6
+    rows = -(-count // cols)
+    gap, label = 16, 28
+    cell_w = max(200, min(600, (GRID_MAX_WIDTH - gap * (cols + 1)) // cols))
+    thumbs = []
+    for path in pages:
+        with Image.open(path) as im:
+            im = im.convert("RGB")
+            ratio = cell_w / im.width
+            thumbs.append(im.resize((cell_w, max(1, round(im.height * ratio)))))
+    cell_h = max(t.height for t in thumbs)
+    sheet = Image.new("RGB", (gap + cols * (cell_w + gap), gap + rows * (cell_h + label + gap)), "#d9d9d9")
+    draw = ImageDraw.Draw(sheet)
+    for i, thumb in enumerate(thumbs):
+        x = gap + (i % cols) * (cell_w + gap)
+        y = gap + (i // cols) * (cell_h + label + gap)
+        draw.text((x, y + 6), f"{i + 1} / {count}", fill="#000000")
+        sheet.paste(thumb, (x, y + label))
+        draw.rectangle((x - 1, y + label - 1, x + thumb.width, y + label + thumb.height), outline="#7f7f7f")
+    sheet.save(target)
+    return {"status": "ok", "path": str(target), "pages": count, "columns": cols}
+
+
 def render_document(
+    source: Path, output: Path, expected_pages=None, engine: str = "hancom", highlights=None, grid=False
+) -> dict:
+    report = _render_document(source, output, expected_pages, engine, highlights)
+    if grid:
+        images = report.get("page_images") or []
+        report["grid"] = (make_grid(images, Path(output).resolve() / GRID_NAME) if images
+                          else {"status": "not_run", "message": "no page images"})
+        (Path(output).resolve() / "render.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    return report
+
+
+def _render_document(
     source: Path, output: Path, expected_pages=None, engine: str = "hancom", highlights=None
 ) -> dict:
     source = source.resolve()
@@ -468,6 +524,10 @@ if __name__ == "__main__":
         help="paint this text with a marker on the page images (repeatable)",
     )
     parser.add_argument(
+        "--grid", action="store_true",
+        help=f"also put every page on one contact sheet ({GRID_NAME}; needs Pillow)",
+    )
+    parser.add_argument(
         "--highlights-file", type=Path, help='JSON list of texts to paint, e.g. ["홍길동", "2026. 12. 10."]'
     )
     args = parser.parse_args()
@@ -479,7 +539,8 @@ if __name__ == "__main__":
                 raise ValueError("--highlights-file must hold a JSON list of strings")
             marks += extra
         result = render_document(
-            args.source, args.output_dir, args.expected_pages, engine=args.engine, highlights=marks
+            args.source, args.output_dir, args.expected_pages, engine=args.engine, highlights=marks,
+            grid=args.grid,
         )
     except Exception as exc:
         result = {

@@ -15,6 +15,7 @@ python-hwpx가 생성한 HWPX 파일의 XML 네임스페이스 프리픽스를
 """
 
 import zipfile
+import zip_gate
 import os
 import re
 import sys
@@ -62,7 +63,7 @@ def fix_hwpx_namespaces(hwpx_path, *, strip_cached_lines=False):
     tmp_path = hwpx_path + ".tmp"
     removed = 0
 
-    with zipfile.ZipFile(hwpx_path, "r") as zin:
+    with zip_gate.open_zip(hwpx_path) as zin:
         with zipfile.ZipFile(tmp_path, "w", zipfile.ZIP_DEFLATED) as zout:
             for item in zin.infolist():
                 data = zin.read(item.filename)

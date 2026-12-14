@@ -787,7 +787,7 @@ class Regression(unittest.TestCase):
         report = json.loads(self.run_ok('qa_hwpx.py', doc, '--official'))
         self.assertTrue(report['ok'])
         self.assertEqual([e['name'] for e in report['required']], ['verify', 'check'])
-        self.assertEqual([e['name'] for e in report['advisory']], ['official'])
+        self.assertEqual([e['name'] for e in report['advisory']], ['residue', 'official'])
         self.assertEqual(report['placeholders'], ['담당: ○○○'])
         result = run('qa_hwpx.py', doc, '--origin', other)   # 표가 없는 문서와 비교하면 구조가 다르다
         self.assertEqual(result.returncode, 1, result.stderr)
@@ -1023,7 +1023,7 @@ class Regression(unittest.TestCase):
         self.assertIn('2026. 12. 10. 14:00 ~ 16:00 ○○실', checked)    # 묶음 빈칸 뒤 ○○ 도 찾는다
         self.assertIn('2026. 12. 10.', self.run_ok('verify_hwpx.py', doc))
         report = json.loads(self.run_ok('qa_hwpx.py', doc, '--review', '--writing'))
-        self.assertEqual([e['name'] for e in report['advisory']], ['review', 'budget', 'numbers', 'slop', 'logic'])
+        self.assertEqual([e['name'] for e in report['advisory']], ['residue', 'review', 'budget', 'numbers', 'slop', 'logic'])
 
     def test_preview_normalized_labels(self):
         spec = self.dir / 'form.json'

@@ -22,6 +22,8 @@
   --writing   slop_lint.py 윤문(AI 문체 상투어), logic_lint.py 구성(배경→방안→일정·기대효과 목표치).
               보고서·계획서에 쓴다. 기안문·통지문은 구성 규칙이 거의 걸리지 않는다
   --render D  render_hwpx.py 쪽별 그림을 D 에 만든다(Node.js 18+ 필요). 그림은 직접 눈으로 본다.
+              모든 쪽을 한 장에 모은 D/pages-grid.png 도 만든다(Pillow 필요). 먼저 이 한 장으로
+              쪽 배치·빈 공간·표 넘침을 훑고, 이상한 쪽만 쪽별 그림으로 자세히 본다.
   --highlight T  --render 와 함께: 쪽 그림에서 글 T 를 형광펜으로 칠한다(여러 번 줄 수 있다).
               채운 값·고친 문구를 찾아 보기 쉽게 한다. 결과의 render 항목 highlights 에 찾은 수·쪽.
 
@@ -128,7 +130,7 @@ def main():
         extra = ["--expected-pages", o["expected_pages"]] if o["expected_pages"] else []
         for mark in o["highlight"]:
             extra += ["--highlight", mark]
-        advisory.append(run_tool("render", "render_hwpx.py", path, "--output-dir", o["render"], *extra))
+        advisory.append(run_tool("render", "render_hwpx.py", path, "--output-dir", o["render"], "--grid", *extra))
 
     lines = required[1].get("output", "").splitlines()
     start = next((i + 1 for i, line in enumerate(lines) if line.startswith("채울 곳(○○)")), len(lines))
