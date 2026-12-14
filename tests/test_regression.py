@@ -1846,15 +1846,26 @@ class Regression(unittest.TestCase):
         self.assertEqual(info['dates'], {'YYYY. M. D.(요일)': 3})
         self.assertEqual(info['ends_with_kkeut'], 3)
         with zipfile.ZipFile(pack) as z:
-            raw = b''.join(z.read(n) for n in z.namelist())
+            meta = z.read('pack.json').decode('utf-8') + z.read('guide.md').decode('utf-8')
             with z.open('sample.hwpx') as f:
                 sample = zipfile.ZipFile(io.BytesIO(f.read()))
+        # 글자로 보이는 곳만 본다(문단·표 id 는 무작위 숫자라 '341' 같은 값이 우연히 들어갈 수 있다)
+        texts = []
+        for n in sample.namelist():
+            if re.fullmatch(r'Contents/section\d+\.xml', n):
+                texts += [t.text or '' for t in ET.fromstring(sample.read(n)).iter('{http://www.hancom.co.kr/hwpml/2011/paragraph}t')]
+                texts += [t.tail or '' for t in ET.fromstring(sample.read(n)).iter() if t.tail]
+            elif n == 'Contents/content.hpf':
+                texts += [m.text or '' for m in ET.fromstring(sample.read(n)).iter()]
+            elif n == 'Preview/PrvText.txt':
+                raw = sample.read(n)
+                texts.append(raw.decode('utf-16-le' if raw[1:2] == b'\x00' else 'utf-8', 'replace'))
+        text = '\n'.join(texts)
         for secret in ('odd.hwpx', '1234-5678', 'reader@', '시민 독서 습관', '완주자', '380'):
-            self.assertNotIn(secret.encode(), raw)
-        body = b''.join(sample.read(n) for n in sample.namelist() if n.startswith(('Contents/', 'Preview/PrvText')))
-        for secret in ('1234-5678', 'reader@', '시민 독서', '완주자', '341'):
-            self.assertNotIn(secret.encode('utf-8'), body)
-            self.assertNotIn(secret.encode('utf-16-le'), body)
+            self.assertNotIn(secret, meta)
+        for secret in ('1234-5678', 'reader@', '시민 독서', '완주자', '341', '380'):
+            self.assertNotIn(secret, text)
+        self.assertIn('○○○○', text)      # 머리말은 남고 값만 가려졌다
         guide = self.run_ok('pack_hwpx.py', 'info', pack, '--guide')
         self.assertIn('평생학습과 작성 요령', guide)
         self.assertIn('문서1 제목: 크기 16pt(다수 18pt)', guide)
