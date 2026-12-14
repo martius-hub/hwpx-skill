@@ -21,6 +21,17 @@
       세로로 합친 칸이 그 행에 걸치거나 그 행 칸에 표·그림·누름틀이 있으면 더하지 않는다.
       replace·cells를 먼저 원래 주소로 채운 뒤 행을 더한다(더한 행 아래 주소는 그만큼 밀린다).
       원본은 건드리지 않고 새 파일로 저장한다.
+
+      덮어쓰기 가드: cells 의 표 칸에 이미 글자가 있으면(라벨·예시 값·작년 값) 바꾸지 않고 실패로 알린다.
+      빈칸과 다름없는 칸(○○, 밑줄, "   년   월   일", 단위·(인)만 있는 칸)과 "예)"로 시작하거나
+      색·기울임으로 쓴 안내문은 그대로 채운다. 일부러 바꾸려면 "overwrite": ["S0.T1.R2.C1"] 처럼
+      주소를 적거나 "overwrite": true(모든 칸). 문단 주소(S0.P5)는 통째로 바꾸는 것이 목적이라 막지 않는다.
+      안내문 서식: 색 있는 글·기울임으로 쓴 안내문 자리에 값을 쓰면 글꼴·크기·굵기는 그대로 두고 검정·
+      바로 선 글자로 바꾼다(header.xml 에 글자 모양을 하나 더한다). 그대로 두려면 "keep_guide_style": true.
+      체크박스: "checkboxes": {"S0.T2.R1.C1": "동의함", "S0.T2.R2.C1": ["예", "기타"], "S0.P9": true}
+      칸·문단 안의 □(☐) 글자 하나를 제자리에서 ☑로 바꾼다(옆에 덧붙이지 않아 칸 너비가 그대로다).
+      글을 주면 그 글 바로 앞의 상자(없으면 바로 뒤의 상자, "예 □ 아니요 □" 꼴)를, true면 하나뿐인
+      상자를 고른다. 문단 글머리표로 그린 상자는 글자가 아니라 바꾸지 못한다.
       바꾸지 못한 항목(없는 주소, 찾지 못한 replace 키)이 하나라도 있으면 아무것도 저장하지 않고
       exit 2로 끝낸다. 그래도 저장하려면 맨 뒤에 --allow-unmatched 를 붙인다.
       글자의 줄바꿈(\n)은 칸 문단에 한 줄씩 넣고, 문단보다 줄이 많으면 남는 줄을 마지막 문단 안에
@@ -39,6 +50,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+import zip_gate
 
 import integrity
 from hwpx_common import (XML_DECL, blank_png, fold, mask_value, png_size, preview_text, section_names,
@@ -54,7 +66,7 @@ def load(path):
     if head.startswith(b"\xd0\xcf\x11\xe0"):
         sys.exit("이 파일은 옛 .hwp(바이너리) 형식입니다. 한컴 한글에서 '다른 이름으로 저장 → HWPX'로 "
                  "바꾼 파일을 주시면 채울 수 있습니다.")
-    z = zipfile.ZipFile(path)
+    z = zip_gate.open_zip(path)
     return z, [i.filename for i in z.infolist()]
 
 
@@ -307,6 +319,149 @@ def own_text(paragraph):
     )
 
 
+# ---- 체크박스 제자리 표시 -------------------------------------------------------------
+# 이음오피스(ieumoffice)의 check_boxes 착상을 따랐다(코드는 새로 썼다). □ 옆에 ☑를 덧붙이지 않고
+# 그 글자 하나만 바꿔 칸 너비·줄바꿈이 그대로다.
+EMPTY_BOXES = "□☐"
+CHECKED_BOX = "☑"
+ALL_BOXES = EMPTY_BOXES + CHECKED_BOX + "■☒"
+
+
+def _box_hits(ps):
+    """칸·문단 ps 안의 상자 글자 위치: [(문단 글 조각 목록, 조각 번호, 조각 안 위치, 문단 글, 글 안 위치)]."""
+    hits = []
+    for p in ps:
+        slots = slots_of(own_paras(p))
+        vals = [getattr(e, a) or "" for e, a in slots]
+        full = "".join(vals)
+        pos = 0
+        for i, v in enumerate(vals):
+            for j, ch in enumerate(v):
+                if ch in ALL_BOXES:
+                    hits.append((slots, i, j, full, pos + j))
+            pos += len(v)
+    return hits
+
+
+def check_boxes(ps, want):
+    """ps 안의 상자 하나를 ☑로 바꾼다. want가 True면 상자가 하나뿐이어야 하고, 글이면 그 글 바로 앞(또는
+    바로 뒤)의 상자를 고른다. 문제가 있으면 이유(str), 바꿨으면 None."""
+    hits = _box_hits(ps)
+    if not hits:
+        return "상자(□) 글자가 없습니다(문단 글머리표로 그린 상자는 바꿀 수 없습니다)"
+    if want is True:
+        if len(hits) != 1:
+            return f"상자가 {len(hits)}개라 어느 것인지 모릅니다. 상자 옆 글(예: \"동의함\")로 고르세요"
+        chosen = hits
+    else:
+        key = fold(str(want)).replace(" ", "")
+        if not key:
+            return "고를 상자 옆 글이 비어 있습니다"
+        def after(h):
+            rest = h[3][h[4] + 1:]
+            rest = rest[:min((rest.find(b) for b in ALL_BOXES if b in rest), default=len(rest))]
+            return fold(rest).replace(" ", "").startswith(key)
+        def before(h):
+            head = h[3][:h[4]]
+            cut = max(head.rfind(b) for b in ALL_BOXES)
+            return fold(head[cut + 1:]).replace(" ", "").endswith(key)
+        def layout(h):        # 상자로 시작하면 "□ 예" 꼴, 상자로 끝나면 "예 □" 꼴
+            text = h[3].strip()
+            return "after" if text[:1] in ALL_BOXES else "before" if text[-1:] in ALL_BOXES else "either"
+        chosen = [h for h in hits if layout(h) != "before" and after(h)]
+        if not chosen:
+            chosen = [h for h in hits if layout(h) != "after" and before(h)]
+        if not chosen:
+            return f"'{want}' 옆의 상자를 찾지 못했습니다"
+        if len(chosen) > 1:
+            return f"'{want}' 옆의 상자가 {len(chosen)}개입니다. 더 긴 글로 고르세요"
+    slots, i, j, _full, _pos = chosen[0]
+    elem, attr = slots[i]
+    value = getattr(elem, attr) or ""
+    if value[j] in EMPTY_BOXES:
+        setattr(elem, attr, value[:j] + CHECKED_BOX + value[j + 1:])
+    return None
+
+
+# ---- 덮어쓰기 가드·안내문 서식 ------------------------------------------------------------
+HH = "http://www.hancom.co.kr/hwpml/2011/head"
+GUIDE_PREFIX = re.compile(r"^\s*[(（]?\s*(?:예\s*[):：)]|예시|작성\s*예|기재\s*예)")
+BLANK_CHARS = re.compile(r"[\s○●◯◎□☐■_.\-‐–—~∼～·ㆍ:：/()（）\[\]〔〕<>「」『』,년월일시분]")
+
+
+def blank_like(text):
+    """빈칸과 다름없는 칸 글자인가: ○○·밑줄·'   년   월   일'·단위·(인)만 있는 칸, '예)' 같은 안내문."""
+    if not text.strip() or GUIDE_PREFIX.match(text):
+        return True
+    t = SEAL_TAIL.sub("", GENDER_TAIL.sub("", text.strip()))
+    t = UNIT_TAIL.sub("", t)
+    t = re.sub(r"[Oo]{2,}", "", t)
+    return not BLANK_CHARS.sub("", t)
+
+
+class CharStyles:
+    """header.xml 의 글자 모양. 안내문(색 있는 글·기울임)인지 보고, 검정·바로 선 짝을 만든다."""
+
+    def __init__(self, root):
+        self.root = root
+        self.props = {cp.get("id"): cp for cp in root.iter(f"{{{HH}}}charPr")}
+        self.plain = {}
+        self.dirty = False
+
+    def is_guide(self, ref):
+        cp = self.props.get(ref)
+        if cp is None:
+            return False
+        color = (cp.get("textColor") or "#000000").upper()
+        return cp.find(f"{{{HH}}}italic") is not None or color not in ("#000000", "NONE", "")
+
+    def plain_id(self, ref):
+        if ref in self.plain:
+            return self.plain[ref]
+        import copy
+        clone = copy.deepcopy(self.props[ref])
+        clone.set("textColor", "#000000")
+        for it in clone.findall(f"{{{HH}}}italic"):
+            clone.remove(it)
+        new = str(max(int(i) for i in self.props if str(i).isdigit()) + 1)
+        clone.set("id", new)
+        holder = self.root.find(f".//{{{HH}}}charProperties")
+        holder.append(clone)
+        holder.set("itemCnt", str(len(holder.findall(f"{{{HH}}}charPr"))))
+        self.props[new] = clone
+        self.plain[ref] = new
+        self.dirty = True
+        return new
+
+
+def text_runs(ps):
+    """글이 든 run(표 안 문단은 빼고)."""
+    out = []
+    for p in ps:
+        for run in p.findall(Q("run")):
+            if "".join(t.text or "" for t in run.findall(Q("t"))).strip() or any(
+                    (c.tail or "").strip() for t in run.findall(Q("t")) for c in t):
+                out.append(run)
+    return out
+
+
+def guide_styled(ps, styles):
+    runs = text_runs(ps)
+    return bool(runs) and styles is not None and all(styles.is_guide(r.get("charPrIDRef")) for r in runs)
+
+
+def normalize_guide(ps, styles):
+    """채운 문단의 안내문 글자 모양을 같은 글꼴·크기·굵기의 검정·바로 선 글자로 바꾼다. 바꾼 run 수."""
+    n = 0
+    for p in ps:
+        for run in p.findall(Q("run")):
+            ref = run.get("charPrIDRef")
+            if styles.is_guide(ref):
+                run.set("charPrIDRef", styles.plain_id(ref))
+                n += 1
+    return n
+
+
 # 라벨 판별 패턴: kordoc(MIT) src/form/match.ts 에서 옮겼다.
 SEAL_TAIL = re.compile(r"[(（]\s*(?:인|서\s*명|날\s*인|서명\s*또는\s*인|인\s*또는\s*서명|서명\s*또는\s*날인)\s*[)）]\s*$")
 GENDER_TAIL = re.compile(r"[(（]\s*남\s*[ㆍ·・･,/]\s*여\s*[)）]\s*$")
@@ -442,9 +597,21 @@ def main():
         sys.exit("원본과 다른 파일 이름으로 저장해 주세요.")
     with open(sys.argv[4], encoding="utf-8-sig") as stream:
         mp = json.load(stream)
-    if set(mp) - {"cells", "replace", "rows"}:
-        sys.exit("fill에는 검토한 cells 주소, replace, rows만 사용할 수 있습니다.")
+    if set(mp) - {"cells", "replace", "rows", "checkboxes", "overwrite", "keep_guide_style"}:
+        sys.exit("fill에는 검토한 cells 주소, replace, rows, checkboxes, overwrite, keep_guide_style만 "
+                 "사용할 수 있습니다.")
+    overwrite = mp.get("overwrite", False)
+    if not (isinstance(overwrite, bool) or isinstance(overwrite, list)
+            and all(isinstance(a, str) for a in overwrite)):
+        sys.exit('overwrite는 true/false 또는 주소 목록(["S0.T1.R2.C1", ...])이어야 합니다.')
+    header_name = next((n for n in names if n.lower() == "contents/header.xml"), None)
+    styles = header_nsmap = None
+    if header_name:
+        header_root, header_nsmap = parse(z.read(header_name))
+        styles = CharStyles(header_root)
+    keep_style = bool(mp.get("keep_guide_style"))
     missed = []
+    normalized = []
     for old, new in mp.get("replace", {}).items():
         cnt = 0
         for addr, obj in index:
@@ -468,10 +635,36 @@ def main():
         if obj is None:
             missed.append(f"cells: 주소 {addr} 없음")
             continue
+        ps = obj if isinstance(obj, list) else [obj]
+        guide = guide_styled(ps, styles)
         if isinstance(obj, list):
+            current = " / ".join(own_text(p) for p in obj)
+            allowed = overwrite is True or (isinstance(overwrite, list) and addr in overwrite)
+            if not (allowed or guide or blank_like(current) or current.strip() == str(text).strip()):
+                missed.append(f"cells: {addr} 에 이미 글자가 있음('{shown(current.strip())}'). 라벨·예시 값을 "
+                              f'덮어쓰지 않게 막았습니다. 바꾸려면 "overwrite": ["{addr}"] 또는 true')
+                continue
             fill_cell(obj, text)
         else:
             set_para(obj, str(text))
+        if guide and not keep_style and normalize_guide(ps, styles):
+            normalized.append(addr)
+
+    for addr, want in (mp.get("checkboxes") or {}).items():
+        obj = lookup.get(addr)
+        if obj is None:
+            missed.append(f"checkboxes: 주소 {addr} 없음")
+            continue
+        for item in (want if isinstance(want, list) else [want]):
+            if not (item is True or isinstance(item, str)):
+                missed.append(f"checkboxes: {addr} 의 값은 true, 상자 옆 글, 또는 그 목록이어야 합니다")
+                break
+            err = check_boxes(obj if isinstance(obj, list) else [obj], item)
+            if err:
+                missed.append(f"checkboxes: {addr} — {err}")
+            else:
+                for p in (obj if isinstance(obj, list) else [obj]):
+                    drop_lineseg(p)
 
     for addr, spec in (mp.get("rows") or {}).items():
         tbl = tables.get(addr)
@@ -499,6 +692,8 @@ def main():
         if name in trees:
             root, nsmap = trees[name]
             files.append((name, serialize(root, nsmap)))
+        elif name == header_name and styles is not None and styles.dirty:
+            files.append((name, serialize(styles.root, header_nsmap)))
         else:
             files.append((name, z.read(name)))
     z.close()                    # 원본을 다 읽었다. Windows에서 원본 잠금을 바로 푼다
@@ -510,8 +705,10 @@ def main():
         elif name.startswith("Preview/PrvImage") and name.lower().endswith(".png"):
             files[i] = (name, blank_png(*(png_size(data) or (724, 1024))))
     write_package(out, files)
-    integrity.guard(src, out, changed=set(trees))
+    integrity.guard(src, out, changed=set(trees) | ({header_name} if styles is not None and styles.dirty else set()))
     print(f"저장했습니다: {out}")
+    if normalized:
+        print(f"안내문 서식(색·기울임)을 검정·바로 선 글자로 바꾼 곳: {', '.join(normalized)}")
     for m in missed:
         print("주의:", m)
 

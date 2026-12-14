@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 import zipfile
+import zip_gate
 from pua import map_pua
 
 HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
@@ -109,7 +110,7 @@ def _walk(el, out, keep_spaces=False, levels=None):
 def hwpx_lines(path, keep_spaces=False):
     """keep_spaces: 문단 공백을 접지 않는다('끝.'·붙임 2타 검사용)."""
     out = []
-    with zipfile.ZipFile(path) as z:
+    with zip_gate.open_zip(path) as z:
         names = [n for n in z.namelist() if re.fullmatch(r"Contents/section\d+\.xml", n)]
         try:
             starts = para_starts(z.read("Contents/header.xml"))

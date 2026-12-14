@@ -40,6 +40,7 @@ import re
 import sys
 import tempfile
 import zipfile
+import zip_gate
 from copy import deepcopy
 from pathlib import Path
 
@@ -734,7 +735,7 @@ def apply_typesetting(
         "glued": 0,
         "page_top_blanks": 0,
     }
-    with zipfile.ZipFile(path) as archive:
+    with zip_gate.open_zip(path) as archive:
         entries = [(info, archive.read(info.filename)) for info in archive.infolist()]
     parser = etree.XMLParser(resolve_entities=False, no_network=True)
     data = {info.filename: raw for info, raw in entries}

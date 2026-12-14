@@ -9,6 +9,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+import zip_gate
 
 from hwpx_common import (PREVIEW_CONTROL_TEXT, XML_DECL, blank_png, png_size, preview_text,
                          section_names, write_package)
@@ -38,7 +39,7 @@ class Package:
             sys.exit("이 파일은 옛 .hwp(바이너리) 형식입니다. convert_hwp.py 또는 hwp2hwpx.py로 "
                      "HWPX로 바꾼 뒤 다시 실행하세요.")
         self.path = path
-        self.zip = zipfile.ZipFile(path)
+        self.zip = zip_gate.open_zip(path)
         self.names = [i.filename for i in self.zip.infolist()]
         self._trees = {}
         self.data = {}            # 이름 → 바꾼 bytes(또는 새로 넣은 파일)

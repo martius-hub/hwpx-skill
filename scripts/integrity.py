@@ -17,6 +17,7 @@ import os
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+import zip_gate
 
 PREVIEW = ("Preview/",)
 LINESEG = ("linesegarray", "lineseg")
@@ -53,7 +54,7 @@ def compare(src, out, changed=None, text_only=(), attrs=True, added=(), removed=
     """문제 목록(없으면 빈 목록). changed: 바꾼 파일 이름들(None이면 내용으로 판단해 2를 건너뛴다).
     added·removed: 일부러 더하거나 뺀 파일."""
     issues = []
-    with zipfile.ZipFile(src) as za, zipfile.ZipFile(out) as zb:
+    with zip_gate.open_zip(src) as za, zip_gate.open_zip(out) as zb:
         a = [i.filename for i in za.infolist()]
         b = [i.filename for i in zb.infolist()]
         expect = [n for n in a if n not in set(removed)]
@@ -89,7 +90,7 @@ def compare(src, out, changed=None, text_only=(), attrs=True, added=(), removed=
 
 def changed_entries(src, out):
     """바뀐·더해진·없어진 파일 이름(미리보기 제외)."""
-    with zipfile.ZipFile(src) as za, zipfile.ZipFile(out) as zb:
+    with zip_gate.open_zip(src) as za, zip_gate.open_zip(out) as zb:
         a, b = set(za.namelist()), set(zb.namelist())
         diff = sorted(n for n in a & b if not n.startswith(PREVIEW) and za.read(n) != zb.read(n))
         return diff, sorted(b - a), sorted(a - b)

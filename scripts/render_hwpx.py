@@ -22,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+import zip_gate
 from hancom_worker import run_hancom
 
 CHROME_CANDIDATES = (
@@ -190,7 +191,7 @@ def _rhwp_preview_copy(source: Path, target: Path) -> int:
     Returns the number of tables changed; 0 means no copy was written.
     """
     changed = 0
-    with zipfile.ZipFile(source) as archive:
+    with zip_gate.open_zip(source) as archive:
         entries = [(info, archive.read(info.filename)) for info in archive.infolist()]
     replaced = []
     for info, data in entries:

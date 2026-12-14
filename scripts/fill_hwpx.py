@@ -94,6 +94,7 @@ SOFTWARE.
 ----------------------------------------------------------------------
 """
 import json, os, sys, zipfile
+import zip_gate
 from lxml import etree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -377,7 +378,7 @@ def main():
 
     # Gate step 1: preflight. Nothing is written when a key cannot match
     # or when a key's match count breaks its "expect"/"occurrence".
-    with zipfile.ZipFile(inp) as zin:
+    with zip_gate.open_zip(inp) as zin:
         input_texts = collect_texts(zin)
     unmatched, suggestions = preflight(input_texts, replacements)
     if unmatched and not allow_unmatched:
@@ -410,7 +411,7 @@ def main():
     picks = [None if e["occurrence"] is None else [e["occurrence"], 0] for e in specs]
     stats = {"lineseg_removed": 0}
     changed = False
-    with zipfile.ZipFile(inp) as zin:
+    with zip_gate.open_zip(inp) as zin:
         entries = []
         for item in zin.infolist():
             data = zin.read(item.filename)

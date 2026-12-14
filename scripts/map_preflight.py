@@ -23,6 +23,7 @@
 종료코드: 0=전부 매칭, 2=문제 있음(=replace 돌리지 말 것)
 """
 import argparse, json, re, sys, zipfile
+import zip_gate
 
 from hwpx_common import fold, utf8_stdio
 
@@ -79,7 +80,7 @@ def paragraphs(xml):
 
 
 def load_paras(path):
-    with zipfile.ZipFile(path) as z:
+    with zip_gate.open_zip(path) as z:
         names = [n for n in z.namelist()
                  if re.fullmatch(r"Contents/section\d+\.xml", n)]
         paras = []
