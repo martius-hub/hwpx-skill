@@ -153,7 +153,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 ### 검증 (전달 전에 반드시)
 
 ```bash
-python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--letter]] [--review] [--writing] [--render out/ [--highlight 글 ...]] [--forbid 글 ...]
+python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--letter]] [--review] [--writing] [--render out/ [--highlight 글 ...]] [--forbid 글 ...] [--ai-friendly]
 ```
 
 - **`"ok": true`여야 전달한다.** 실패 이유는 `errors`, 남은 `○○`는 `placeholders`. 템플릿의 `{{…}}`가 남아 있으면 실패한다.
@@ -163,6 +163,7 @@ python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--let
 - 다음은 참고(`advisory`)이며 `ok`를 바꾸지 않는다.
   - `--official`: 공문 표기·요일·금액 한글 병기·맞춤법
   - `--review`: 구조·수치·개인정보·예산 식과 표 합계, 표 병합 과다·빈 줄 연속·한컴 전용 글꼴·제목 줄 반복 누락(`layout_lint.py`)
+  - `--ai-friendly`: 행정안전부 「인공지능(AI) 친화적 문서 작성」 핵심 원칙(2026. 8. 24. 보도자료)으로 본 보고서·계획서. 표 안의 표, 3행 이상 표의 제목 누락, 번호·제목을 꾸민 1행 표와 머리정보 표, `'25하)` 같은 기간 줄임말([AI 친화 보고서](references/tools.md#ai-친화-보고서-행정안전부-2026-8))
   - `--writing`: 보고서·계획서의 AI 문체 상투어와 왜→무엇→어떻게 구성. 새로 쓴 보고서·계획서는 이 error를 고쳐서 전달한다([보고서 검수](references/tools.md#보고서-검수-윤문구성예산수치), [구성 뼈대](references/gongmun.md#보고서계획서-구성-왜--무엇을--어떻게)).
   - `--render`: 쪽별 그림과 모든 쪽을 한 장에 모은 `pages-grid.png`(먼저 이 한 장으로 훑는다)
 - 사용자가 준 문장이나 양식 원래 표기에서 나온 지적은 고치지 말고 알리기만 한다.

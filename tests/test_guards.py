@@ -289,7 +289,9 @@ class LayoutLint(Base):
         off = self.rewrite(doc, 'Contents/section0.xml', lambda x: x.replace('repeatHeader="1"', 'repeatHeader="0"'))
         found = self.findings(off)
         self.assertIn('repeat_header', [f['type'] for f in found])
-        self.assertEqual([f['table'] for f in found if f['type'] == 'repeat_header'], [1])
+        self.assertEqual([f['address'] for f in found if f['type'] == 'repeat_header'], ['S0.T0'])
+        self.assertEqual([f['address'] for f in found if f['type'] == 'deep_merge'], ['S0.T1'])
+        self.assertEqual([f['address'] for f in found if f['type'] == 'blank_run'], ['S0.P1'])
 
     def test_hangul_only_font(self):
         doc = self.make(['본문'])
@@ -303,6 +305,79 @@ class LayoutLint(Base):
         out = self.run_ok('hwpx_check.py', doc, '--only', 'layout')
         self.assertIn('blank_run', out)
         self.assertIn('##### layout', out)
+
+
+class AiFriendly(Base):
+    """행정안전부 보도자료(2026. 8. 24.)의 <참고> 행정문서 작성 예시를 본떠 만든 적용 전·후 문서."""
+    BEFORE = [
+        {'table': {'rows': [['서면보고', '2026. 8. 24.(월)', '혁신행정담당관 ○○○']]}},
+        {'table': {'rows': [['행정안전부 ○○사업 추진 계획']]}},
+        {'table': {'rows': [['1', '추진 배경']]}},
+        '○ □□관련 개선 요구 지속',
+        "- '25하), '26상) 직원 설문조사시 00% 개선 필요 응답",
+        {'table': {'rows': [['Ⅱ', '주요 내용']]}},
+        '○ 추진절차',
+        {'table': {'rows': [['구분', '내  용', '비고'], ['추진절차', '희망기관 접수 → 심사', ''],
+                            ['세부일정', '9월 기관 접수', '']]}},
+    ]
+    AFTER = [
+        '행정안전부 ○○사업 추진 계획',
+        '서면보고 / 2026. 8. 24.(월) / 혁신행정담당관 ○○○',
+        '1. 추진 배경',
+        '○ 직원들의 □□에 대한 개선 요구가 지속적으로 제기되고 있음',
+        "- △△부서에서 '25년 하반기, '26년 상반기 직원 대상 설문조사를 실시한 결과, 00%가 개선이 필요하다고 응답함",
+        '2. 주요 내용',
+        '○ (추진절차) ①희망기관 접수, ②심사, ③실시기관 확정의 3단계로 추진함',
+        '< ○○사업 세부 추진일정 >',
+        {'table': {'rows': [['기간', '내용', '일정'],
+                            [{'text': '9월', 'rowspan': 2}, {'text': '사업 희망기관 접수', 'rowspan': 2}, '1주차'],
+                            ['2주차'], ['10월', '사업 실시', '']]}},
+        '3. 향후 계획',
+        '○ 인구 유입 성과가 우수한 프로그램에 기금 활용이 확대될 수 있도록 기금 배분체계 개편안을 마련할 예정임',
+    ]
+
+    def lint(self, doc, *flags):
+        report = json.loads(self.run_ok('layout_lint.py', doc, '--ai-friendly', *flags, '--json'))
+        self.assertEqual(report['ruleset'], 'mois-ai-friendly-2026-08')
+        return [(f['rule'], f['address']) for f in report['findings']]
+
+    def test_before_is_flagged(self):
+        doc = self.make(self.BEFORE, 'before.hwpx')
+        found = self.lint(doc)
+        self.assertIn(('heading_table', 'S0.T0'), found)          # 서면보고 | 날짜 | 부서
+        self.assertIn(('heading_table', 'S0.T2'), found)          # 1 | 추진 배경
+        self.assertIn(('heading_table', 'S0.T3'), found)          # Ⅱ | 주요 내용
+        self.assertIn(('table_caption', 'S0.T4'), found)
+        self.assertIn('period_abbrev', {r for r, _ in found})
+        self.assertNotIn('title_box', {r for r, _ in found})      # 1칸 표·낱자 띄움·명사 끝맺음은 --strict
+        strict = self.lint(doc, '--strict')
+        self.assertIn(('title_box', 'S0.T1'), strict)
+        self.assertIn(('letter_spacing', 'S0.T4.R0.C1'), strict)
+        self.assertEqual(sorted(a for r, a in strict if r == 'noun_ending'), ['S0.P4', 'S0.P5'])      # S0.P0 은 구역 설정 문단
+
+    def test_after_is_clean(self):
+        doc = self.make(self.AFTER, 'after.hwpx')
+        self.assertEqual(self.lint(doc, '--strict'), [])         # 본문 행 세로 병합 2칸은 '단순한 병합'
+
+    def test_default_mode_and_templates(self):
+        doc = self.make(self.BEFORE, 'before.hwpx')
+        plain = json.loads(self.run_ok('layout_lint.py', doc, '--json'))
+        self.assertNotIn('ruleset', plain)
+        self.assertEqual([f for f in plain['findings'] if f['rule'] in ('heading_table', 'table_caption')], [])
+        # 법정 간이기안문·보도자료 템플릿의 1칸 표·머리 표는 기본 보고서 규칙에서 꾸미기로 보지 않는다
+        root = Path(__file__).resolve().parents[1] / 'templates'
+        for name in ('standard-forms/gian-simple.hwpx', 'press-release.hwpx'):
+            found = self.lint(root / name)
+            self.assertFalse([f for f in found if f[0] in ('heading_table', 'title_box')], name)
+        result = run('layout_lint.py', doc, '--strict')           # --strict 는 --ai-friendly 와 함께
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_qa_option(self):
+        doc = self.make(self.BEFORE, 'before.hwpx')
+        report = json.loads(self.run_ok('qa_hwpx.py', doc, '--ai-friendly'))
+        entry = next(e for e in report['advisory'] if e['name'] == 'ai-friendly')
+        self.assertTrue(entry['report']['findings'])
+        self.assertTrue(report['ok'])                             # 참고용이라 ok 에 영향 없음
 
 
 class Grid(Base):
