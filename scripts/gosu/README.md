@@ -7,6 +7,8 @@ render.py, install.py)만 바뀌어, 아래 가져온 파일은 v3.9.0과 같다
 
 가져온 것:
 - `engine/`, `presets/` — 한글 표·도형으로 된 편집 가능한 도식·그래프 엔진
+- `assets/lucide.json`, `assets/LUCIDE-LICENSE.txt` — 엔진(`engine/art.py`)이 쓰는 Lucide 아이콘(ISC License).
+  v3.9.0에서 가져왔다. 없으면 `icons`·`voices` 같은 아이콘 블록이 FileNotFoundError로 멈춘다
 - `tools/` 가운데 점검·변환 도구: lint_hwpx, lint_fit, check_numbers, check_privacy,
   check_official, dumptext, utf8io, hwp2hwpx, like
 
@@ -17,6 +19,8 @@ render.py, install.py)만 바뀌어, 아래 가져온 파일은 v3.9.0과 같다
   생년월일 자리 검증(성별 5~8 포함), 붙여 쓴·뒷자리를 일부 가린 주민번호, 카드번호(Luhn), 계좌번호(이름표 옆),
   여권·운전면허·사업자등록번호(검증 숫자), +82 전화번호
   생년월일·Luhn·사업자 검증 함수는 따로 두지 않고 `scripts/pii_rules.py`의 것을 불러 쓴다(번호 무늬 정규식은 그대로)
+- `tools/check_privacy.py` — 사진 위치 정보를 지우는 방법으로 원저장소의 `tools/strip_exif.py`(가져오지 않음) 대신
+  `scripts/redact_hwpx.py --exif-only`를 안내한다
 - `tools/dumptext.py` — 본문 글을 돌려주는 `extract(path, pics=False)`를 두었다(명령줄 출력은 같다).
   `check_numbers`·`check_official`·`check_privacy`는 dumptext를 따로 실행하지 않고 이 함수를 부른다
 

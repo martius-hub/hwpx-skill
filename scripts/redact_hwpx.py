@@ -3,6 +3,8 @@
 
   python3 redact_hwpx.py 문서.hwpx 가린문서.hwpx [--names] [--rules rrn,phone,...] [--mask ●]
   python3 redact_hwpx.py 문서.hwpx --dry-run [--names]   # 무엇을 가릴지만 보여 준다(저장 안 함)
+  python3 redact_hwpx.py 문서.hwpx 가린문서.hwpx --strip-exif   # 번호를 가리고 사진 정보도 지운다
+  python3 redact_hwpx.py 문서.hwpx 사본.hwpx --exif-only      # 사진 정보만 지운다(글은 그대로)
 
 가리는 것(--rules 기본은 번호 규칙 모두): rrn 주민·외국인등록번호, phone 전화(+82 포함), email 전자우편,
 card 카드번호(Luhn), account 계좌번호(계좌·은행 이름표 옆), passport 여권번호,
@@ -25,6 +27,9 @@ crn 법인등록번호("법인(등록)번호" 이름표 옆, 검증 숫자)는 �
   exit 2. 미리보기 글은 새로 만들고, 미리보기 그림(PNG·JPEG·GIF·BMP)은 같은 크기의 흰 그림으로 바꾼다.
   형식을 모르는 미리보기 그림이 있으면 저장하지 않고 exit 2.
 - 그림 속 글자는 가리지 못한다(결과의 images 수를 보고 사람이 확인한다).
+- --strip-exif: 문서 안 JPEG·PNG 사진의 사진 정보(EXIF 찍은 곳(GPS)·기기·날짜, XMP, IPTC)도 지운다.
+  그림은 다시 압축하지 않고(화질 그대로) 정보 덩이만 떼며, JPEG 방향 값은 남겨 보이는 모양이 같다.
+  저장한 뒤 다시 읽어 사진 정보가 남았으면 결과 파일을 지우고 exit 2. --exif-only 는 번호는 두고 이것만 한다.
 - 규칙은 kordoc(MIT) src/redact-rules.ts·src/redact-name-address.ts, 표 문맥은 src/redact-table.ts·
   src/redact-cells.ts, 동작은 src/redact-hwpx.ts를 간추려 옮겼다(v4.25.88 기준).
 """
@@ -36,8 +41,11 @@ import xml.etree.ElementTree as ET
 
 from hwpx_common import PREVIEW_CONTROL_TEXT, blank_preview_image, utf8_stdio
 from hwpx_edit import Package, Q, local, own_ts, text_map
+import photo_meta
 import pii_rules
 import pii_table
+
+PHOTO_EXT = (".jpg", ".jpeg", ".png")
 
 
 def _shown(text, s, e):
@@ -239,12 +247,28 @@ def scan_package(pkg, rules):
     return left
 
 
+def photo_names(pkg):
+    return [n for n in pkg.names if n.startswith("BinData/") and n.lower().endswith(PHOTO_EXT)]
+
+
+def strip_photos(pkg):
+    """사진 정보를 지운 그림 이름 목록."""
+    done = []
+    for name in photo_names(pkg):
+        new = photo_meta.strip(pkg.read(name))
+        if new:
+            pkg.put(name, new)
+            done.append(name)
+    return done
+
+
 def main():
     argv = sys.argv[1:]
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0
     rules, mask, dry, names = None, "●", False, False
+    exif, exif_only = False, False
     args = []
     i = 0
     while i < len(argv):
@@ -265,6 +289,12 @@ def main():
         elif a == "--names":
             names = True
             i += 1
+        elif a == "--strip-exif":
+            exif = True
+            i += 1
+        elif a == "--exif-only":
+            exif = exif_only = True
+            i += 1
         elif a == "--dry-run":
             dry = True
             i += 1
@@ -277,7 +307,7 @@ def main():
         rules = (set(rules) if rules is not None else set(pii_rules.NUMBER_IDS)) | set(pii_rules.NAME_IDS)
     pkg = Package(args[0])
     found = []
-    for name in list(pkg.names):
+    for name in [] if exif_only else list(pkg.names):
         if not (name.endswith(".xml") or name.endswith(".hpf")) or name == "mimetype":
             continue
         try:
@@ -286,7 +316,7 @@ def main():
             continue
         if redact_tree(root, rules, mask, found, name):
             pkg.touch(name)
-    if not any(n in pkg.dirty for n in pkg.sections()):
+    if not exif_only and not any(n in pkg.dirty for n in pkg.sections()):
         # 미리보기 글(Preview/PrvText.txt)은 본문이 바뀔 때만 저장하면서 새로 만들어진다. 본문은 그대로인데
         # 옛 미리보기나 문서 정보에만 번호가 남은 문서는 여기서 미리보기 글을 직접 가린다.
         for name in [n for n in pkg.names if n.endswith(".txt")]:
@@ -302,7 +332,7 @@ def main():
     # 미리보기 그림(첫 쪽 그림)은 본문을 가려도 이름·번호가 그대로 보인다: 형식(PNG·JPEG·GIF·BMP)과 상관없이
     # 같은 크기의 흰 그림으로 바꾼다. 형식을 모르면 검사하지 못한 것으로 보고 저장하지 않는다(exit 2).
     unchecked = []
-    for name in [n for n in pkg.names if n.startswith("Preview/PrvImage")]:
+    for name in [] if exif_only else [n for n in pkg.names if n.startswith("Preview/PrvImage")]:
         data = pkg.read(name)
         blank = blank_preview_image(data) if data else data
         if blank is None:
@@ -311,7 +341,9 @@ def main():
             pkg.put(name, blank)
     images = sum(1 for n in pkg.names if n.startswith("BinData/"))
     report = {"input": args[0], "masked": len(found), "found": found, "images": images}
-    if images:
+    if exif:
+        report["exif_stripped"] = strip_photos(pkg)
+    if images and not exif_only:
         report["note"] = f"그림 {images}개 안의 글자는 가리지 못했습니다. 그림을 눈으로 확인하세요."
     if unchecked:
         report["unchecked"] = unchecked
@@ -331,13 +363,16 @@ def main():
     pkg.save(out)
     check = Package(out)
     try:
-        left = scan_package(check, rules)
+        left = [] if exif_only else scan_package(check, rules)
+        if exif:
+            left += [{"rule": "exif", "entry": n} for n in photo_names(check)
+                     if photo_meta.has_meta(check.read(n))]
     finally:
         check.close()            # Windows에서 지울 수 있게 먼저 닫는다
     report.update({"output": out, "remaining": left, "saved": not left})
     if left:
         os.remove(out)
-        report["error"] = "가린 뒤에도 번호가 남아 결과 파일을 지웠습니다."
+        report["error"] = "가린 뒤에도 번호나 사진 정보가 남아 결과 파일을 지웠습니다."
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 2 if left else 0
 

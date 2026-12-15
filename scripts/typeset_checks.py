@@ -36,6 +36,7 @@ CONTRAST_FIX, CONTRAST_REVIEW = 3.0, 4.5
 SMALL_TEXT_PT = 7.5
 DPI_FIX, DPI_REVIEW = 100, 150
 STRETCH_LIMIT = 0.03
+CELL_IMAGE_STRETCH_LIMIT = 0.04
 MAX_FONT_FAMILIES = 4
 MAX_HUES = 5
 
@@ -174,7 +175,11 @@ class _Styles:
     def __init__(self, header):
         self.char = {c.get("id"): c for c in header.iter(HH + "charPr")}
         self.fill = {}
+        self.image = {}
         for border in header.iter(HH + "borderFill"):
+            picture = border.find(".//" + HC + "imgBrush/" + HC + "img")
+            if picture is not None:
+                self.image[border.get("id")] = picture.get("binaryItemIDRef")
             brush = border.find(".//" + HC + "winBrush")
             self.fill[border.get("id")] = _rgb(
                 brush.get("faceColor") if brush is not None else None
@@ -506,6 +511,37 @@ def _check_marker_order(paragraphs, section, out) -> None:
             break
 
 
+def _check_cell_images(root, section, styles, items, read, sizes, out) -> None:
+    """A picture used as a cell background is stretched to the cell: round
+    corners and circles drawn in it turn oval when the proportions differ."""
+    seen = set()
+    for tc in root.iter(HP + "tc"):
+        reference = styles.image.get(tc.get("borderFillIDRef"))
+        size = tc.find(HP + "cellSz")
+        if reference is None or size is None or (reference, tc.get("borderFillIDRef")) in seen:
+            continue
+        if reference not in sizes:
+            data = read(items.get(reference, ""))
+            sizes[reference] = image_size(data) if data else None
+        pixels = sizes[reference]
+        width, height = int(size.get("width", "0")), int(size.get("height", "0"))
+        if not pixels or not pixels[0] or not pixels[1] or not width or not height:
+            continue
+        stretch = abs((width / height) / (pixels[0] / pixels[1]) - 1)
+        if stretch > CELL_IMAGE_STRETCH_LIMIT:
+            seen.add((reference, tc.get("borderFillIDRef")))
+            out["fix"].append(
+                dict(
+                    section=section,
+                    type="cell_image_stretched",
+                    image=reference,
+                    message=f"a cell background image is stretched {stretch:.0%} to fit "
+                    f"a {width / MM:.1f}x{height / MM:.1f}mm cell; remake it at the "
+                    "cell's proportions",
+                )
+            )
+
+
 def inspect_typesetting(header, sections, items: dict, read) -> dict:
     """header: header.xml root. sections: [(name, root)]. items: manifest id ->
     href. read(href) -> bytes or None."""
@@ -532,6 +568,17 @@ def inspect_typesetting(header, sections, items: dict, read) -> dict:
                 where,
                 out,
             )
+        # Text inside a drawn shape sits on the shape's own fill, not on white paper.
+        number = 0
+        shapes = {HP + "rect", HP + "ellipse", HP + "polygon"}
+        for shape in (e for e in root.iter() if e.tag in shapes):
+            paragraphs = shape.findall(HP + "drawText/" + HP + "subList/" + HP + "p")
+            brush = shape.find(HC + "fillBrush/" + HC + "winBrush")
+            fill = _rgb(brush.get("faceColor")) if brush is not None else None
+            number += 1
+            if paragraphs and fill is not None:
+                _check_runs(paragraphs, fill, {"section": section, "shape": number}, styles, out)
+        _check_cell_images(root, section, styles, items, read, sizes, out)
         for picture in root.iter(HP + "pic"):
             image = picture.find(".//" + HC + "img")
             size = picture.find(HP + "sz")
@@ -597,7 +644,8 @@ def inspect_typesetting(header, sections, items: dict, read) -> dict:
                     type="photo_has_gps",
                     item=item,
                     message=f"photo {href} carries the place it was taken (EXIF GPS); "
-                    "remove it before the file leaves the organisation",
+                    "remove it before the file leaves the organisation "
+                    "(redact_hwpx.py IN OUT --exif-only)",
                 )
             )
     families = sorted(f for f in out["families"] if f)

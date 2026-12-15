@@ -253,6 +253,25 @@ from the local changes listed in `scripts/gosu/README.md`.
 `scripts/check_locked.py`, `scripts/difftext.py`, and `scripts/check_refs.py`
 are adapted from that project's `tools/` at commit `58ba120` (MIT).
 
+Adapted from v3.9.0 (`658db25`, MIT):
+- `scripts/photo_meta.py` — `_jpeg_drop_meta`, `_png_drop_meta` and `drop_meta` from `engine/hwpx.py`,
+  rewritten to read and keep the JPEG orientation value without Pillow; used by
+  `scripts/redact_hwpx.py --strip-exif` (the role of upstream `tools/strip_exif.py`).
+- `scripts/check_terms.py` — the term-group check (`terms.json`) of `tools/lint_style.py`. Longest-match
+  counting of overlapping terms and the spacing-variant check are local additions.
+- `scripts/toc_pages.py` — `walk` and `toc_span` from `tools/pagetext.py` and the flow of `tools/toc.py`;
+  page text is read with `scripts/page_review.py` instead of `tools/svgtext.py`.
+- `scripts/hwpx_diagrams.py` — the generic block call (`parts`, `_mark`, `_conv`) follows `tools/build.py`.
+- `scripts/typeset_checks.py` — the cell-background image proportion rule (4%) is from
+  `tools/check_design.py`.
+
+## Lucide icons
+
+- Files: `scripts/gosu/assets/lucide.json` (icon data, copied from hangeul-gosu v3.9.0)
+- Source: https://lucide.dev (https://github.com/lucide-icons/lucide)
+- License: ISC
+- Retained license text: [`scripts/gosu/assets/LUCIDE-LICENSE.txt`](scripts/gosu/assets/LUCIDE-LICENSE.txt)
+
 ## airmang/python-hwpx
 
 - Source: https://github.com/airmang/python-hwpx (PyPI `python-hwpx` 7.3.1)

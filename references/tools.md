@@ -136,8 +136,11 @@ python3 scripts/memo_hwpx.py 문서.hwpx 검토본.hwpx memos.json   # [{"anchor
 
 ```bash
 python3 scripts/redact_hwpx.py 문서.hwpx --dry-run [--names]       # 가릴 곳만 보기
-python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--rules rrn,phone,email,card,account,passport,driver,brn,crn,name,address] [--mask ●]
+python3 scripts/redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--rules rrn,phone,email,card,account,passport,driver,brn,crn,name,address] [--mask ●] [--strip-exif]
+python3 scripts/redact_hwpx.py 문서.hwpx 사본.hwpx --exif-only       # 사진 정보만 지우기(글은 그대로)
 ```
+
+- `--strip-exif`: 문서 안 JPEG·PNG 사진의 사진 정보(찍은 곳 GPS·기기·날짜 EXIF, XMP, IPTC)도 지운다. 그림은 다시 압축하지 않고(화질 그대로) 정보 덩이만 떼며, JPEG 방향 값은 남겨 보이는 모양이 같다. 저장 뒤 다시 읽어 남았으면 결과 파일을 지우고 exit 2. 휴대전화 사진을 한글에서 바로 넣은 문서는 밖으로 보내기 전에 쓴다(`qa_hwpx.py`·`check_privacy.py`가 GPS 정보를 알려 준다).
 
 - 서식을 그대로 두고 번호의 숫자·글자만 같은 수의 `●`로 바꾼다. 주민·외국인등록번호는 뒤 7자리, 전화는 가운데 자리, 전자우편은 첫 글자 뒤 로컬 부분, 카드는 가운데 8자리, 계좌는 끝 묶음 앞, 사업자번호는 뒤 5자리.
 - 본문·표·글상자·머리말·꼬리말·각주·메모, 문단 밖 글(문서 정보), 모든 속성값(누름틀 안내문, 하이퍼링크)을 본다. run이 갈라 놓은 번호도 문단 글을 이어서 찾는다.
@@ -375,6 +378,7 @@ python3 scripts/source_check.py strip 원고.md 보낼원고.md              # �
 | 확정 문구가 빠지거나 바뀌지 않았는지 | `python3 scripts/check_locked.py 수정본.hwpx locked.txt` | [글 점검](text-review.md) |
 | 고친 곳 전후 비교표 | `python3 scripts/difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md` | [글 점검](text-review.md) |
 | 본문 인용과 참고문헌 대조 | `python3 scripts/check_refs.py 수정본.hwpx` | [글 점검](text-review.md) |
+| 같은 대상을 다른 표현·띄어쓰기로 섞어 썼는지 | `python3 scripts/check_terms.py 문서.hwpx [terms.json]` | [글 점검](text-review.md) |
 | 예산 산출근거(단가 × 수량 × 기간) 검산 | `python3 scripts/budget_basis.py budget.json` | [양식 사전점검](form-preflight.md) |
 | 완성 원고·문서 안의 산출근거 식·표 합계 재계산 | `python3 scripts/budget_lint.py 문서.hwpx` | 아래 [보고서 검수](#보고서-검수-윤문구성예산수치) |
 | AI 문체 상투어(윤문)·보고서 구성 검수 | `python3 scripts/slop_lint.py 원고.md` / `python3 scripts/logic_lint.py 원고.md` | 아래 [보고서 검수](#보고서-검수-윤문구성예산수치) |

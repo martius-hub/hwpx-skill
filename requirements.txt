@@ -16,11 +16,12 @@ python-hwpx==7.3.1  # make_hwpx.py의 서식 ID가 이 버전 Skeleton으로 검
 #   채우기·편집  fill_cells_hwpx, fill_fields_hwpx, para_hwpx, patch_hwpx, redact_hwpx, memo_hwpx,
 #            seal_hwpx, image_hwpx, replace_font, fix_namespaces, map_preflight
 #   점검·검수  qa_hwpx, verify_hwpx, check_hwpx, hwpx_check, integrity, gonmun_lint, munche_lint,
-#            slop_lint, logic_lint, budget_lint, number_lint, budget_basis, check_locked, check_refs,
+#            slop_lint, logic_lint, budget_lint, number_lint, budget_basis, check_locked, check_refs, check_terms,
 #            zip_gate, residue_check, layout_lint, form_review, drift_check, source_check
 #   변환·내보내기  export_md, difftext, render_hwpx(Node.js 18+ 필요, 아래)
 #
 # 설치하지 않는 선택 의존성:
 #   Node.js 18+  render_hwpx.py(rhwp), convert_hwp.py의 rhwp 엔진
+#   qrcode  hwpx_diagrams.py의 qr 블록
 #   PyMuPDF  pdftoppm이 없을 때 렌더 PDF → PNG, 한컴 렌더의 --highlight
 #   pywin32 + 한컴 한글(Windows)  render_hwpx.py·convert_hwp.py의 한컴 엔진

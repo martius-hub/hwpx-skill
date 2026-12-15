@@ -62,7 +62,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 |---|---|---|
 | 받은 문서 점검·공문 표기 검수 | `qa_hwpx.py 문서.hwpx --official --review [--writing]` | (점검 결과 자체가 산출물) |
 | 점검 지적을 한글 메모로 단 검토본 | `memo_hwpx.py 문서.hwpx 검토본.hwpx --lint [--writing]` | `qa_hwpx.py 검토본.hwpx` |
-| 개인정보를 가린 사본(밖으로 보내기 전) | `redact_hwpx.py 문서.hwpx 가린본.hwpx [--names]` (먼저 `--dry-run`) | 결과 JSON `saved`·`remaining`, `qa_hwpx.py 가린본.hwpx --origin 문서.hwpx` |
+| 개인정보를 가린 사본(밖으로 보내기 전) | `redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--strip-exif]` (먼저 `--dry-run`) | 결과 JSON `saved`·`remaining`, `qa_hwpx.py 가린본.hwpx --origin 문서.hwpx` |
 | `.hwpx`를 Markdown으로, 돌려받은 검토본의 메모 읽기 | `export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta] [--memos]` | 결과 `.md`를 열어 표·항목 확인 |
 
 ### 같은 문서를 만드는 길이 여럿일 때
@@ -109,7 +109,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 - `` ``` ``·`~~~` 코드 블록 안 줄은 그대로 본문 문단이 된다.
 - `--print-spec`으로 바꾼 명세를 보고, 칸 합치기·열 너비가 필요하면 JSON으로 다듬는다.
 
-**`hwpx_diagrams.py spec.json`**: **도식·그래프를 명시적으로 요청할 때만.** 한글 표·도형으로 그려 받는 사람이 고칠 수 있다. 형식은 스크립트 docstring과 [도식 명세](references/diagrams.md). 출력 JSON의 `lint`가 FAIL이면 `lint_output`을 보고 고친다.
+**`hwpx_diagrams.py spec.json`**: **도식·그래프를 명시적으로 요청할 때만.** 한글 표·도형으로 그려 받는 사람이 고칠 수 있다. 형식은 스크립트 docstring과 [도식 명세](references/diagrams.md). 엔진 블록 118개를 이름으로 부를 수 있다(`--parts`로 목록). 차례 쪽 번호는 `--toc-pages`. 출력 JSON의 `lint`가 FAIL이면 `lint_output`을 보고 고친다.
 
 **예시 모양 복제·기관 서식 팩**
 
@@ -152,7 +152,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 ### 고치기·가리기
 
 - `para_hwpx.py`: 표·그림을 품은 문단은 바깥 글만 비우고 표 칸 글은 둔다.
-- `redact_hwpx.py`: 주민·전화·전자우편·카드·계좌 등 번호를 서식 그대로 가린다. 본문이 그대로여도 옛 미리보기 글까지 가린다. 이름·주소까지 가리려면 `--names`.
+- `redact_hwpx.py`: 주민·전화·전자우편·카드·계좌 등 번호를 서식 그대로 가린다. 본문이 그대로여도 옛 미리보기 글까지 가린다. 이름·주소까지 가리려면 `--names`. 사진의 찍은 곳·기기 정보(EXIF)까지 지우려면 `--strip-exif`, 사진 정보만이면 `--exif-only`.
 
 ### 검증 (전달 전에 반드시)
 

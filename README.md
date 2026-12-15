@@ -68,7 +68,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 도장 놓기 | `seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png` |
 | 그림 목록·바꾸기 | `image_hwpx.py list 문서.hwpx` |
 | 글꼴 바꾼 사본 | `replace_font.py 문서.hwpx 결과.hwpx --hangul-only` 또는 `--map "휴먼명조=함초롬바탕"` (`--list`로 쓰인 글꼴 보기) |
-| 개인정보 가린 사본 | `redact_hwpx.py 문서.hwpx 가린본.hwpx [--names]` (`--dry-run`으로 미리 보기) |
+| 개인정보 가린 사본 | `redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--strip-exif]` (`--dry-run`으로 미리 보기, 사진 정보만 지우려면 `--exif-only`) |
 | 점검 지적 메모 검토본 | `memo_hwpx.py 문서.hwpx 검토본.hwpx --lint` |
 
 ### 검증·검수
@@ -88,6 +88,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 계획서 근거 번호 | `source_check.py check 원고.md 근거기록.md` → 보낼 원고는 `source_check.py strip 원고.md 보낼원고.md` (예시: [examples/plan](examples/plan)) |
 | 표·문단 구조 힌트 | `layout_lint.py 결과.hwpx` (합친 칸 과다·빈 줄 연속·한컴 전용 글꼴 등) |
 | 확정 문구·전후 비교·참고문헌 | `check_locked.py 수정본.hwpx locked.txt` / `difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md` / `check_refs.py 수정본.hwpx` |
+| 용어·띄어쓰기 흔들림 | `check_terms.py 문서.hwpx [terms.json]` (보기: [examples/terms.json](examples/terms.json)) |
 
 ### 변환·렌더
 
@@ -267,7 +268,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `like_hwpx.py` | 예시 문서 모양 그대로 새 문서 |
 | `pack_hwpx.py` | 기관 서식 팩: 문서 여러 편의 다수 모양으로 견본·작성 요령을 묶고(.kpack) 그 모양으로 새 문서 |
 | `build_hwpx.py` | 템플릿 + XML 오버라이드로 문서 조립(본문 없는 서식 폴더는 빈 문서를 만들지 않고 멈춤) |
-| `hwpx_diagrams.py` | 도식·그래프 문서 생성(명시 요청 시에만) |
+| `hwpx_diagrams.py` | 도식·그래프 문서 생성(명시 요청 시에만). 엔진 블록 118개(`--parts`), 차례 쪽 번호 채우기(`--toc-pages`) |
 | `typeset.py` | 새로 만든 문서의 선택 자동 조판(짧은 끝 줄은 자간을 조금 줄이거나 늘려 맞춤) |
 | `gonmun.py` · `yoyak.py` · `geomto.py` · `build_problem_answer_sheet.py` | 양식별 문서 생성기 |
 
@@ -282,7 +283,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `map_preflight.py` | 치환 맵 사전검증(안 맞을 키·헷갈리는 키·잔여 플레이스홀더 탐지) |
 | `para_hwpx.py` | 같은 기호 문단을 본떠 문단 더하기·지우기(표·그림을 품은 문단은 바깥 글만 비움) |
 | `patch_hwpx.py` | 견본을 주소 표지 단 글로 뽑아 고친 뒤 되돌려 넣기(바뀐 조각만, 표준 라이브러리만) |
-| `redact_hwpx.py` | 개인정보를 서식 그대로 가린 사본(주민·전화·전자우편·카드·계좌·여권·면허·사업자, `--rules crn`으로 법인번호, `--names`면 이름·주소) |
+| `redact_hwpx.py` | 개인정보를 서식 그대로 가린 사본(주민·전화·전자우편·카드·계좌·여권·면허·사업자, `--rules crn`으로 법인번호, `--names`면 이름·주소, `--strip-exif`면 사진의 EXIF·GPS) |
 | `memo_hwpx.py` | 문구에 한글 메모 달기, 공문 표기·AI 문체 지적을 메모로 단 검토본(`--lint`) |
 | `seal_hwpx.py` | "(인)" 자리에 도장·서명 그림을 글 앞 개체로 놓기(표·쪽이 늘지 않음) |
 | `image_hwpx.py` | 문서 안 그림 목록·바꾸기(틀 유지, 원본 크기·자르기 맞춤) |
@@ -312,6 +313,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `number_lint.py` | 본문 수치 ↔ 표 수치 대조 |
 | `budget_basis.py` | 예산 산출근거 검산(단가 × 수량 × 기간, 공급가액·부가세·총액) |
 | `check_locked.py` · `difftext.py` · `check_refs.py` | 확정 문구 누락·변경 / 수정 전후 비교표 / 본문 인용과 참고문헌 대조 |
+| `check_terms.py` | 한 문서 안의 용어 흔들림(용어 묶음 JSON)과 띄어쓰기 흔들림 |
 
 **변환·렌더**
 

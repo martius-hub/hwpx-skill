@@ -38,3 +38,28 @@ python3 scripts/hwpx_diagrams.py spec.json
 - 표지(cover)를 쓰면 뒤에 `page_break`를 넣어 본문을 새 쪽에서 시작한다. 쪽이 많이 비거나 넘치면 `page_break` 위치를 조정한다.
 - 수치는 받은 자료의 숫자만 쓴다. 없는 값은 `○○`.
 - 저장 뒤 구조 점검(lint)이 자동으로 돌고 결과가 JSON으로 나온다. `lint`가 FAIL이면 출력의 `lint_output`을 보고 고친다. 옆에 생기는 `.heads.json`, `.marks.json`은 쪽 채움용 부산물이니 지워도 된다.
+
+## 엔진 블록 전체
+
+위 블록 말고도 `scripts/gosu/engine`의 `Book` 블록(118개)을 이름 그대로 쓸 수 있다. 목록과 인자는:
+
+```bash
+python3 scripts/hwpx_diagrams.py --parts
+```
+
+- 꼴: `{"type": "radial", "center": "독서 문화", "items": [["학급 문고", "설명"], ...]}`처럼 인자 이름을 키로 쓰거나, `["keyline", "핵심 한 줄"]`처럼 `[이름, 위치 인자…, {이름 인자}]`로 적는다. 인자가 맞지 않으면 블록 번호와 꼴을 알려 주고 멈춘다.
+- 자주 쓰는 것: 도식 `radial`·`ring`·`hexagons`·`combine`·`system`·`timeline`·`compare`, 그래프 `linechart`·`donuts`·`likert`·`prepost`·`tiles`, 보고서 머리 `rule_title`·`band_title`·`lead_box`·`byline`·`keyline`·`summary`·`outline`, 안내문 `calendar`·`qr`(qrcode 필요)·`cutline`·`slip`(회신서)·`voices`, 학습지 `sheet_card`·`instruction`·`bogi`·`answer_grid`·`answer_key`·`self_check`·`poem`·`cause_effect`·`compare_grid`·`concept_frame`·`claim_frame`·`venn_blank`·`idea_web`.
+- 글 안에 `[[확인]]`, `[[확인: 12월 설문]]`, `[[○○]]`을 적으면 빨간 확인 표시가 된다(받은 자료에 없는 숫자를 지어내지 않는다).
+- 설계서에 `"fonts"`(글꼴 짝 이름: `basic`·`classic`·`modern`·`myeongjo` 등 13가지, 또는 다섯 글꼴), `"margins"`(위, 아래, 왼쪽, 오른쪽 mm), `"overrides"`, `"tabs"`를 줄 수 있다. `fonts: "basic"`은 함초롬 글꼴만 써서 한컴독스·맥·모바일에서도 모양이 같다.
+- 아이콘 이름(`icons`, `voices`의 첫 값 등)은 Lucide(ISC) 이름이다(`scripts/gosu/assets/lucide.json`).
+
+## 차례 쪽 번호
+
+`toc` 블록이 있는 문서는 `--toc-pages`(또는 설계서의 `"toc_pages": true`)로 차례의 쪽 번호를 채운다.
+
+```bash
+python3 scripts/hwpx_diagrams.py spec.json --toc-pages
+```
+
+- 만들고 → rhwp로 쪽을 나눠 장·절 제목이 놓인 쪽을 찾고 → `<출력>.toc.json`에 적은 뒤 → 다시 만든다. Node.js가 필요하다. 렌더러가 없으면 쪽 번호를 비운 채 만들고 결과 JSON의 `toc_note`로 알린다.
+- 쪽 번호 1쪽은 표지가 있으면 표지 다음 쪽이다. 렌더러가 나눈 쪽은 한글과 다를 수 있으니 `page_break`로 쪽을 정해 두지 않은 문서는 한글에서 대조한다. `toc_warning`이 나오면 한 번 더 돌린다.
