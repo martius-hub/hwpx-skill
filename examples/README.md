@@ -36,12 +36,14 @@ python3 scripts/make_hwpx_blocks.py 작업/견적서.json 견적서.hwpx
 | `forms/gian-fields.json` | `fill_fields_hwpx.py` | 일반기안문(`templates/standard-forms/gian.hwpx`) 누름틀 값 |
 | `forms/gian-simple-fields.json` | `fill_fields_hwpx.py` | 간이기안문(`templates/standard-forms/gian-simple.hwpx`) 누름틀 값 |
 | `forms/quote-check.json` | `budget_basis.py` | 견적서 품목의 단가×수량, 공급가액·부가세·총액 검산 예시 |
+| `plan/plan.md`·`plan/sources.md` | `source_check.py` | 근거 번호(REF·D)를 단 계획서 원고와 근거 기록 |
 | `school-worksheet.json` | `hwpx_diagrams.py` | 국어 활동지 |
 | `school-formative.json` | `hwpx_diagrams.py` | 형성평가지 |
 
 ```bash
 python3 scripts/fill_fields_hwpx.py fill templates/standard-forms/gian.hwpx 기안.hwpx examples/forms/gian-fields.json
 python3 scripts/budget_basis.py examples/forms/quote-check.json
+python3 scripts/source_check.py check examples/plan/plan.md examples/plan/sources.md
 python3 scripts/hwpx_diagrams.py examples/school-worksheet.json      # 현재 폴더에 school-worksheet.hwpx
 ```
 

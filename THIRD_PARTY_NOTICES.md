@@ -299,5 +299,7 @@ from an image (`scripts/image_form.py`, after `hd measure` and `hd img overlay`)
 `scripts/typeset.py` (after rule RD14) and moving the space before a paragraph that follows a block table
 into the table's outer margin in `scripts/make_hwpx_blocks.py` (after rule W05/RD13). The heading-at-page-bottom,
 table-pushed-whole (35 mm) and missing-page-number findings of `scripts/page_review.py` follow the gongmun
-profile of its pagefit. Only the thresholds
+profile of its pagefit. `scripts/source_check.py` (REF-n sources and D-n decisions checked between a
+plan and its source record) follows the idea of its `examples/plan-workflow`; the example files under
+`examples/plan/` are new text. Only the thresholds
 named in those rules (30 %, 60 %, -8 %, +4 %, a 2 pt narrower test line) are taken over.

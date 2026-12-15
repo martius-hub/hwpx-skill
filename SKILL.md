@@ -35,6 +35,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 글만 있는 짧은 공문·보고(양식 없음) | `make_hwpx.py spec.json` | `qa_hwpx.py 결과.hwpx` |
 | 표·칸 합치기·항목 깊이·쪽 나누기가 있는 글 문서 | `make_hwpx_blocks.py spec.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 긴 보고서·계획서 초안 | Markdown으로 쓰고 `make_hwpx_blocks.py 원고.md 결과.hwpx` | `qa_hwpx.py 결과.hwpx --writing` |
+| 받은 자료가 여럿인 계획서·보고서(숫자마다 출처가 필요) | 근거 기록(REF·D 번호)을 먼저 쓰고 원고에 번호로 근거 → `source_check.py strip` 한 원고로 `make_hwpx_blocks.py` ([근거 번호](references/tools.md#계획서-근거-번호-scriptssource_checkpy)) | `source_check.py check 원고.md 근거기록.md` + `qa_hwpx.py 결과.hwpx --writing` |
 | 서식 문서(회의록·이력서·견적서 등 15종) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py` ([서식 문서](references/forms.md)) | `qa_hwpx.py 결과.hwpx --render out/` |
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |

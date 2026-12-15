@@ -352,6 +352,22 @@ python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·
 - 사용자가 준 문장에서 나온 지적은 고치지 말고 알리기만 한다(SKILL.md 검증 절).
 - 수치·이름·일자는 지어내지 않는다. 배경·기대효과에 사실이 없다는 지적은 `○○` 자리표시로 두고 채울 곳으로 안내해도 통과한다.
 
+### 계획서 근거 번호: scripts/source_check.py
+
+받은 자료와 정할 것이 많은 계획서·보고서는 쓰기 전에 **근거 기록**(`근거기록.md`)을 만든다. 받은 자료마다 `REF-1`, 정할 것마다 `D-1` 번호를 붙여 표로 적고, 원고의 문장·항목 끝에 `(REF-1)`, `(D-2)`로 근거를 밝힌다. 그러면 결재권자가 "이 숫자 어디서 나왔어?"라고 물을 때 바로 답할 수 있고, 아직 정하지 않은 것을 정한 것처럼 쓰는 일을 막는다. 예시는 `examples/plan/sources.md`(기록)와 `examples/plan/plan.md`(원고).
+
+```bash
+python3 scripts/source_check.py check 원고.md 근거기록.md [--json]     # 원고 대신 결과.hwpx 도 된다
+python3 scripts/source_check.py strip 원고.md 보낼원고.md              # 근거 표시만 지운 사본
+```
+
+- 근거 기록의 표는 첫 칸이 번호인 행만 읽는다. 자료 표는 `| REF-1 | 자료 | 받은 날 | 쓴 내용 |`, 결정 표는 `| D-1 | 결정할 것 | 결과 | 근거(REF 번호) |`.
+- 오류(exit 1): 기록에 없는 번호를 부름(`missing_ref`·`missing_decision`), 결과가 비었거나 "미정"인 결정을 부름(`undecided`), 결과는 있는데 근거 칸이 비었거나 없는 REF를 부름(`decision_basis`).
+- 알림: 부르지 않은 자료(`unused_ref`), 남은 결정 거리(`open_decision`), 수치가 있는데 근거 번호가 없는 줄(`uncited_numbers`, 날짜·시각 제외, 표는 바로 아래 ※ 줄에 근거가 있으면 된다).
+- 미정 결정을 원고에 쓰려면 사용자에게 먼저 물어 기록의 결과 칸을 채운다. 지어내지 않는다.
+- 받는 사람에게 보낼 문서는 `strip`한 원고로 만든다(`make_hwpx_blocks.py 보낼원고.md 결과.hwpx`). 기관이 근거 표시를 남기라고 하면 그대로 둔다. 근거 기록은 사용자에게 함께 준다.
+- 착상은 BlackBuddle/hwpx-docs(AGPL-3.0)의 `examples/plan-workflow`에서 얻었다. 코드와 예시 글은 새로 썼다.
+
 ### 필요할 때만 쓰는 도구
 
 | 상황 | 명령 | 자세히 |
