@@ -24,7 +24,7 @@ SPEC JSON (simple school-doc mode, default):
 SPEC JSON (formal official-doc mode, 두문-본문-결문):
 {
   "output": "/tmp/out.hwpx",
-  "doc_type": "formal",
+  "doc_type": "formal",               # 빠진 값(org·subject 포함)은 "○○"로 채운다
   "org": "oo초등학교",
   "doc_number": "oo-2026-oo호",
   "date": "2026. 12. 10.",
@@ -192,13 +192,19 @@ def build_header(skeleton_path):
     return b'<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>' + etree.tostring(root)
 
 
+def _field(spec, key):
+    """명세 값. 빠졌거나 빈 값이면 채울 자리 '○○'(지어내지 않고 비워 둔다)."""
+    value = spec.get(key)
+    return value if isinstance(value, str) and value.strip() else "○○"
+
+
 def assemble_report(spec):
     """내부 보고자료: 제목 + 보고일자/보고자 + 본문 + 끝."""
-    items = [{"text": spec["title"], "style": "title"}, ""]
+    items = [{"text": _field(spec, "title"), "style": "title"}, ""]
     items.append("보고일자: " + spec.get("date", "○○"))
     items.append("보고자: " + spec.get("author", "○○"))
     items.append("")
-    items.extend(spec["paragraphs"])
+    items.extend(spec.get("paragraphs", []))
     items.append("")
     items.append("끝.")
     return items
@@ -217,15 +223,15 @@ def _with_end_mark(item):
 
 def assemble_formal(spec):
     """두문-본문-결문 paragraph list for an official document"""
-    items = [{"text": spec["org"], "style": "title"}, ""]
+    items = [{"text": _field(spec, "org"), "style": "title"}, ""]
     items.append("문서번호: " + spec.get("doc_number", "○○"))
     items.append("시행일자: " + spec.get("date", "○○"))
     items.append("수신: " + spec.get("recipient", "○○"))
     if spec.get("reference"):
         items.append("참조: " + spec["reference"])
-    items.append({"text": "제목: " + spec["subject"], "style": "bold"})
+    items.append({"text": "제목: " + _field(spec, "subject"), "style": "bold"})
     items.append("")
-    items.extend(spec["paragraphs"])
+    items.extend(spec.get("paragraphs", []))
     last = len(items) - 1                     # 본문 마지막 문단
     items.append("")
     attachments = spec.get("attachments", [])
@@ -328,10 +334,10 @@ def main():
     skel = get_skeleton()
     if spec.get("doc_type") == "formal":
         items = assemble_formal(spec)
-        doc_title = spec.get("subject", "")
+        doc_title = _field(spec, "subject")
     elif spec.get("doc_type") == "report":
         items = assemble_report(spec)
-        doc_title = spec.get("title", "")
+        doc_title = _field(spec, "title")
     else:
         items = spec["paragraphs"]
         doc_title = spec.get("title", "")
