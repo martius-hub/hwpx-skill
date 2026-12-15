@@ -1,7 +1,8 @@
 # lxml이 필요한 도구: fill_hwpx, make_hwpx, build_hwpx(그것을 부르는 gonmun), like_hwpx, pack_hwpx,
 #   validate, finalize_hwpx, typeset, convert_hwp, build_problem_answer_sheet, hwpx_diagrams
 lxml>=5
-# 도식·그래프(hwpx_diagrams.py), 그림 크기 확인, render_hwpx.py --grid(qa_hwpx --render)의 쪽 모음 그림
+# 도식·그래프(hwpx_diagrams.py), 그림 크기 확인, render_hwpx.py --grid(qa_hwpx --render)의 쪽 모음 그림,
+#   그림 양식 재기·겹쳐 보기(image_form.py)
 Pillow>=10
 # 도식 안 아이콘·SVG 그림 래스터화, Chromium 없을 때 render_hwpx.py의 쪽 PNG
 resvg-py
@@ -16,7 +17,7 @@ python-hwpx==7.3.1  # make_hwpx.py의 서식 ID가 이 버전 Skeleton으로 검
 #            seal_hwpx, image_hwpx, replace_font, fix_namespaces, map_preflight
 #   점검·검수  qa_hwpx, verify_hwpx, check_hwpx, hwpx_check, integrity, gonmun_lint, munche_lint,
 #            slop_lint, logic_lint, budget_lint, number_lint, budget_basis, check_locked, check_refs,
-#            zip_gate, residue_check, layout_lint, form_review
+#            zip_gate, residue_check, layout_lint, form_review, drift_check, source_check
 #   변환·내보내기  export_md, difftext, render_hwpx(Node.js 18+ 필요, 아래)
 #
 # 설치하지 않는 선택 의존성:

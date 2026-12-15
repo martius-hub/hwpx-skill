@@ -63,6 +63,15 @@ python3 scripts/build_hwpx.py --template minutes --output 회의록.hwpx  # 템�
 - `proposal`: 장 배너·절 번호 모양의 사업 계획 견본이다. 사업명·기간·예산·계약 방법과 추진 배경·근거가 `{{사업명}}`, `{{추진 배경1}}` 같은 자리 표시다. 항목이 더 필요하면 채운 뒤 `para_hwpx.py`로 줄을 더한다.
 - `press-release.hwpx`: 보도자료 견본(머리 상자, 보도시점, 제목 상자, `>>` 소제목, `*` 설명, 담당 부서 표, 참고 사례 표 3행)이다. 글은 모두 `{{본문 문단1}}`, `{{기관1}}` 같은 자리 표시이고, 머리·바닥의 그림 4개는 회색 빈 그림이다. 그림 자리는 `image_hwpx.py replace`로 사용자 기관 로고·슬로건으로 바꾸거나 한글에서 지운다. 같은 종류 자리에는 번호가 붙어 있어 `fill_hwpx.py` 키가 문단 하나씩 맞는다. 쓰지 않는 문단은 `para_hwpx.py`로 지운다.
 
+### 그림으로 받은 양식 다시 만들기: scripts/image_form.py
+
+사진·스캔 양식을 재고(`measure`: 선·격자·열 너비·행 높이·여백·글 띠를 mm로), 만든 문서의 렌더와 겹쳐(`overlay`: 빨강 원본만, 파랑 만든 것만, 격자 어긋남 mm) 고친다. Pillow 필요. 절차·확인 목록·고칠 때의 원칙은 [그림 양식 재현](image-form.md).
+
+```bash
+python3 scripts/image_form.py measure 양식.png [--page-mm 210] [--json]
+python3 scripts/image_form.py overlay 양식.png out/page-1.png 겹침.png [--side 나란히.png] [--json]
+```
+
 ## 받은 문서 고치기
 
 ### 있는 문서에 문단 더하기·지우기: scripts/para_hwpx.py
@@ -278,6 +287,20 @@ python3 scripts/form_review.py 채운양식.hwpx [--origin 원본양식.hwpx] [-
 - 머리 칸·보호 칸, 체크 상자(□)가 든 칸, 표·그림이 든 칸, 통계표처럼 이름표가 없는 칸은 보지 않는다.
 - 착상은 이음오피스(pblsketch/ieumoffice) v0.14.2 「양식 점검」(`apps/hwp/studio-plugin/form-review.mjs`)에서 얻었다. 코드는 새로 썼다.
 
+### 채운 뒤 쪽 밀림: scripts/drift_check.py
+
+양식을 채운 뒤 글이 길어져 늘어난 줄, 커지는 표 행, 더 생길 쪽을 미리 알린다. 구조는 그대로라 `check_hwpx.py --origin`은 통과해도 줄이 늘면 뒤 내용이 다음 쪽으로 밀린다. `qa_hwpx.py --origin`이 advisory `drift` 항목으로 부른다. 표준 라이브러리만 쓴다.
+
+```bash
+python3 scripts/drift_check.py 채운양식.hwpx --origin 원본양식.hwpx [--mask-values]
+```
+
+- 글이 바뀐 문단마다 채우기 전 줄 수(원본의 줄 배치 캐시 `hp:linesegarray`, 없으면 어림)와 채운 뒤 어림 줄 수(`glyph_width.py`의 글자 폭 표, 글자 크기·장평·자간, 글자/어절 줄 나눔, 줄 폭)를 견준다. 어림은 일부러 넓게 잡으므로 원본 줄 수와 원본 어림 둘 다보다 클 때만 `grown`에 넣는다.
+- 표 칸은 칸 안 글 높이가 원본 칸 높이를 넘을 때만 `row_grows: true`. `fill_cells_hwpx.py`의 `rows`로 더한 행은 `rows_added`.
+- `page_spill`: 원본 마지막 쪽에 남은 빈 높이(그 쪽 문단 모두에 캐시가 있을 때 `last_page_slack_mm`)보다 늘어난 높이 합(`total_added_mm`)이 크거나, 늘어난 높이가 본문 한 쪽 이상이면 true, exit 1.
+- 늘어난 칸은 글을 줄이거나(사용자에게 물어서) `render_hwpx.py`로 그려 실제 쪽 수를 확인한다. 어림이라 몇 mm는 다를 수 있다.
+- 착상은 BlackBuddle/hwpx-docs 의 `hd guard` BUDGET 점검에서 얻었다. 코드는 새로 썼다(그 저장소는 AGPL-3.0).
+
 ### 입력 zip 안전 검사: scripts/zip_gate.py
 
 받은 `.hwpx`를 여는 도구(검증·채우기·편집·내보내기·렌더)는 먼저 `zip_gate`로 거른다. zip 헤더의 크기를 믿지 않고 실제로 풀면서 바이트를 세다가 파트 수(4096개)·파트 크기(256 MiB)·전체 크기(1024 MiB)·비정상 압축률을 넘으면 멈춘다. `../`·절대 경로·역슬래시 이름, 같은 이름 파트 두 개, CRC 오류도 막는다. 상한은 `HWPX_ZIP_MAX_ENTRIES`·`HWPX_ZIP_MAX_ENTRY_MB`·`HWPX_ZIP_MAX_TOTAL_MB` 환경 변수로 바꾼다. 따로 확인할 때 `python3 scripts/zip_gate.py FILE.hwpx`.
@@ -329,6 +352,22 @@ python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·
 - 사용자가 준 문장에서 나온 지적은 고치지 말고 알리기만 한다(SKILL.md 검증 절).
 - 수치·이름·일자는 지어내지 않는다. 배경·기대효과에 사실이 없다는 지적은 `○○` 자리표시로 두고 채울 곳으로 안내해도 통과한다.
 
+### 계획서 근거 번호: scripts/source_check.py
+
+받은 자료와 정할 것이 많은 계획서·보고서는 쓰기 전에 **근거 기록**(`근거기록.md`)을 만든다. 받은 자료마다 `REF-1`, 정할 것마다 `D-1` 번호를 붙여 표로 적고, 원고의 문장·항목 끝에 `(REF-1)`, `(D-2)`로 근거를 밝힌다. 그러면 결재권자가 "이 숫자 어디서 나왔어?"라고 물을 때 바로 답할 수 있고, 아직 정하지 않은 것을 정한 것처럼 쓰는 일을 막는다. 예시는 `examples/plan/sources.md`(기록)와 `examples/plan/plan.md`(원고).
+
+```bash
+python3 scripts/source_check.py check 원고.md 근거기록.md [--json]     # 원고 대신 결과.hwpx 도 된다
+python3 scripts/source_check.py strip 원고.md 보낼원고.md              # 근거 표시만 지운 사본
+```
+
+- 근거 기록의 표는 첫 칸이 번호인 행만 읽는다. 자료 표는 `| REF-1 | 자료 | 받은 날 | 쓴 내용 |`, 결정 표는 `| D-1 | 결정할 것 | 결과 | 근거(REF 번호) |`.
+- 오류(exit 1): 기록에 없는 번호를 부름(`missing_ref`·`missing_decision`), 결과가 비었거나 "미정"인 결정을 부름(`undecided`), 결과는 있는데 근거 칸이 비었거나 없는 REF를 부름(`decision_basis`).
+- 알림: 부르지 않은 자료(`unused_ref`), 남은 결정 거리(`open_decision`), 수치가 있는데 근거 번호가 없는 줄(`uncited_numbers`, 날짜·시각 제외, 표는 바로 아래 ※ 줄에 근거가 있으면 된다).
+- 미정 결정을 원고에 쓰려면 사용자에게 먼저 물어 기록의 결과 칸을 채운다. 지어내지 않는다.
+- 받는 사람에게 보낼 문서는 `strip`한 원고로 만든다(`make_hwpx_blocks.py 보낼원고.md 결과.hwpx`). 기관이 근거 표시를 남기라고 하면 그대로 둔다. 근거 기록은 사용자에게 함께 준다.
+- 착상은 BlackBuddle/hwpx-docs(AGPL-3.0)의 `examples/plan-workflow`에서 얻었다. 코드와 예시 글은 새로 썼다.
+
 ### 필요할 때만 쓰는 도구
 
 | 상황 | 명령 | 자세히 |
@@ -379,7 +418,7 @@ python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highl
 python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highlights-file 값목록.json   # ["홍길동", ...]
 ```
 
-쪽별 PNG를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. `--grid`를 붙이면 모든 쪽을 한 장에 모은 `pages-grid.png`(Pillow 필요)도 만든다. 그림 한 장으로 쪽 배치·빈 공간·표 넘침을 먼저 훑고 이상한 쪽만 쪽별 PNG로 본다(`qa_hwpx.py --render`는 늘 만든다). rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다. 기본 rhwp 버전과 업그레이드 시험은 [rhwp 호환성](rhwp-compatibility.md).
+쪽별 PNG를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. 고치는 중간에는 `--no-png`로 PNG를 건너뛰면 SVG·`pages.html`·`page_review`만 만들어 두 배쯤 빠르다(`qa_hwpx.py --render out/ --no-png`). 마지막 확인은 `--no-png` 없이 한다. `--grid`를 붙이면 모든 쪽을 한 장에 모은 `pages-grid.png`(Pillow 필요)도 만든다. 그림 한 장으로 쪽 배치·빈 공간·표 넘침을 먼저 훑고 이상한 쪽만 쪽별 PNG로 본다(`qa_hwpx.py --render`는 늘 만든다). rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다. 기본 rhwp 버전과 업그레이드 시험은 [rhwp 호환성](rhwp-compatibility.md).
 
 **엔진 고르기** (`--engine auto|hancom|rhwp`, 기본 auto)
 
@@ -397,7 +436,12 @@ python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highl
 
 - PNG 이름은 엔진이 아니라 PDF를 그림으로 바꾸는 도구에 따라 다르다. `pdftoppm`이면 `page-1.png`(10쪽 이상이면 `page-01.png`, 쪽 수 자릿수에 맞춰 앞에 0), PyMuPDF나 rhwp의 resvg 경로면 `page-001.png`. rhwp의 SVG는 언제나 `page-001.svg`.
 - 실제 파일 목록은 render.json의 `page_images`에 있다.
-- render.json의 `page_review`에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다.
+- render.json의 `page_review`에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. `findings`의 `code`:
+  - `page_underfull`(마지막이 아닌 쪽이 75% 아래로 참), `page_tight`(아래 여유 3mm 미만), `tail_line`(1~3자만 다음 줄로), `last_page_nearly_empty`(마지막 쪽 8% 아래)
+  - `heading_at_page_bottom`: 쪽 맨 끝 줄이 제목(Ⅰ.·1.·가.·□ 꼴이나 본문보다 큰 글자)이고 본문은 다음 쪽에서 시작한다. 그 제목에 `keep_with_next`를 주거나 제목 앞에서 쪽을 나눈다. 다음 쪽도 `2.` 같은 항목으로 시작하면(목록이 이어짐) 알리지 않는다.
+  - `table_pushed_whole`: 쪽이 35mm 이상 비었는데 다음 쪽이 표로 시작한다. 표가 통째로 넘어간 것이다. 표가 행 사이에서 나뉘게(글자처럼 취급 끔, 머리 행 반복; `typeset.py`가 긴 표에 해 준다) 하거나 앞 문단을 옮긴다. 한 행이 아주 높으면 행을 나눈다.
+  - `page_number_missing`: 두 쪽 이상인데 쪽 번호가 없다. 공문서는 아래 가운데에 둔다(`make_hwpx_blocks.py`의 `"page_number": true`).
+  - 뒤의 세 가지는 BlackBuddle/hwpx-docs(AGPL-3.0) pagefit의 gongmun 프로필 착상을 따라 새로 썼다. 자동으로 고치지는 않는다(rhwp와 한컴의 쪽 나눔이 몇 mm 다르기 때문).
 
 **형광펜**
 

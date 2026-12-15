@@ -26,6 +26,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 ## 무엇을 쓸까 (요청 → 스크립트 → 검증)
 
 먼저 이 표에서 하나를 고른다. 각 도구에서 꼭 알아야 할 것은 아래 "도구 요약"에, 나머지는 `references/`에 있다.
+`references/` 문서는 통째로 읽지 말고 필요한 줄만 찾는다: `grep -n "drift\|쪽 밀림" references/*.md`처럼 옵션 이름·도구 이름·한글 낱말로 찾고, 찾은 줄 앞뒤만 읽는다(`tools.md`는 400줄이 넘는다). 스크립트 옵션은 `python3 scripts/<도구>.py --help`.
 
 **새로 만들기**
 
@@ -34,9 +35,11 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 글만 있는 짧은 공문·보고(양식 없음) | `make_hwpx.py spec.json` | `qa_hwpx.py 결과.hwpx` |
 | 표·칸 합치기·항목 깊이·쪽 나누기가 있는 글 문서 | `make_hwpx_blocks.py spec.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 긴 보고서·계획서 초안 | Markdown으로 쓰고 `make_hwpx_blocks.py 원고.md 결과.hwpx` | `qa_hwpx.py 결과.hwpx --writing` |
+| 받은 자료가 여럿인 계획서·보고서(숫자마다 출처가 필요) | 근거 기록(REF·D 번호)을 먼저 쓰고 원고에 번호로 근거 → `source_check.py strip` 한 원고로 `make_hwpx_blocks.py` ([근거 번호](references/tools.md#계획서-근거-번호-scriptssource_checkpy)) | `source_check.py check 원고.md 근거기록.md` + `qa_hwpx.py 결과.hwpx --writing` |
 | 서식 문서(회의록·이력서·견적서 등 15종) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py` ([서식 문서](references/forms.md)) | `qa_hwpx.py 결과.hwpx --render out/` |
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
+| 양식을 사진·스캔 그림으로만 받고 "이 양식 그대로" | `image_form.py measure 양식.png` → `make_hwpx_blocks.py` → `image_form.py overlay`로 겹쳐 고치기 ([그림 양식 재현](references/image-form.md)) | `image_form.py overlay`의 `max_offset_mm` 0.5 이하 + `qa_hwpx.py 결과.hwpx --render out/` |
 | "우리 기관 문서는 늘 이 모양"(같은 기관 문서 여러 편) | `pack_hwpx.py build 팩.kpack 문서1.hwpx 문서2.hwpx …` → `pack_hwpx.py write 팩.kpack 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 
 **받은 양식·문서 고치기**

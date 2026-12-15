@@ -2,9 +2,9 @@
 
 한컴 한글에서 열리는 진짜 `.hwpx` 문서를 다루는 에이전트 스킬.
 
-- **만들기** — 기안문·보고서·계획서·회의록·서식 문서 15종, Markdown 원고, 예시 문서 모양 그대로
+- **만들기** — 기안문·보고서·계획서·회의록·서식 문서 15종, Markdown 원고, 예시 문서 모양 그대로, 사진·스캔으로 받은 양식 다시 짜기
 - **채우기** — 받은 양식의 빈칸·표 칸·누름틀, 도장·그림 넣기
-- **점검하기** — 구조 검증, 공문서 표기·문체·수치·예산 검수, 개인정보 가리기, 쪽 렌더
+- **점검하기** — 구조 검증, 공문서 표기·문체·수치·예산 검수, 계획서 근거 번호, 채운 뒤 쪽 밀림 예측, 개인정보 가리기, 쪽 렌더
 - **도식 넣기** — SWOT·조직도·간트·그래프 등을 그림이 아닌 한글 표·도형으로(받는 사람이 고칠 수 있음)
 
 에이전트는 [`SKILL.md`](SKILL.md)를 따르고, 세부 내용은 [`references/`](references/)에 있다.
@@ -50,9 +50,10 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 기관 서식 팩 | `pack_hwpx.py build 팩.kpack 문서1.hwpx 문서2.hwpx` → `pack_hwpx.py write 팩.kpack 내용.txt 결과.hwpx` ([예시](#예시-기관-서식-팩)) |
 | 템플릿으로 조립 | `build_hwpx.py --template gonmun2025 --output 틀.hwpx` → `map_preflight.py dump 틀.hwpx`로 `{{…}}` 키 확인 → `fill_hwpx.py`로 모두 채움 |
 | 도식 문서 | `hwpx_diagrams.py spec.json` (spec 형식은 스크립트 docstring, [diagrams.md](references/diagrams.md)) |
-| 자동 조판(새 문서만) | `typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` |
+| 자동 조판(새 문서만) | `typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` (짧은 끝 줄 자간 조정은 `--no-tail-spacing`으로 끔) |
+| 그림으로 받은 양식 | `image_form.py measure 양식.png` → 명세 → `make_hwpx_blocks.py` → `image_form.py overlay 양식.png 렌더.png 겹침.png` ([image-form.md](references/image-form.md)) |
 
-표에 `"lines": "form"`을 주면 별표 서식처럼 안쪽 회색 선이 되고, 칸에는 `"color"`·`"fill"`·`"valign"`을 줄 수 있다.
+표에 `"lines": "form"`을 주면 별표 서식처럼 안쪽 회색 선이 되고, 칸에는 `"color"`·`"fill"`·`"valign"`을 줄 수 있다. 표 앞뒤 간격은 `"space_before"`·`"space_after"`(pt)로 준다.
 
 ### 채우기·고치기
 
@@ -66,6 +67,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 견본 전체 고쳐 쓰기 | `patch_hwpx.py export 문서.hwpx 편집.md` → 고침 → `patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx` |
 | 도장 놓기 | `seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png` |
 | 그림 목록·바꾸기 | `image_hwpx.py list 문서.hwpx` |
+| 글꼴 바꾼 사본 | `replace_font.py 문서.hwpx 결과.hwpx --hangul-only` 또는 `--map "휴먼명조=함초롬바탕"` (`--list`로 쓰인 글꼴 보기) |
 | 개인정보 가린 사본 | `redact_hwpx.py 문서.hwpx 가린본.hwpx [--names]` (`--dry-run`으로 미리 보기) |
 | 점검 지적 메모 검토본 | `memo_hwpx.py 문서.hwpx 검토본.hwpx --lint` |
 
@@ -74,6 +76,8 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 일 | 명령 |
 |---|---|
 | **검증(한 번에)** | `qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official] [--review] [--writing] [--render out/]` |
+| 채운 뒤 쪽 밀림 예측 | `drift_check.py 결과.hwpx --origin 원본.hwpx` (`qa_hwpx.py --origin`도 부름) |
+| 예시 값·작년 문구 남음 | `residue_check.py 결과.hwpx [--forbid "작년 행사명"]` |
 | 검증(따로) | `verify_hwpx.py 결과.hwpx` 후 `check_hwpx.py 결과.hwpx [원본.hwpx]` |
 | 구조 검증·마무리 | `validate.py 결과.hwpx` / `finalize_hwpx.py 결과.hwpx --strip-linesegarray --layout` |
 | 점검 스위트 | `hwpx_check.py 결과.hwpx [--letter] [--only structure,numbers,privacy,official]` |
@@ -81,6 +85,8 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 보고서 문체·윤문·구성 | `munche_lint.py 원고.md` / `slop_lint.py 원고.md` / `logic_lint.py 원고.md` (`.hwpx`도 받음) |
 | 예산 식·표 합계, 본문↔표 수치 | `budget_lint.py 문서.hwpx` / `number_lint.py 문서.hwpx` |
 | 예산·견적 검산 | `budget_basis.py budget.json` (형식: [form-preflight.md](references/form-preflight.md)) |
+| 계획서 근거 번호 | `source_check.py check 원고.md 근거기록.md` → 보낼 원고는 `source_check.py strip 원고.md 보낼원고.md` (예시: [examples/plan](examples/plan)) |
+| 표·문단 구조 힌트 | `layout_lint.py 결과.hwpx` (합친 칸 과다·빈 줄 연속·한컴 전용 글꼴 등) |
 | 확정 문구·전후 비교·참고문헌 | `check_locked.py 수정본.hwpx locked.txt` / `difftext.py 원본.hwpx 수정본.hwpx -o 변경표.md` / `check_refs.py 수정본.hwpx` |
 
 ### 변환·렌더
@@ -90,6 +96,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | .hwp → .hwpx | `convert_hwp.py 양식.hwp` (쓸 수 있는 엔진을 골라 바꿈, 같은 이름 `.hwpx`가 있으면 멈춤, 덮어쓰기는 `--force`) |
 | .hwpx → Markdown | `export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta] [--memos]` |
 | 페이지 렌더 | `render_hwpx.py 결과.hwpx --output-dir out/` (쪽별 PNG와 `out/render.json`의 `page_review`) |
+| 쪽 점검만(그림 없이) | `render_hwpx.py 결과.hwpx --output-dir out/ --no-png` (`qa_hwpx.py --render out/ --no-png`) |
 | 넣은 값 형광펜 확인 | `render_hwpx.py 결과.hwpx --output-dir out/ --highlight 홍길동` (`render.json`의 `highlights`) |
 
 ## 환경별 안내
@@ -97,19 +104,19 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 환경 | 방법 |
 |---|---|
 | 셸이 있는 코딩 에이전트(Claude Code 등) | `git clone` 후 `SKILL.md`를 따른다. 제약 없음 |
-| 매번 새로 받는 샌드박스 | 아래 [가벼운 클론](#가벼운-클론)으로 17 MB 대신 1 MB 안쪽만 받는다 |
+| 매번 새로 받는 샌드박스 | 아래 [가벼운 클론](#가벼운-클론)으로 18 MB 대신 1 MB 안쪽만 받는다 |
 | Windows(Antigravity 등) | 그대로 돈다. 한컴 한글이 있으면 렌더·변환에 한컴 COM을 쓴다. [자세히](#windows) |
 | Google Gemini 웹 | 입력창 아래 `채팅 / 태스크`에서 **태스크**를 고른 뒤, 매 태스크 첫머리에 클론하고 `SKILL.md`를 읽는다(태스크마다 샌드박스가 새로 열릴 수 있음) |
 | 코드 실행이 없는 채팅 | 스크립트는 못 돌린다. 규칙 문서와 템플릿을 파일로 첨부해 전달한다 |
 
 ### 가벼운 클론
 
-저장소 전송량의 95%는 렌더·`.hwp` 변환 전용 `scripts/vendor/`(rhwp WASM과 번들 글꼴)다. 이것을 빼고 받는다.
+저장소 전송량의 90% 넘게는 렌더·`.hwp` 변환 전용 `scripts/vendor/`(rhwp WASM과 번들 글꼴)다. 이것과 예시 미리보기 그림(`examples/previews/`)을 빼고 받는다.
 
 ```sh
 git clone --depth 1 --filter=blob:none --sparse https://github.com/martius-hub/hwpx-skill.git
 cd hwpx-skill
-git sparse-checkout set --no-cone '/*' '!/scripts/vendor/'
+git sparse-checkout set --no-cone '/*' '!/scripts/vendor/' '!/examples/previews/'
 ```
 
 문서 만들기·채우기·점검은 그대로 돈다. rhwp 렌더(`render_hwpx.py`)나 rhwp 변환이 필요해지면 그때 받는다(무결성은 git이 확인한다).
@@ -124,8 +131,8 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 
 - **렌더**: `render_hwpx.py`는 `pywin32`와 한컴 한글이 있으면 한컴 COM으로 실제 렌더링하고, 없으면 rhwp WASM으로 넘어간다(`--engine auto`, 기본값). 넘어간 이유는 `render.json`의 `hancom_unavailable`에 남는다. `--engine hancom`으로 고르면 넘어가지 않고 실패로 알린다.
 - **변환**: 구형 `.hwp`는 한컴 한글이 있으면 `convert_hwp.py`가 한컴 COM(`scripts/convert_hwp_hancom.ps1`)으로 바꾼다.
-- **콘솔 인코딩**: 검증·점검·채우기 도구(`verify_hwpx.py`, `check_hwpx.py`, `hwpx_check.py`, `validate.py`, `gonmun_lint.py`, `slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`, `map_preflight.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`, `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `patch_hwpx.py`, `integrity.py`, `difftext.py`, `export_md.py`)는 화면 출력을 UTF-8로 바꾸므로 콘솔이 cp949여도 `PYTHONUTF8=1` 없이 돈다.
-- **긴 경로**: 깊은 폴더(전체 경로 약 180자 이상)에 받으면 git 내부 파일 경로가 260자를 넘어 `Filename too long`으로 clone이 실패한다. `C:\work`처럼 짧은 경로에 받거나 `git -c core.longpaths=true clone --depth 1 ...`로 받는다(저장소 안 파일 경로는 가장 긴 것이 44자다).
+- **콘솔 인코딩**: 검증·점검·채우기 도구(`verify_hwpx.py`, `check_hwpx.py`, `hwpx_check.py`, `validate.py`, `gonmun_lint.py`, `slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`, `map_preflight.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`, `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `patch_hwpx.py`, `integrity.py`, `difftext.py`, `export_md.py`, `drift_check.py`, `source_check.py`, `residue_check.py`, `layout_lint.py`, `replace_font.py` 등 거의 모든 도구)는 화면 출력을 UTF-8로 바꾸므로 콘솔이 cp949여도 `PYTHONUTF8=1` 없이 돈다.
+- **긴 경로**: 깊은 폴더(폴더 경로 약 160자 이상)에 받으면 파일 경로가 260자를 넘어 `Filename too long`으로 clone이 실패한다. `C:\work`처럼 짧은 경로에 받거나 `git -c core.longpaths=true clone --depth 1 ...`로 받는다(저장소 안 파일 경로는 가장 긴 것이 `scripts/vendor/` 아래 98자다. 가벼운 클론이면 그 밖에서 가장 긴 것).
 
 ## 의존성
 
@@ -133,9 +140,10 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 
 | 필요한 것 | 쓰는 곳 |
 |---|---|
-| (없음, 표준 라이브러리만) | `qa_hwpx.py`를 비롯한 점검·검수기, `make_hwpx_blocks.py`, `fill_cells_hwpx.py`·`fill_fields_hwpx.py`, 편집 도구(`para`·`patch`·`redact`·`memo`·`seal`·`image`), `export_md.py` 등 |
+| (없음, 표준 라이브러리만) | `qa_hwpx.py`를 비롯한 점검·검수기(`drift_check.py`, `source_check.py`, `residue_check.py`, `layout_lint.py` 포함), `replace_font.py`, `make_hwpx_blocks.py`, `fill_cells_hwpx.py`·`fill_fields_hwpx.py`, 편집 도구(`para`·`patch`·`redact`·`memo`·`seal`·`image`), `export_md.py` 등 |
 | lxml | `fill_hwpx.py`, `make_hwpx.py`, `build_hwpx.py`·`gonmun.py`, `like_hwpx.py`, `pack_hwpx.py`, `validate.py`, `finalize_hwpx.py`, `typeset.py`, `convert_hwp.py` |
 | Pillow (아이콘·그림을 쓰면 resvg-py도) | 도식(`hwpx_diagrams.py`) |
+| Pillow | 그림 양식 재현(`image_form.py`), 예시 미리보기 다시 만들기(`examples/make_previews.py`) |
 | 한컴 한글(Windows), Node.js 18+, python-hwpx 중 하나 | `.hwp` 변환(`convert_hwp.py`) |
 | python-hwpx | `hwp2hwpx.py` |
 | Node.js 18+ | rhwp 페이지 렌더(`scripts/vendor/rhwp`) |
@@ -161,7 +169,8 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 | [form-preflight.md](references/form-preflight.md) | 양식 작성 전 라벨로 주소 찾기·예산 산출근거 검산 |
 | [text-review.md](references/text-review.md) | 선택 점검: 확정 문구·수정 전후 비교·참고문헌 |
 | [school-worksheets.md](references/school-worksheets.md) | 수업 자료: 활동지·형성평가지 JSON 예제와 실행법 |
-| [typesetting.md](references/typesetting.md) | 새로 만든 문서의 선택 자동 조판 |
+| [typesetting.md](references/typesetting.md) | 새로 만든 문서의 선택 자동 조판(짧은 끝 줄 자간 포함) |
+| [image-form.md](references/image-form.md) | 사진·스캔으로 받은 양식을 재서 한글 표로 다시 짜고 겹쳐 맞추기 |
 | [rhwp-compatibility.md](references/rhwp-compatibility.md) | 렌더링 엔진: rhwp 버전별 검증과 네이티브 CLI 호환성 |
 
 ## 예시: 기관 서식 팩
@@ -240,7 +249,8 @@ references/       도구 상세·양식 채우기·공문서 규칙·서식 문�
 scripts/          도구(아래 목록)
 templates/        문서 양식
 assets/           Skeleton.hwpx, 문제-답안지 참조 문서
-examples/         활동지·형성평가지 JSON, forms/ 서식 문서 명세 15종·견적 검산·누름틀 예시 값
+examples/         활동지·형성평가지 JSON, forms/ 서식 문서 명세 15종·견적 검산·누름틀 예시 값,
+                  plan/ 계획서 원고·근거 기록, previews/ 예시마다 첫 쪽 그림(make_previews.py로 다시 만듦)
 tests/            회귀 테스트(python -m unittest discover -s tests)
 licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 ```
@@ -258,7 +268,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `pack_hwpx.py` | 기관 서식 팩: 문서 여러 편의 다수 모양으로 견본·작성 요령을 묶고(.kpack) 그 모양으로 새 문서 |
 | `build_hwpx.py` | 템플릿 + XML 오버라이드로 문서 조립(본문 없는 서식 폴더는 빈 문서를 만들지 않고 멈춤) |
 | `hwpx_diagrams.py` | 도식·그래프 문서 생성(명시 요청 시에만) |
-| `typeset.py` | 새로 만든 문서의 선택 자동 조판 |
+| `typeset.py` | 새로 만든 문서의 선택 자동 조판(짧은 끝 줄은 자간을 조금 줄이거나 늘려 맞춤) |
 | `gonmun.py` · `yoyak.py` · `geomto.py` · `build_problem_answer_sheet.py` | 양식별 문서 생성기 |
 
 **채우기·고치기**
@@ -276,6 +286,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `memo_hwpx.py` | 문구에 한글 메모 달기, 공문 표기·AI 문체 지적을 메모로 단 검토본(`--lint`) |
 | `seal_hwpx.py` | "(인)" 자리에 도장·서명 그림을 글 앞 개체로 놓기(표·쪽이 늘지 않음) |
 | `image_hwpx.py` | 문서 안 그림 목록·바꾸기(틀 유지, 원본 크기·자르기 맞춤) |
+| `replace_font.py` | 글꼴을 이름으로 바꾼 사본(header.xml만 고침, `--hangul-only`로 한컴 전용 글꼴을 함초롬 계열로) |
 | `fix_namespaces.py` | 템플릿 XML 네임스페이스 접두어 정규화(ns0 → hp 등) |
 
 **검증·검수**
@@ -285,6 +296,10 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `qa_hwpx.py` | verify + check(+선택 점검)를 한 번에, JSON 보고서 하나로(표준 라이브러리만) |
 | `verify_hwpx.py` | 패키지·XML 검증(표준 라이브러리만) |
 | `check_hwpx.py` | 서식 번호 참조·표 칸 수·남은 ○○, 깨진 패키지, 채우지 않은 `{{…}}`는 오류, 대체텍스트 없는 그림·도형 알림(표준 라이브러리만) |
+| `drift_check.py` | 채운 결과를 원본과 견줘 늘어난 줄·칸 높이를 어림하고 다음 쪽으로 밀릴지 알림(`qa_hwpx.py --origin`이 부름) |
+| `residue_check.py` | 본문·표·머리말·누름틀·문서 정보·미리보기 글까지 예시 값·작년 문구가 남았는지 찾기 |
+| `layout_lint.py` | 읽기 어려운 표·문단 구조 힌트(합친 칸 과다·빈 줄 연속·한컴 전용 글꼴 등, `qa_hwpx.py --review`가 부름) |
+| `source_check.py` | 계획서 원고의 REF·D 근거 번호를 근거 기록과 맞추고, 보낼 원고에서 표시를 지움 |
 | `integrity.py` | 고친 결과를 원본과 견주는 저장 무결성 검사(채우기·편집 도구가 저장 직후 호출) |
 | `validate.py` | HWPX 구조 검증(선택: 레이아웃·한컴 검사) |
 | `finalize_hwpx.py` | 생성·치환 후 최종 품질 점검(구조/레이아웃/표기) |
@@ -306,14 +321,15 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `hwp2hwpx.py` | .hwp → .hwpx(python-hwpx 엔진) |
 | `convert_hwp_hancom.ps1` | Windows 한컴 COM 변환(`convert_hwp.py`가 부름, 폴더 일괄 변환은 직접 실행) |
 | `export_md.py` | .hwpx → Markdown(제목·항목 깊이·합친 칸 표·그림 대체텍스트, `--memos`, 다시 `make_hwpx_blocks.py`로 되돌릴 수 있음) |
-| `render_hwpx.py` | 페이지 렌더(한컴 → PDF/PNG, 없으면 rhwp SVG/PNG/PDF) |
+| `render_hwpx.py` | 페이지 렌더(한컴 → PDF/PNG, 없으면 rhwp SVG/PNG/PDF, `--no-png`면 쪽 점검만) |
+| `image_form.py` | 양식 그림에서 선·칸 크기 재기, 대상 그림과 렌더를 겹쳐 어긋남 재기 |
 | `highlight.py` | 렌더 쪽 그림에 찾을 글 형광펜(`render_hwpx.py --highlight`가 호출) |
-| `page_review.py` | 렌더된 페이지 사실 추출(채움률·하단 여백·꼬리 줄) |
+| `page_review.py` | 렌더된 페이지 사실 추출(채움률·하단 여백·꼬리 줄, 쪽 끝 제목·통째로 밀린 표·쪽 번호 없음 알림) |
 | `rhwp_render.mjs` · `rhwp_convert.mjs` | rhwp WASM 렌더·변환 래퍼(node) |
 
 **내부 라이브러리·번들**
 
-- `hwpx_helpers.py`, `hwpx_common.py`, `hwpx_edit.py`, `pii_rules.py`, `pii_names.py`, `pii_table.py`, `pua.py`, `document_model.py`, `doc_lines.py`, `atomic_io.py`, `typeset_checks.py`, `review_text.py`, `package_inspection.py`, `hancom_worker.py`, `hwpx_export_patch.py`
+- `hwpx_helpers.py`, `hwpx_common.py`, `glyph_width.py`, `zip_gate.py`, `hwpx_edit.py`, `pii_rules.py`, `pii_names.py`, `pii_table.py`, `pua.py`, `document_model.py`, `doc_lines.py`, `atomic_io.py`, `typeset_checks.py`, `review_text.py`, `package_inspection.py`, `hancom_worker.py`, `hwpx_export_patch.py`
 - `vendor/rhwp/` — rhwp 0.9.2 WASM 렌더러·변환기
 - `vendor/fonts/` — 렌더용 대체 글꼴 RHWP Public Batang·Pretendard·나눔명조 Bold(OFL-1.1)
 - `gosu/` — hangeul-gosu에서 가져온 도식 엔진·점검 도구(`engine/`, `presets/`, `template/`, `tools/`)
@@ -364,6 +380,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 - `templates/standard-forms/`의 일반기안문·간이기안문 서식과 `examples/forms/gian*-fields.json` 예시 값은 [rhwp](https://github.com/edwardkim/rhwp)(MIT License, Copyright 2025-2026 Edward Kim)의 표준 기안문 자산으로, kordoc 저장소를 거쳐 가져왔다. 일반기안문은 붙임 칸 뒤 고정 글 "1부.  끝."을 빼 붙임 줄 전체를 칸 값으로 받게 고쳤다(`THIRD_PARTY_NOTICES.md`). 라이선스 전문은 `licenses/rhwp-forms-LICENSE.txt`.
 - `scripts/vendor/rhwp/`는 rhwp 0.9.2의 WASM 빌드(npm `@rhwp/core`)로, 라이선스는 `scripts/vendor/rhwp/LICENSE`, WASM에 들어간 서드파티 고지는 `scripts/vendor/rhwp/notices/`를 따른다. 다만 이 WASM과 저장소에 들어 있지 않은 Cafe24 써라운드·슈퍼매직, 해피니스 산스 글꼴의 라이선스 PDF 3개(약 4 MB)는 뺐다. `notices/` 안의 `font-notices.json`·`THIRD_PARTY_LICENSES.md`가 가리키는 이 PDF들은 rhwp 원저장소에서 볼 수 있다.
 - `scripts/vendor/fonts/RHWPPublicBatang-Regular.woff2`는 googlefonts/batang의 바탕 호환 글꼴을 rhwp가 이름만 바꿔 WOFF2로 만든 것으로, OFL-1.1(`scripts/vendor/fonts/RHWPPublicBatang-OFL.txt`)을 따른다. `scripts/vendor/fonts/Pretendard-Regular.woff2`·`Pretendard-Bold.woff2`는 Pretendard 공식 배포 파일 그대로이며 OFL-1.1(`scripts/vendor/fonts/Pretendard-OFL.txt`, 예약 글꼴 이름 Pretendard)을 따른다. `scripts/vendor/fonts/NanumMyeongjo-Bold.woff2`는 굵은 바탕 글자용으로, 나눔명조 Bold 공식 TTF를 rhwp가 바꾸지 않고 WOFF2로만 압축한 것이며 OFL-1.1(`scripts/vendor/fonts/NanumMyeongjo-OFL.txt`, 예약 글꼴 이름 Nanum·NanumMyeongjo 등)을 따른다.
+- `drift_check.py`, `image_form.py`, `source_check.py`, `typeset.py`의 끝 줄 자간, `make_hwpx_blocks.py`의 표 앞뒤 간격, `page_review.py`의 쪽 맞춤 알림, 예시 미리보기는 [hwpx-docs](https://github.com/BlackBuddle/hwpx-docs)(AGPL-3.0)의 착상만 빌려 새로 썼다. 코드·글은 가져오지 않았다(`THIRD_PARTY_NOTICES.md`).
 - hangeul-gosu에서 가져오지 않은 부분(렌더러·쪽 채움과 그 준비 도구 `setup_renderer`, 그림 생성, MCP 서버, 활동지 설계서, extract.py)과 선별 이유는 커밋 기록과 `scripts/gosu/README.md`에 있다.
 
 </details>

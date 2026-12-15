@@ -47,7 +47,7 @@ The following files are copies or adaptations of that project's files:
   control (bottom centre, `- 1 -`) instead of the fixed `- 1 -` text paragraph; the `gonmun2025` paragraph
   line spacing was adjusted.
 
-- `scripts/typeset.py` from `cb0caea` is opt-in for new documents and writes only to a new path. It includes the upstream glyph-width and table rules adapted from hangeul-gosu (MIT notice below).
+- `scripts/typeset.py` from `cb0caea` is opt-in for new documents and writes only to a new path. It includes the upstream glyph-width and table rules adapted from hangeul-gosu (MIT notice below). The glyph-width table and line estimate now live in `scripts/glyph_width.py` (moved unchanged, plus a character-break `char_lines`), shared with `scripts/drift_check.py`.
 
 - `scripts/build_problem_answer_sheet.py` — the first paragraph and page break
   now use charPr/paraPr 0; upstream used helper defaults (25/40/41) that the
@@ -286,3 +286,21 @@ scratch after that project's `replace_font` operation and the safety rules of it
 `scripts/form_review.py` (required cells marked by a `*` legend, signature/seal cells left for the
 signer) was written from scratch after the form review of v0.14.2
 (`apps/hwp/studio-plugin/form-review.mjs`, PR #891).
+
+## BlackBuddle/hwpx-docs (ideas only)
+
+- Source: https://github.com/BlackBuddle/hwpx-docs (AGPL-3.0)
+
+No code or text was copied; that project is AGPL-3.0 and this repository is MIT. The following were
+written from scratch after the ideas of that project: the line-count budget after a form fill
+(`scripts/drift_check.py`, after `hd guard` BUDGET); the measure-and-overlay tool for rebuilding a form
+from an image (`scripts/image_form.py`, after `hd measure` and `hd img overlay`) and its procedure
+(`references/image-form.md`, after the hwpx-from-image skill); the short-last-line 자간 pass in
+`scripts/typeset.py` (after rule RD14) and moving the space before a paragraph that follows a block table
+into the table's outer margin in `scripts/make_hwpx_blocks.py` (after rule W05/RD13). The heading-at-page-bottom,
+table-pushed-whole (35 mm) and missing-page-number findings of `scripts/page_review.py` follow the gongmun
+profile of its pagefit. `scripts/source_check.py` (REF-n sources and D-n decisions checked between a
+plan and its source record) follows the idea of its `examples/plan-workflow`; the example files under
+`examples/plan/` are new text. The first-page preview per example (`examples/previews/`, made by
+`examples/make_previews.py` from this repository's own examples) follows the page1.png of its examples. Only the thresholds
+named in those rules (30 %, 60 %, -8 %, +4 %, a 2 pt narrower test line) are taken over.

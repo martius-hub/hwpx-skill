@@ -71,6 +71,7 @@ map.json: `{"cells": {"S0.T0.R1.C1": "3학년 2반", "S0.P5": "문단 전체를 
 - `replace`·`cells`를 먼저 원래 주소로 채운 뒤 행을 더한다. 더한 행 아래의 칸 주소는 그만큼 밀린다.
 - 행을 더하면 표 구조가 바뀌므로 `qa_hwpx.py --origin`은 구조 차이를 알린다. 이때는 `--origin` 없이 `qa_hwpx.py 결과.hwpx --render out/`로 확인한다.
 - 채운 뒤 남은 빈칸: `qa_hwpx.py 결과.hwpx --origin 양식.hwpx`의 advisory `form` 항목(`form_review.py`)이 필수 칸(`*` 범례·"필수")·서명·날인 칸·그 밖의 빈칸을 나눠 알린다. 필수 칸은 값을 사용자에게 물어 채우고, 서명·날인 칸은 비워 두며 사용자에게 직접 쓰라고 알린다. 원본에서 비어 있던 서명·날인 칸에 글이 들어가면 `personal_filled`로 알린다.
+- 채운 글이 길어 쪽이 밀리는지: 같은 명령의 advisory `drift` 항목(`drift_check.py`)이 줄이 는 칸·문단, 커지는 표 행, 쪽이 하나 더 생길지(`page_spill`)를 알린다. 한 쪽짜리 서식이 두 쪽이 되면 글을 줄일지 사용자에게 묻는다.
 
 ## 누름틀을 이름으로 채우기: scripts/fill_fields_hwpx.py
 

@@ -34,6 +34,13 @@ OVERFULL_SLACK_MM = 3.0
 # A page that is not the last one and leaves this much empty is worth a look.
 UNDERFULL_RATIO = 0.75
 TAIL_MAX_CHARS = 3
+# A page that ends this far above the body bottom before a table that starts the
+# next page lost the room because the table moved whole (gongmun profile idea
+# from BlackBuddle/hwpx-docs pagefit, written from scratch here).
+PUSHED_TABLE_GAP_MM = 35.0
+HEADING = re.compile(
+    r"^\s*(?:[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.|\d{1,2}\.(?!\d)|[가-하]\.|\(\d{1,2}\)|\([가-하]\)|[□■◆◇▶>]{1,2})\s*\S"
+)
 
 
 def body_area(hwpx: Path) -> dict:
@@ -151,6 +158,35 @@ def tail_lines(svg: str, top_px: float, bottom_px: float) -> list[dict]:
     return found
 
 
+def _body_lines(svg: str, top_px: float, bottom_px: float) -> list[dict]:
+    return [line for line in lines(svg) if top_px - 1 <= line["y"] <= bottom_px + 2 and line["text"].strip()]
+
+
+def _starts_with_table(svg: str, top_px: float, first_text_y) -> bool:
+    """A horizontal rule near the body top, above the first glyph line: the page opens with a table."""
+    body = svg[max(svg.find("</defs>"), 0):]
+    limit = top_px + 4 * PX_PER_MM
+    for match in re.finditer(r'<line[^>]* x1="([0-9.]+)" y1="([0-9.]+)" x2="([0-9.]+)" y2="([0-9.]+)"', body):
+        x1, y1, x2, y2 = (float(match.group(i)) for i in range(1, 5))
+        if abs(y1 - y2) < 0.5 and abs(x2 - x1) > 20 * PX_PER_MM and top_px - 2 <= y1 <= limit:
+            if first_text_y is None or y1 < first_text_y:
+                return True
+    return False
+
+
+def _looks_like_heading(line: dict, body_size: float, width_px: float) -> bool:
+    text = line["text"].strip()
+    short = (line["x1"] - line["x0"]) < width_px * 0.6 and len(text) <= 40
+    return short and (line["size"] > body_size * 1.08 or bool(HEADING.match(text)))
+
+
+def _has_page_number(hwpx: Path) -> bool:
+    with zip_gate.open_zip(hwpx) as archive:
+        names = [n for n in archive.namelist() if re.fullmatch(r"Contents/(section\d+|header|footer\d*)\.xml", n)]
+        text = "".join(archive.read(n).decode("utf-8", "replace") for n in names)
+    return "<hp:pageNum" in text or 'numType="PAGE"' in text
+
+
 def review_pages(hwpx: Path, svgs: list[Path]) -> dict:
     """Per-page facts plus advisory findings. Never a visual approval."""
     area = body_area(hwpx)
@@ -196,6 +232,44 @@ def review_pages(hwpx: Path, svgs: list[Path]) -> dict:
                     f"after '...{tail['before']}'",
                 }
             )
+    # gongmun profile checks: a heading alone at a page bottom, a table that moved
+    # whole and left a gap, a document of several pages without page numbers.
+    texts = [svg_path.read_text(encoding="utf-8") for svg_path in svgs]
+    width_px = (area["right"] - area["left"]) * PX_PER_MM
+    for number, svg in enumerate(texts, 1):
+        if number == len(texts):
+            break
+        here = _body_lines(svg, top_px, bottom_px)
+        following = _body_lines(texts[number], top_px, bottom_px)
+        sizes = sorted(line["size"] for line in here)
+        if len(here) >= 2 and following:
+            body_size = sizes[len(sizes) // 2]
+            # a list "1. … / 2. …" that runs on to the next page is not a lone heading
+            if _looks_like_heading(here[-1], body_size, width_px) and not HEADING.match(following[0]["text"]):
+                findings.append({
+                    "page": number,
+                    "code": "heading_at_page_bottom",
+                    "message": f"page {number} ends with the heading '{here[-1]['text'].strip()[:20]}'; "
+                    "keep it with the next paragraph (keep_with_next) or break before it",
+                })
+        gap = pages[number - 1]["bottom_gap_mm"]
+        if gap >= PUSHED_TABLE_GAP_MM and _starts_with_table(
+            texts[number], top_px, following[0]["y"] - following[0]["size"] if following else None
+        ):
+            findings.append({
+                "page": number,
+                "code": "table_pushed_whole",
+                "message": f"page {number} leaves {gap}mm before the table that starts page "
+                f"{number + 1}; let the table split between rows (not treated as a character, "
+                "header row repeated) or move a paragraph",
+            })
+    if len(pages) >= 2 and not _has_page_number(hwpx):
+        findings.append({
+            "page": None,
+            "code": "page_number_missing",
+            "message": f"{len(pages)} pages without page numbers; official documents of two or more "
+            "pages carry one at the bottom centre (make_hwpx_blocks \"page_number\")",
+        })
     if len(pages) > 1 and pages[-1]["fill"] is not None and pages[-1]["fill"] < 0.08:
         findings.append(
             {

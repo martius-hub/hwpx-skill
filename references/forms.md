@@ -34,6 +34,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx --render out/
 
 - `"width_mm": 78`: 표 전체 너비(본문 폭까지).
 - `"position": "right"`: 표를 놓을 자리. `left`, `center`, `right`.
+- `"space_before": 5`, `"space_after": 2`: 표 위·아래 간격(pt). 표의 바깥 여백으로 들어간다. 표 바로 뒤 문단에 준 `space_before`도 한글이 버리는 간격이라 자동으로 표 아래 바깥 여백으로 옮긴다.
 - `"heights_mm": [null, 16]`: 행마다 최소 높이(mm). 행 수와 같은 길이, `null`은 기본 높이. 서명·도장 칸이나 사진 칸에 쓴다.
 - 칸마다: `"size"`(글자 크기), `"font"`(0 바탕, 1 돋움), `"border": false`(테두리 없는 칸, 제목을 표 줄 안에 넣을 때 쓴다. 품의서 예시) 또는 `"border": "bottom"`(아래 선만, 서명 줄).
 - 칸 색: `"color": "#808080"`(글자색), `"fill": true`(회색 `#E5E5E5`) 또는 `"fill": "#DDEBF7"`(바탕색). 색은 `#RRGGBB`로 쓴다.

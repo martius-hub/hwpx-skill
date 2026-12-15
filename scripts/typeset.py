@@ -15,8 +15,13 @@ discipline reaches every document kind:
                       -> joined with a non-breaking space in running text and
                          list items; in table cells the column is widened instead
   * blank paragraphs at the top of a forced new page -> removed
+  * a short last line (under 30 % of the line, or two words or fewer under
+    60 %) -> the smallest 자간 change of the whole paragraph: tighten 1 % steps
+    down to -8 % until the paragraph is one line shorter, else loosen up to
+    +4 % until the last line is long enough. Idea from BlackBuddle/hwpx-docs
+    (rule RD14, AGPL-3.0); written from scratch here.
 
-It never edits wording, fonts, sizes or colours. After the pass the body text
+It never edits wording, fonts, sizes or colours (only 자간, for short last lines). After the pass the body text
 (whitespace aside) and the image references must equal the input, otherwise the
 candidate is discarded.
 
@@ -54,58 +59,8 @@ HC = "{%s}" % NS["hc"]
 HWPUNIT_PER_MM = 7200 / 25.4
 NBSP = " "
 
-# ── glyph width, in em ──────────────────────────────────────────────────────
-# Slightly wider than measured widths on purpose: an estimate that errs wide
-# keeps text inside its cell when Hancom draws a glyph wider than a renderer.
-_CHAR_EM = {
-    " ": 0.5, NBSP: 0.5, ".": 0.27, ",": 0.27, ":": 0.27, ";": 0.27, "'": 0.27,
-    "(": 0.33, ")": 0.33, "[": 0.33, "]": 0.33, "·": 0.3, "~": 0.7, "-": 0.42,
-    "/": 0.42, "%": 0.85, "+": 0.62, "=": 0.62, "<": 0.62, ">": 0.62, "&": 0.72,
-    "*": 0.5, '"': 0.36, "「": 0.6, "」": 0.6, "『": 0.6, "』": 0.6,
-    "‘": 0.3, "’": 0.3, "“": 0.4, "”": 0.4,
-}  # fmt: skip
-_WIDE_SYMBOLS = "→←↔↑↓○●■□▶◆※"
-
-
-def char_em(character: str) -> float:
-    if character in _CHAR_EM:
-        return _CHAR_EM[character]
-    code = ord(character)
-    if code > 0x2E7F or 0x2460 <= code <= 0x24FF or character in _WIDE_SYMBOLS:
-        return 0.97
-    if character.isdigit():
-        return 0.56
-    if character.isupper():
-        return 0.66
-    return 0.54
-
-
-def text_em(text: str) -> float:
-    return sum(char_em(c) for c in text)
-
-
-def text_width(text: str, height: int) -> float:
-    """Estimated width in HWPUNIT. ``height`` is the charPr height (1/100 pt)."""
-    return text_em(text) * height
-
-
-def wrapped_lines(text: str, height: int, available: float) -> int:
-    """Lines needed when the text breaks between words (greedy)."""
-    total = 0
-    for segment in text.split("\n"):
-        lines, used = 1, 0.0
-        space = char_em(" ") * height
-        for word in re.split(r" +", segment.strip()):
-            width = text_width(word, height)
-            if used and used + space + width > available:
-                lines += 1
-                used = 0.0
-            if width > available > 0:  # a word wider than the cell breaks inside
-                lines += int(width // available)
-                width = width % available
-            used += (space if used else 0.0) + width
-        total += lines
-    return max(total, 1)
+# ── glyph width, in em (shared with drift_check.py) ─────────────────────────
+from glyph_width import _CHAR_EM, _WIDE_SYMBOLS, char_em, last_line, text_em, text_width, wrapped_lines  # noqa: E402,F401
 
 
 def shortest_line(text: str, height: int, available: float) -> float:
@@ -439,6 +394,116 @@ class _ParaStyles:
         return new_id
 
 
+# ── short last line: 자간 of the whole paragraph (idea: hwpx-docs RD14) ─────
+TAIL_SHORT = 0.30        # a last line under this share of the line is short
+TAIL_FEW_WORDS = 0.60    # ... and one of two words or fewer under this share
+TIGHTEN_MAX = 8          # 자간 steps in %, never more than this
+LOOSEN_MAX = 4
+TAIL_SAFETY = 200        # test line 2 pt narrower than the real one (HWPUNIT)
+
+
+class _CharStyles:
+    """Derive character shapes with another 자간; identical requests share an id."""
+
+    def __init__(self, header):
+        self.properties = header.find(".//" + HH + "charProperties")
+        self.items = {c.get("id"): c for c in self.properties.findall(HH + "charPr")}
+        self.next_id = max((int(i) for i in self.items), default=0) + 1
+        self.cache: dict[tuple, str] = {}
+
+    def facts(self, style_id: str):
+        """(height, 자간 %, 장평 %) of a character shape, from its Hangul values."""
+        item = self.items.get(style_id)
+        if item is None:
+            return None
+        spacing, ratio = item.find(HH + "spacing"), item.find(HH + "ratio")
+        return (
+            int(item.get("height", "1000")),
+            int(spacing.get("hangul", "0")) if spacing is not None else 0,
+            int(ratio.get("hangul", "100")) if ratio is not None else 100,
+        )
+
+    def with_spacing(self, style_id: str, delta: int) -> str:
+        key = (style_id, delta)
+        if key in self.cache:
+            return self.cache[key]
+        item = deepcopy(self.items[style_id])
+        spacing = item.find(HH + "spacing")
+        if spacing is None:
+            spacing = etree.SubElement(item, HH + "spacing")
+            for lang in ("hangul", "latin", "hanja", "japanese", "other", "symbol", "user"):
+                spacing.set(lang, "0")
+        for lang, value in spacing.attrib.items():
+            spacing.set(lang, str(max(-50, min(50, int(value) + delta))))
+        new_id = str(self.next_id)
+        self.next_id += 1
+        item.set("id", new_id)
+        self.properties.append(item)
+        self.properties.set("itemCnt", str(len(self.properties)))
+        self.items[new_id] = item
+        self.cache[key] = new_id
+        return new_id
+
+
+def _body_width(section) -> int:
+    page = section.find(".//" + HP + "pagePr")
+    if page is None:
+        return 0
+    margin = page.find(HP + "margin")
+    width, height = int(page.get("width", "0")), int(page.get("height", "0"))
+    if page.get("landscape") == "NARROWLY":
+        width = height
+    return width - sum(int(margin.get(k, "0")) for k in ("left", "right", "gutter"))
+
+
+def _tail_state(text, height, available, words):
+    lines, last, last_text = last_line(text, height, available, words)
+    if lines < 2:
+        return lines, False
+    share = last / available
+    few = len(last_text.replace(NBSP, " ").split()) <= 2
+    return lines, share < TAIL_SHORT or (few and share < TAIL_FEW_WORDS)
+
+
+def _fix_tail(paragraph, styles, chars, body_width, report) -> None:
+    """Remove or lengthen a short last line with the smallest 자간 change."""
+    runs = [r for r in _own_runs(paragraph) if any((t.text or "") or len(t) for t in r.findall(HP + "t"))]
+    if not runs or not body_width:
+        return
+    facts = {chars.facts(r.get("charPrIDRef")) for r in runs}
+    if len(facts) != 1 or None in facts:      # mixed sizes or spacing: leave it
+        return
+    height, spacing, ratio = facts.pop()
+    item = styles.items.get(paragraph.get("paraPrIDRef"))
+    para = styles.facts(paragraph.get("paraPrIDRef"))
+    if item is None or para.get("align") not in ("JUSTIFY", "LEFT"):
+        return
+    right = item.find(".//" + HC + "right")
+    available = body_width - para.get("left", 0) - (int(right.get("value", "0")) if right is not None else 0)
+    available -= TAIL_SAFETY
+    if available <= 0:
+        return
+    text = paragraph_text(paragraph)
+    words = bool(para.get("word_unit"))
+
+    def state(delta):
+        factor = ratio / 100 * (1 + (spacing + delta) / 100)
+        return _tail_state(text, height, available / factor, words)
+
+    lines, short = state(0)
+    if not short:
+        return
+    choice = next((-d for d in range(1, TIGHTEN_MAX + 1) if state(-d)[0] == lines - 1), None)
+    if choice is None:
+        choice = next((d for d in range(1, LOOSEN_MAX + 1) if state(d) == (lines, False)), None)
+    if choice is None:
+        report["tail_advice"] += 1
+        return
+    for run in runs:
+        run.set("charPrIDRef", chars.with_spacing(run.get("charPrIDRef"), choice))
+    report["tail_spacing"] += 1
+
+
 def _char_heights(header) -> dict[str, int]:
     return {
         c.get("id"): int(c.get("height", "1000")) for c in header.iter(HH + "charPr")
@@ -669,8 +734,9 @@ def _drop_page_top_blanks(section, report) -> None:
             index += 1
 
 
-def typeset_section(section, styles, heights, report) -> None:
+def typeset_section(section, styles, heights, report, chars=None) -> None:
     body_height = _body_height(section)
+    body_width = _body_width(section)
     _drop_page_top_blanks(section, report)
     for paragraph in section.findall(HP + "p"):
         tables = [
@@ -689,14 +755,16 @@ def typeset_section(section, styles, heights, report) -> None:
             continue
         if _typeset_list(paragraph, styles, heights, report):
             report["glued"] += _glue_paragraph(paragraph, tail=True)
-            continue
-        facts = styles.facts(paragraph.get("paraPrIDRef"))
-        if facts.get("align") == "JUSTIFY" and facts.get("word_unit"):
-            paragraph.set(
-                "paraPrIDRef", styles.derive(paragraph.get("paraPrIDRef"), word_unit=False)
-            )
-            report["paragraphs"] += 1
-        report["glued"] += _glue_paragraph(paragraph, tail=False)
+        else:
+            facts = styles.facts(paragraph.get("paraPrIDRef"))
+            if facts.get("align") == "JUSTIFY" and facts.get("word_unit"):
+                paragraph.set(
+                    "paraPrIDRef", styles.derive(paragraph.get("paraPrIDRef"), word_unit=False)
+                )
+                report["paragraphs"] += 1
+            report["glued"] += _glue_paragraph(paragraph, tail=False)
+        if chars is not None:
+            _fix_tail(paragraph, styles, chars, body_width, report)
 
 
 def apply_typesetting(
@@ -705,6 +773,7 @@ def apply_typesetting(
     *,
     split_long_tables: bool = True,
     glue_cells: bool = True,
+    tail_spacing: bool = True,
 ) -> dict:
     """Run the pass on one HWPX. Content must survive, else nothing is written.
 
@@ -714,6 +783,8 @@ def apply_typesetting(
     glue_cells: write the non-breaking spaces inside table cells too, so the
     cell breaks where the column width was measured. False keeps the cell text
     free of inline controls; the columns are then only measured that way.
+    tail_spacing: tighten (or loosen) the 자간 of a paragraph whose last line is
+    short (RD14). False leaves character shapes alone.
     """
     path = Path(path)
     output = Path(output)
@@ -734,6 +805,8 @@ def apply_typesetting(
         "skipped_tables": 0,
         "glued": 0,
         "page_top_blanks": 0,
+        "tail_spacing": 0,
+        "tail_advice": 0,
     }
     with zip_gate.open_zip(path) as archive:
         entries = [(info, archive.read(info.filename)) for info in archive.infolist()]
@@ -742,6 +815,7 @@ def apply_typesetting(
     header = etree.fromstring(data["Contents/header.xml"], parser)
     styles = _ParaStyles(header)
     heights = _char_heights(header)
+    chars = _CharStyles(header) if tail_spacing else None
     replacements = {}
     for name in sorted(data):
         if not re.fullmatch(r"Contents/section\d+\.xml", name):
@@ -749,7 +823,7 @@ def apply_typesetting(
         section = etree.fromstring(data[name], parser)
         before = _body_text(section)
         images = [i.get("binaryItemIDRef") for i in section.iter(HC + "img")]
-        typeset_section(section, styles, heights, report)
+        typeset_section(section, styles, heights, report, chars)
         if before != _body_text(section) or images != [
             i.get("binaryItemIDRef") for i in section.iter(HC + "img")
         ]:
@@ -800,6 +874,11 @@ def main() -> int:
         action="store_true",
         help="do not insert non-breaking spaces inside table cells",
     )
+    parser.add_argument(
+        "--no-tail-spacing",
+        action="store_true",
+        help="do not change 자간 to remove or lengthen short last lines",
+    )
     args = parser.parse_args()
     if not args.input.is_file():
         print(json.dumps({"applied": False, "error": "input not found"}))
@@ -810,6 +889,7 @@ def main() -> int:
             args.output,
             split_long_tables=not args.keep_long_tables_inline,
             glue_cells=not args.plain_cells,
+            tail_spacing=not args.no_tail_spacing,
         )
     except Exception as exc:  # noqa: BLE001 - CLI reports instead of crashing
         print(json.dumps({"applied": False, "error": str(exc)}, ensure_ascii=False))
