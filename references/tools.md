@@ -420,7 +420,12 @@ python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highl
 
 - PNG 이름은 엔진이 아니라 PDF를 그림으로 바꾸는 도구에 따라 다르다. `pdftoppm`이면 `page-1.png`(10쪽 이상이면 `page-01.png`, 쪽 수 자릿수에 맞춰 앞에 0), PyMuPDF나 rhwp의 resvg 경로면 `page-001.png`. rhwp의 SVG는 언제나 `page-001.svg`.
 - 실제 파일 목록은 render.json의 `page_images`에 있다.
-- render.json의 `page_review`에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다.
+- render.json의 `page_review`에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. `findings`의 `code`:
+  - `page_underfull`(마지막이 아닌 쪽이 75% 아래로 참), `page_tight`(아래 여유 3mm 미만), `tail_line`(1~3자만 다음 줄로), `last_page_nearly_empty`(마지막 쪽 8% 아래)
+  - `heading_at_page_bottom`: 쪽 맨 끝 줄이 제목(Ⅰ.·1.·가.·□ 꼴이나 본문보다 큰 글자)이고 본문은 다음 쪽에서 시작한다. 그 제목에 `keep_with_next`를 주거나 제목 앞에서 쪽을 나눈다. 다음 쪽도 `2.` 같은 항목으로 시작하면(목록이 이어짐) 알리지 않는다.
+  - `table_pushed_whole`: 쪽이 35mm 이상 비었는데 다음 쪽이 표로 시작한다. 표가 통째로 넘어간 것이다. 표가 행 사이에서 나뉘게(글자처럼 취급 끔, 머리 행 반복; `typeset.py`가 긴 표에 해 준다) 하거나 앞 문단을 옮긴다. 한 행이 아주 높으면 행을 나눈다.
+  - `page_number_missing`: 두 쪽 이상인데 쪽 번호가 없다. 공문서는 아래 가운데에 둔다(`make_hwpx_blocks.py`의 `"page_number": true`).
+  - 뒤의 세 가지는 BlackBuddle/hwpx-docs(AGPL-3.0) pagefit의 gongmun 프로필 착상을 따라 새로 썼다. 자동으로 고치지는 않는다(rhwp와 한컴의 쪽 나눔이 몇 mm 다르기 때문).
 
 **형광펜**
 
