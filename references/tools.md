@@ -278,6 +278,20 @@ python3 scripts/form_review.py 채운양식.hwpx [--origin 원본양식.hwpx] [-
 - 머리 칸·보호 칸, 체크 상자(□)가 든 칸, 표·그림이 든 칸, 통계표처럼 이름표가 없는 칸은 보지 않는다.
 - 착상은 이음오피스(pblsketch/ieumoffice) v0.14.2 「양식 점검」(`apps/hwp/studio-plugin/form-review.mjs`)에서 얻었다. 코드는 새로 썼다.
 
+### 채운 뒤 쪽 밀림: scripts/drift_check.py
+
+양식을 채운 뒤 글이 길어져 늘어난 줄, 커지는 표 행, 더 생길 쪽을 미리 알린다. 구조는 그대로라 `check_hwpx.py --origin`은 통과해도 줄이 늘면 뒤 내용이 다음 쪽으로 밀린다. `qa_hwpx.py --origin`이 advisory `drift` 항목으로 부른다. 표준 라이브러리만 쓴다.
+
+```bash
+python3 scripts/drift_check.py 채운양식.hwpx --origin 원본양식.hwpx [--mask-values]
+```
+
+- 글이 바뀐 문단마다 채우기 전 줄 수(원본의 줄 배치 캐시 `hp:linesegarray`, 없으면 어림)와 채운 뒤 어림 줄 수(`glyph_width.py`의 글자 폭 표, 글자 크기·장평·자간, 글자/어절 줄 나눔, 줄 폭)를 견준다. 어림은 일부러 넓게 잡으므로 원본 줄 수와 원본 어림 둘 다보다 클 때만 `grown`에 넣는다.
+- 표 칸은 칸 안 글 높이가 원본 칸 높이를 넘을 때만 `row_grows: true`. `fill_cells_hwpx.py`의 `rows`로 더한 행은 `rows_added`.
+- `page_spill`: 원본 마지막 쪽에 남은 빈 높이(그 쪽 문단 모두에 캐시가 있을 때 `last_page_slack_mm`)보다 늘어난 높이 합(`total_added_mm`)이 크거나, 늘어난 높이가 본문 한 쪽 이상이면 true, exit 1.
+- 늘어난 칸은 글을 줄이거나(사용자에게 물어서) `render_hwpx.py`로 그려 실제 쪽 수를 확인한다. 어림이라 몇 mm는 다를 수 있다.
+- 착상은 BlackBuddle/hwpx-docs 의 `hd guard` BUDGET 점검에서 얻었다. 코드는 새로 썼다(그 저장소는 AGPL-3.0).
+
 ### 입력 zip 안전 검사: scripts/zip_gate.py
 
 받은 `.hwpx`를 여는 도구(검증·채우기·편집·내보내기·렌더)는 먼저 `zip_gate`로 거른다. zip 헤더의 크기를 믿지 않고 실제로 풀면서 바이트를 세다가 파트 수(4096개)·파트 크기(256 MiB)·전체 크기(1024 MiB)·비정상 압축률을 넘으면 멈춘다. `../`·절대 경로·역슬래시 이름, 같은 이름 파트 두 개, CRC 오류도 막는다. 상한은 `HWPX_ZIP_MAX_ENTRIES`·`HWPX_ZIP_MAX_ENTRY_MB`·`HWPX_ZIP_MAX_TOTAL_MB` 환경 변수로 바꾼다. 따로 확인할 때 `python3 scripts/zip_gate.py FILE.hwpx`.

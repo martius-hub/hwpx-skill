@@ -16,6 +16,7 @@
   (늘)        residue_check.py 잔존 예시(□□, OOO, (예시), YYYY). 결과의 residue 항목
   --origin    form_review.py 채운 양식의 남은 빈칸: 필수 칸(* 범례·"필수")·직접 기입 칸(서명·날인)·그 밖의 빈칸,
               원본에서 비어 있던 서명·날인 칸에 글이 들어간 곳(personal_filled). 결과의 form 항목
+              drift_check.py 글이 길어져 늘어난 줄·커지는 표 행·더 생길 쪽(page_spill). 결과의 drift 항목
   --official  gonmun_lint.py 공문서 표기 검수(2025 편람, 요일·금액 한글 병기·맞춤법·외래어 포함)
   --letter    --official 과 함께: 시행문(기안문) 전용 규칙도 본다(hwpx_check official --letter).
               --review 도 주면 별도 항목(official-letter) 없이 review 항목의 official 점검이 --letter 로 돈다
@@ -120,6 +121,7 @@ def main():
     advisory = [] if forbid else [residue]
     if o["origin"]:
         advisory.append(run_tool("form", "form_review.py", path, "--origin", o["origin"]))
+        advisory.append(run_tool("drift", "drift_check.py", path, "--origin", o["origin"]))
     if o["official"]:
         advisory.append(run_tool("official", "gonmun_lint.py", "--hwpx", path, "--format", "json"))
         if o["letter"] and not o["review"]:      # --review 가 있으면 그 안의 official 점검이 --letter 로 한 번만 돈다

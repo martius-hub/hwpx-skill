@@ -47,7 +47,7 @@ The following files are copies or adaptations of that project's files:
   control (bottom centre, `- 1 -`) instead of the fixed `- 1 -` text paragraph; the `gonmun2025` paragraph
   line spacing was adjusted.
 
-- `scripts/typeset.py` from `cb0caea` is opt-in for new documents and writes only to a new path. It includes the upstream glyph-width and table rules adapted from hangeul-gosu (MIT notice below).
+- `scripts/typeset.py` from `cb0caea` is opt-in for new documents and writes only to a new path. It includes the upstream glyph-width and table rules adapted from hangeul-gosu (MIT notice below). The glyph-width table and line estimate now live in `scripts/glyph_width.py` (moved unchanged, plus a character-break `char_lines`), shared with `scripts/drift_check.py`.
 
 - `scripts/build_problem_answer_sheet.py` — the first paragraph and page break
   now use charPr/paraPr 0; upstream used helper defaults (25/40/41) that the
@@ -286,3 +286,11 @@ scratch after that project's `replace_font` operation and the safety rules of it
 `scripts/form_review.py` (required cells marked by a `*` legend, signature/seal cells left for the
 signer) was written from scratch after the form review of v0.14.2
 (`apps/hwp/studio-plugin/form-review.mjs`, PR #891).
+
+## BlackBuddle/hwpx-docs (ideas only)
+
+- Source: https://github.com/BlackBuddle/hwpx-docs (AGPL-3.0)
+
+No code or text was copied; that project is AGPL-3.0 and this repository is MIT. The following were
+written from scratch after the ideas of that project: the line-count budget after a form fill
+(`scripts/drift_check.py`, after `hd guard` BUDGET).
