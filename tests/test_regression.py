@@ -55,6 +55,21 @@ class Regression(unittest.TestCase):
         self.run_ok('make_hwpx_blocks.py', spec, doc)
         return doc
 
+    def test_make_hwpx_missing_fields_become_placeholders(self):
+        # formal에서 org·subject, report에서 title·paragraphs가 빠져도 KeyError 없이 ○○로 채운다
+        for spec in ({'doc_type': 'formal', 'paragraphs': ['1. 본문']},
+                     {'doc_type': 'formal', 'org': '', 'subject': '  '},
+                     {'doc_type': 'report'}):
+            doc = self.dir / 'missing.hwpx'
+            path = self.dir / 'missing.json'
+            path.write_text(json.dumps(dict(spec, output=str(doc)), ensure_ascii=False), encoding='utf-8')
+            self.run_ok('make_hwpx.py', path)
+            with zipfile.ZipFile(doc) as z:
+                section = ''.join(ET.fromstring(z.read('Contents/section0.xml')).itertext())
+            self.assertIn('○○', section)
+            if spec['doc_type'] == 'formal':
+                self.assertIn('제목: ○○', section)
+
     def test_cli_help(self):
         for script in sorted(SCRIPTS.glob('*.py')) + sorted(SCRIPTS.glob('*.mjs')):
             if script.suffix == '.py' and '__main__' not in script.read_text(encoding='utf-8'):
