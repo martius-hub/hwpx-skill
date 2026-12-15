@@ -264,6 +264,18 @@ Adapted from v3.9.0 (`658db25`, MIT):
 - `scripts/hwpx_diagrams.py` — the generic block call (`parts`, `_mark`, `_conv`) follows `tools/build.py`.
 - `scripts/typeset_checks.py` — the cell-background image proportion rule (4%) is from
   `tools/check_design.py`.
+- `examples/diagram-report-box.json`, `diagram-report-band.json`, `diagram-letter.json`,
+  `school-formative-passage.json`, `school-worksheet-organizers.json`, `school-worksheet-routines.json` — the
+  `samples/spec_*.json` designs with an `output` key added (unused `kind`/`art_direction` keys removed).
+- `examples/diagram-news.json`, `diagram-guide.json`, `diagram-memo.json` — `samples/make_news.py`,
+  `make_guide.py`, `make_memo.py` recorded as the same engine calls in JSON. The sample photographs
+  (`samples/images/`, generated with Canva AI under Canva's terms) were not copied; picture slots fall back
+  to icons and placeholders.
+- `examples/workflow/` — `templates/handoff.md`, `criteria-map.md`, `asset-ledger.md`, `terms-table.md`
+  and `locked.txt`, with tool paths changed to this repository's.
+- `tests/fixtures/seeded/` — `samples/seeded_*` unchanged.
+- `scripts/slop_lint.py` — `SLOP_DOUBLE_PASSIVE` and `SLOP_METAPHOR` follow the '이중 피동' and '문학적 비유'
+  rules of `tools/style_rules.json` (patterns written here).
 
 ## Lucide icons
 

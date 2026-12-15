@@ -13,7 +13,9 @@ kordoc(MIT, chrisryugj/kordoc) src/hwpx/slop-lint.ts 의 규칙을 옮겼다. �
   SLOP_HYPE           warning  패러다임 전환·한 단계 도약·획기적·극대화
   SLOP_ERA_CLICHE     warning  급변하는·중요성이 날로·시대적 요구
   SLOP_FEEL_GOOD      warning  체감도 높은·만족도 향상·삶의 질 제고
-  SLOP_TRANSLATIONESE warning  에 있어서·되어지다·가지고 있다·에 대해서 (문서 안 3회 이상)
+  SLOP_TRANSLATIONESE warning  에 있어서·가지고 있다·에 대해서·을 필요로 하다 (문서 안 3회 이상)
+  SLOP_DOUBLE_PASSIVE warning  되어지다·보여지다·쓰여지다 같은 이중 피동(한 번이라도)
+  SLOP_METAPHOR       warning  여정·로드맵의 첫발 같은 문학적 비유
   SLOP_TRIAD          warning  "A, B, 그리고 C"
   SLOP_META_LEAD      warning  줄 첫머리 이는·이를 통해·이러한 (문서 안 2회 이상)
   SLOP_AI_JARGON      warning  As-Is·To-Be·소결 같은 AI 초안 말
@@ -51,8 +53,15 @@ RULES = [
                 r"행복 ?(?:지수 )?(?:증진|향상)"),
      "체감·만족도 상투구: 무엇이 얼마나 나아지는지 없음", "예) 대기시간 25분→10분, 민원 30% 감소", 0),
     ("SLOP_TRANSLATIONESE", "warning",
-     re.compile(r"에 있어서?(?![가-힣])|함에 있어|되어지|되어진|[을를] 가지고 있|에 대해서"),
-     "번역투 반복", "에 있어→에서, 되어지다→되다, 가지고 있다→있다, 에 대해서→를", 3),
+     re.compile(r"에 있어서?(?![가-힣])|함에 있어|[을를] 가지고 있|에 대해서|[을를] 필요로 하"),
+     "번역투 반복", "에 있어→에서, 가지고 있다→있다, 에 대해서→를, 을 필요로 하다→이 필요하다", 3),
+    # 이중 피동은 문체가 아니라 어법 오류라 한 번만 나와도 알린다(hangeul-gosu style_rules '이중 피동').
+    ("SLOP_DOUBLE_PASSIVE", "warning",
+     re.compile(r"되어지|되어진|되어져|보여지|보여진|보여져|쓰여지|쓰여진|읽혀지|읽혀진|잊혀지|잊혀진|불려지|불려진"),
+     "이중 피동", "되어지다→되다, 보여지다→보이다, 쓰여지다→쓰이다", 0),
+    ("SLOP_METAPHOR", "warning",
+     re.compile(r"여정(?=[이을의에으]|$)|첫발을 (?:떼|내딛)|날개를 (?:달|펼)|씨앗을 (?:뿌리|심)|꽃을 피우"),
+     "문학적 비유(생성형 AI 문체): 보고서는 사실을 직접 적음", "무엇을 언제 얼마나 바꾸는지로", 0),
     ("SLOP_TRIAD", "warning", re.compile(r", 그리고 "),
      "'A, B, 그리고 C' 나열: 영어식 3항 병렬", "A·B·C 또는 A, B 및 C", 0),
     ("SLOP_META_LEAD", "warning",

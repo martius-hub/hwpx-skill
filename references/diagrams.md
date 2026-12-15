@@ -53,6 +53,9 @@ python3 scripts/hwpx_diagrams.py --parts
 - 설계서에 `"fonts"`(글꼴 짝 이름: `basic`·`classic`·`modern`·`myeongjo` 등 13가지, 또는 다섯 글꼴), `"margins"`(위, 아래, 왼쪽, 오른쪽 mm), `"overrides"`, `"tabs"`를 줄 수 있다. `fonts: "basic"`은 함초롬 글꼴만 써서 한컴독스·맥·모바일에서도 모양이 같다.
 - 아이콘 이름(`icons`, `voices`의 첫 값 등)은 Lucide(ISC) 이름이다(`scripts/gosu/assets/lucide.json`).
 
+완성 예시: `examples/diagram-*.json`(1쪽 보고서 2종, 결재란 보고서, 가정통신문, 소식지, 행사 안내)과
+`examples/school-*.json`(활동지·형성평가지). 미리보기는 [examples/README.md](../examples/README.md).
+
 ## 차례 쪽 번호
 
 `toc` 블록이 있는 문서는 `--toc-pages`(또는 설계서의 `"toc_pages": true`)로 차례의 쪽 번호를 채운다.

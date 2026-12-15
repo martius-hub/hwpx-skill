@@ -109,7 +109,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 - `` ``` ``·`~~~` 코드 블록 안 줄은 그대로 본문 문단이 된다.
 - `--print-spec`으로 바꾼 명세를 보고, 칸 합치기·열 너비가 필요하면 JSON으로 다듬는다.
 
-**`hwpx_diagrams.py spec.json`**: **도식·그래프를 명시적으로 요청할 때만.** 한글 표·도형으로 그려 받는 사람이 고칠 수 있다. 형식은 스크립트 docstring과 [도식 명세](references/diagrams.md). 엔진 블록 118개를 이름으로 부를 수 있다(`--parts`로 목록). 차례 쪽 번호는 `--toc-pages`. 출력 JSON의 `lint`가 FAIL이면 `lint_output`을 보고 고친다.
+**`hwpx_diagrams.py spec.json`**: **도식·그래프를 명시적으로 요청할 때만.** 한글 표·도형으로 그려 받는 사람이 고칠 수 있다. 형식은 스크립트 docstring과 [도식 명세](references/diagrams.md). 엔진 블록 118개를 이름으로 부를 수 있다(`--parts`로 목록). 차례 쪽 번호는 `--toc-pages`. 완성 예시는 `examples/diagram-*.json`(1쪽 보고서, 결재란 보고서, 가정통신문, 소식지, 행사 안내)과 `examples/school-*.json`. 출력 JSON의 `lint`가 FAIL이면 `lint_output`을 보고 고친다.
 
 **예시 모양 복제·기관 서식 팩**
 

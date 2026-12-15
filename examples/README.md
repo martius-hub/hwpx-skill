@@ -41,12 +41,35 @@ python3 scripts/make_hwpx_blocks.py 작업/견적서.json 견적서.hwpx
 | `plan/plan.md`·`plan/sources.md` | `source_check.py` | 근거 번호(REF·D)를 단 계획서 원고와 근거 기록 | <img src="previews/plan.png" width="160" alt="plan 첫 쪽"> |
 | `school-worksheet.json` | `hwpx_diagrams.py` | 국어 활동지 | <img src="previews/school-worksheet.png" width="160" alt="school-worksheet 첫 쪽"> |
 | `school-formative.json` | `hwpx_diagrams.py` | 형성평가지 | <img src="previews/school-formative.png" width="160" alt="school-formative 첫 쪽"> |
+| `school-formative-passage.json` | `hwpx_diagrams.py` | 2단 국어 형성평가지((가)·(나) 지문, <보기>·<조건>, 빠른 정답표, 해설) | <img src="previews/school-formative-passage.png" width="160" alt="school-formative-passage 첫 쪽"> |
+| `school-worksheet-organizers.json` | `hwpx_diagrams.py` | 사고 도식 활동지(개념 틀, 순서 빈칸, 원인·결과, 비교 표, 자기 점검) | <img src="previews/school-worksheet-organizers.png" width="160" alt="school-worksheet-organizers 첫 쪽"> |
+| `school-worksheet-routines.json` | `hwpx_diagrams.py` | 생각 틀 활동지(thinking_frame 루틴) | <img src="previews/school-worksheet-routines.png" width="160" alt="school-worksheet-routines 첫 쪽"> |
 
 ```bash
 python3 scripts/fill_fields_hwpx.py fill templates/standard-forms/gian.hwpx 기안.hwpx examples/forms/gian-fields.json
 python3 scripts/budget_basis.py examples/forms/quote-check.json
 python3 scripts/source_check.py check examples/plan/plan.md examples/plan/sources.md
 python3 scripts/hwpx_diagrams.py examples/school-worksheet.json      # 현재 폴더에 school-worksheet.hwpx
+```
+
+## 보고서·안내문·소식지 설계서 → `hwpx_diagrams.py`
+
+엔진 블록을 이름으로 부르는 설계서(꼴은 [도식 명세](../references/diagrams.md)). yoorrard/hangeul-gosu(MIT) `samples/`의 견본을
+옮겼다(`diagram-news`·`diagram-guide`·`diagram-memo`는 Python 견본을 같은 결과가 나오는 JSON으로 바꿨다). 기관·인물·숫자는
+지어낸 견본이다. 사진·삽화 자리(`art`, `gallery`, `photo_story`)는 그림이 없으면 아이콘·자리 표시로 그려지니, 실제 문서에는
+기관이 찍은 사진만 넣는다.
+
+| 파일 | 갈래 | 첫 쪽 |
+|---|---|---|
+| `diagram-report-box.json` | 1쪽 개조식 추진계획(겹밑줄 제목 + 요약 상자, `report-box`) | <img src="previews/diagram-report-box.png" width="160" alt="diagram-report-box 첫 쪽"> |
+| `diagram-report-band.json` | 1쪽 개조식 계획(두 색 굵은 띠, `report-band`) | <img src="previews/diagram-report-band.png" width="160" alt="diagram-report-band 첫 쪽"> |
+| `diagram-memo.json` | 결재란이 있는 2쪽 기관 보고서(핵심 수치, 설문 막대, 과제 기둥, 일정, 예산, 대책) | <img src="previews/diagram-memo.png" width="160" alt="diagram-memo 첫 쪽"> |
+| `diagram-letter.json` | 가정통신문(아이콘 일정, 연수 흐름, 신청 방법, 절취선, 회신서) | <img src="previews/diagram-letter.png" width="160" alt="diagram-letter 첫 쪽"> |
+| `diagram-news.json` | 2쪽 2단 소식지(제호, 핵심 수치, 기사, 추천 책 표, 인터뷰, 달력, QR) | <img src="previews/diagram-news.png" width="160" alt="diagram-news 첫 쪽"> |
+| `diagram-guide.json` | 3쪽 행사 안내 책자(전면 표지, 마당별 시간표, 하루 일정, 신청서) | <img src="previews/diagram-guide.png" width="160" alt="diagram-guide 첫 쪽"> |
+
+```bash
+python3 scripts/hwpx_diagrams.py examples/diagram-memo.json          # 현재 폴더에 diagram-memo.hwpx
 ```
 
 자세히: 누름틀은 [채우기 상세](../references/fill.md), 검산 입력 형식은 [양식 사전점검](../references/form-preflight.md), 활동지·형성평가지는 [수업 자료](../references/school-worksheets.md).

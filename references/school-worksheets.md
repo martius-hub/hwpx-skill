@@ -11,7 +11,9 @@ python3 scripts/verify_hwpx.py school-formative.hwpx
 python3 scripts/render_hwpx.py school-worksheet.hwpx --output-dir worksheet-preview --expected-pages 1
 ```
 
-예제는 현재 폴더에 각각 `school-worksheet.hwpx`, `school-formative.hwpx`를 만든다. 파일 이름 또는 내용을 바꾸려면 먼저 JSON을 복사하고 `output`과 필요한 `blocks`를 편집한다. 어댑터는 `{ "type": "…", … }` 블록을 사용한다. upstream의 `["부품", {...}]` 형식을 그대로 넣지 않는다.
+예제는 현재 폴더에 각각 `school-worksheet.hwpx`, `school-formative.hwpx`를 만든다. 파일 이름 또는 내용을 바꾸려면 먼저 JSON을 복사하고 `output`과 필요한 `blocks`를 편집한다. 블록은 `{ "type": "…", … }` 꼴과 upstream의 `["부품", 위치 인자…, {이름 인자}]` 꼴을 모두 받는다.
+
+더 긴 예시: `examples/school-formative-passage.json`(2단 국어 형성평가지: 지문 (가)·(나), `<보기>`·`<조건>`, 빠른 정답표, 해설), `examples/school-worksheet-organizers.json`(사고 도식 활동지), `examples/school-worksheet-routines.json`(생각 틀 활동지).
 
 - `sheet_head`(`kind`, `title`, 선택 `subtitle`/`fields`)로 학년·반·번호·이름 칸까지 만들고, `goal`이나 `step_head`로 안내한다.
 - `thinking_frame`은 `kind: "observe"` 같은 기본 틀 또는 `heads`와 `prompts`로 꾸민 틀을 만든다. `h`는 쓰는 칸 높이(mm).
