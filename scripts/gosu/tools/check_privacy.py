@@ -95,7 +95,7 @@ if src.endswith('.hwpx'):
     gps = gps_images(src)
     if gps:
         print(f'== 찍은 곳(GPS) 정보가 남은 사진 {len(gps)}개 (살펴봄): {", ".join(gps[:8])} ==')
-        print(f'  문서에는 보이지 않지만 파일을 받은 사람이 찍은 곳을 알 수 있다. 지우려면: python3 tools/strip_exif.py {src} 사본.hwpx')
+        print(f'  문서에는 보이지 않지만 파일을 받은 사람이 찍은 곳을 알 수 있다. 지우려면: python3 scripts/redact_hwpx.py {src} 사본.hwpx --exif-only')
         nwarn += len(gps)
 print(f'\n반드시 지움 {nfix} · 살펴봄 {nwarn} · 그림 {npic}')
 sys.exit(1 if nfix else 0)

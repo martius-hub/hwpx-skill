@@ -15,11 +15,12 @@ def norm(text):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('document', help='HWPX 또는 UTF-8 텍스트')
-    parser.add_argument('locked', type=Path, help='고정할 문구를 한 줄에 하나씩 적은 UTF-8 파일')
+    parser.add_argument('locked', type=Path, help="고정할 문구를 한 줄에 하나씩 적은 UTF-8 파일('#'으로 시작하는 줄은 건너뜀)")
     args = parser.parse_args()
     try:
         document = read_text(args.document)
-        locked = [p.strip() for p in args.locked.read_text(encoding='utf-8-sig').splitlines() if p.strip()]
+        locked = [p.strip() for p in args.locked.read_text(encoding='utf-8-sig').splitlines()
+                  if p.strip() and not p.lstrip().startswith('#')]   # '#' 줄은 설명
     except (OSError, ValueError) as exc:
         parser.exit(2, f'{exc}\n')
     if not locked:

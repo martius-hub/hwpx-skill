@@ -38,7 +38,7 @@ def jobs():
             out.append((spec.stem, lambda tmp, spec=spec: _blocks(spec, tmp)))
     for name, template in (("gian-fields", "gian.hwpx"), ("gian-simple-fields", "gian-simple.hwpx")):
         out.append((name, lambda tmp, n=name, t=template: _fields(n, t, tmp)))
-    for spec in sorted(EXAMPLES.glob("school-*.json")):
+    for spec in sorted([*EXAMPLES.glob("diagram-*.json"), *EXAMPLES.glob("school-*.json")]):
         out.append((spec.stem, lambda tmp, spec=spec: _diagram(spec, tmp)))
     out.append(("plan", lambda tmp: _blocks(EXAMPLES / "plan" / "plan.md", tmp, "plan")))
     return out

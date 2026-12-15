@@ -8,8 +8,14 @@ Runs in the workspace box. First run needs: pip install Pillow resvg-py
 (lxml is already needed by the other scripts).
 
 Usage:
-  python3 hwpx_diagrams.py SPEC.json
+  python3 hwpx_diagrams.py SPEC.json [--toc-pages]
   cat spec.json | python3 hwpx_diagrams.py -
+  python3 hwpx_diagrams.py --parts        # every engine block and its arguments
+
+--toc-pages (or "toc_pages": true in the spec): fill the page numbers of a "toc"
+block. The document is built, split into pages with rhwp (Node.js), the page of
+each chapter/section title is written to <output>.toc.json, and the document is
+built again. Pages are rhwp's: compare the table of contents in Hancom.
 
 SPEC JSON:
 {
@@ -17,6 +23,8 @@ SPEC JSON:
   "preset": "formal",                     # formal|refined|plain|casual|report-box|report-band|school (default formal)
   "theme": "navy-amber",                  # optional: theme name or ["#주색", "#강조색"]
   "running_head": "2027 ○○ 사업 계획",   # optional header on every page
+  "fonts": "basic",                       # optional font set (basic|classic|modern|myeongjo|...) or 5 fonts
+  "margins": [20, 20, 15, 15],            # optional page margins mm (top, bottom, left, right)
   "blocks": [ ... ]                       # content, in order
 }
 
@@ -76,10 +84,21 @@ Block types (one JSON object each; extra keys are passed as options):
 Inline marks inside any text: **굵게**, {b:1D4E89:굵은 색 글자}, {c:1D4E89:색 글자},
 "▸⇥" (bullet + hanging tab), "\\n" inside a cell string = line break.
 
+Any other engine block (radial, ring, hexagons, linechart, donuts, likert, prepost,
+tiles, timeline, compare, system, rule_title, lead_box, calendar, slip, bogi,
+answer_key, idea_web, ... — see --parts) is called by name with its own
+argument names as keys, or as a list [name, positional..., {keyword: value}]:
+  {"type": "radial", "center": "독서 문화", "items": [["학급 문고", "설명"], ...]}
+  ["keyline", "핵심 한 줄"]
+
+[[확인]], [[확인: 출처]] and [[○○]] in any text become a red check mark.
+
 Numbers must come from the user's source material; unknown values stay ○○.
 """
+import inspect
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -95,18 +114,103 @@ def _kw(spec, *names):
     return {k: spec[k] for k in names if k in spec}
 
 
+# Book methods that are not document blocks (helpers, state, context managers).
+_NOT_BLOCKS = {"add", "save", "unsure", "hue", "ico", "slot", "series", "plate", "art_direction",
+               "pp_body", "pp_bul", "pp_cell_bul"}
+_ART_KEYS = {"art", "scene", "fallback"}
+# Block types with their own JSON shape below (older, documented keys). Every other engine block
+# goes through _generic(), which maps JSON keys onto the method's parameter names.
+_EXPLICIT = {"cover", "toc", "chapter", "section", "sub", "para", "bullets", "note", "caption", "page_break", "page", "table", "keyvalue", "callout", "org", "swot", "roadmap", "gantt", "flow", "cards", "cycle", "pyramid", "matrix", "venn", "chevrons", "funnel", "stack", "pillars", "bars", "sheet_head", "goal", "step_head", "work_table", "thinking_frame", "passage", "question", "write_area", "colchart"}
+
+
+def parts():
+    """Every engine block this script can call: {name: (signature, first doc line)}."""
+    from gosu import Book
+    out = {}
+    for name, fn in inspect.getmembers(Book, predicate=inspect.isfunction):
+        if name.startswith("_") or name in _NOT_BLOCKS:
+            continue
+        sig = str(inspect.signature(fn)).replace("(self, ", "(").replace("(self)", "()")
+        out[name] = (sig, (inspect.getdoc(fn) or "").split("\n")[0])
+    return out
+
+
+def _mark(text):
+    """[[확인]] / [[확인: 출처]] / [[○○]] -> red check mark (a value still to be confirmed)."""
+    def rep(m):
+        t = m.group(1).strip()
+        if t.startswith("○"):
+            return "{c:C00000:" + t + "}"
+        mm = re.match(r"^확인\s*[:：]\s*(.+)$", t)
+        if mm:
+            t = mm.group(1).strip() + " 확인"
+        return "{c:C00000:[" + t + "]}"
+    return re.sub(r"\[\[(.+?)\]\]", rep, text)
+
+
+def _conv(x, key=None):
+    """JSON value -> what the engine takes: check marks in strings, art references as tuples."""
+    if isinstance(x, str):
+        return _mark(x)
+    if isinstance(x, dict):
+        return {k: _conv(v, k) for k, v in x.items()}
+    if isinstance(x, list):
+        y = [_conv(v) for v in x]
+        if len(y) == 2 and y[0] in ("scene", "spot") and isinstance(y[1], str):
+            return tuple(y)
+        if key in _ART_KEYS:
+            return tuple(y)
+        return y
+    return x
+
+
+def _generic(b, i, blk, names):
+    """Call any engine block by name: {"type": name, param: value, ...} or [name, arg, ..., {param: value}]."""
+    if isinstance(blk, dict):
+        kwargs = {k: v for k, v in blk.items() if k != "type"}
+        name, args = blk["type"], kwargs.pop("args", [])
+    else:
+        name, args = blk[0], list(blk[1:])
+        kwargs = args.pop() if args and isinstance(args[-1], dict) else {}
+    if name not in names:
+        raise SystemExit(f"block {i}: unknown block type: {name} (list them: hwpx_diagrams.py --parts)")
+    sig = names[name][0]
+    params = inspect.signature(getattr(type(b), name)).parameters
+    cap_after = kwargs.pop("caption", None) if "caption" not in params else None
+    try:
+        getattr(b, name)(*[_conv(a) for a in args], **{k: _conv(v, k) for k, v in kwargs.items()})
+    except ImportError as e:
+        raise SystemExit(f"block {i} \"{name}\": {e}") from None
+    except TypeError as e:
+        raise SystemExit(f"block {i} \"{name}\": arguments do not fit ({e}). Form: {name}{sig}") from None
+    except Exception as e:
+        raise SystemExit(f"block {i} \"{name}\": {type(e).__name__}: {e}. Form: {name}{sig} "
+                         "(check that rows have as many cells as the header and lists have the right shape)") from None
+    if cap_after:
+        b.caption(_mark(cap_after))
+
+
 def build(spec):
     from gosu import Book
 
     theme = spec.get("theme")
     if isinstance(theme, list):
         theme = tuple(theme)
+    opts = {k: spec[k] for k in ("overrides", "tabs", "fonts", "toc_state") if k in spec}
+    if spec.get("margins"):
+        opts["margins"] = tuple(spec["margins"])
     b = Book(preset=spec.get("preset", "formal"), theme=theme,
-             running_head=spec.get("running_head", ""))
+             running_head=spec.get("running_head", ""), **opts)
     if spec.get("page_number") is False:
         b.page_number = False
+    names = None
 
-    for blk in spec["blocks"]:
+    for i, blk in enumerate(spec["blocks"]):
+        if isinstance(blk, list) or blk.get("type") not in _EXPLICIT:
+            names = names or parts()
+            _generic(b, i, blk, names)
+            continue
+        blk = _conv(blk)
         t = blk["type"]
         cap_after = blk.get("caption") if t not in ("table", "gantt") else None
         if t == "cover":
@@ -196,24 +300,39 @@ def build(spec):
             b.colchart(blk["labels"], blk["series"],
                        **_kw(blk, "names", "unit", "suffix", "kind", "ymin", "ymax", "h", "w", "fmt",
                               "note", "colors"))
-        else:
-            raise SystemExit(f"unknown block type: {t}")
         if cap_after:
             b.caption(cap_after)
     return b
 
 
 def main():
-    if sys.argv[1:] in (["-h"], ["--help"]):
+    argv = sys.argv[1:]
+    if argv in (["-h"], ["--help"]):
         print(__doc__.strip())
         return
-    if len(sys.argv) != 2:
+    if argv == ["--parts"]:
+        for name, (sig, doc) in sorted(parts().items()):
+            print(f"{name}{sig}\n    {doc}" if doc else f"{name}{sig}")
+        return
+    toc_pages = "--toc-pages" in argv
+    argv = [a for a in argv if a != "--toc-pages"]
+    if len(argv) != 1:
         sys.exit(__doc__)
-    src = sys.argv[1]
+    src = argv[0]
     spec = json.loads(sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read())
-    b = build(spec)
-    out = b.save(spec["output"])
-    report = {"output": out, "lint": "skipped" if spec.get("lint") is False else "OK", "lint_output": ""}
+    toc_pages = toc_pages or bool(spec.get("toc_pages"))
+    out = spec["output"]
+
+    def build_and_save():
+        return build(spec).save(out)
+
+    report = {"output": out}
+    if toc_pages:
+        import toc_pages as tp
+        report.update(tp.fill(build_and_save, out))
+    else:
+        build_and_save()
+    report.update({"lint": "skipped" if spec.get("lint") is False else "OK", "lint_output": ""})
     if spec.get("lint") is not False:
         lint = os.path.join(HERE, "gosu", "tools", "lint_hwpx.py")
         # lint 도구는 UTF-8로 쓴다(utf8io). 지역 코드 페이지가 아니라 UTF-8로 읽어야 Windows에서 깨지지 않는다.
