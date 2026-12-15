@@ -301,5 +301,6 @@ into the table's outer margin in `scripts/make_hwpx_blocks.py` (after rule W05/R
 table-pushed-whole (35 mm) and missing-page-number findings of `scripts/page_review.py` follow the gongmun
 profile of its pagefit. `scripts/source_check.py` (REF-n sources and D-n decisions checked between a
 plan and its source record) follows the idea of its `examples/plan-workflow`; the example files under
-`examples/plan/` are new text. Only the thresholds
+`examples/plan/` are new text. The first-page preview per example (`examples/previews/`, made by
+`examples/make_previews.py` from this repository's own examples) follows the page1.png of its examples. Only the thresholds
 named in those rules (30 %, 60 %, -8 %, +4 %, a 2 pt narrower test line) are taken over.
