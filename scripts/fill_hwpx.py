@@ -38,7 +38,7 @@ span is removed together with the text it sat in).
 
 When anything was replaced, the preview is rebuilt from the filled text:
 Preview/PrvText.txt gets the new text (the layout Hancom writes) and
-Preview/PrvImage.png becomes a blank white page of the same size, so neither
+Preview/PrvImage.* (PNG, JPEG, GIF or BMP) becomes a blank white page of the same size, so neither
 shows the template's original text. Hancom draws a real thumbnail again the
 next time the file is saved.
 
@@ -99,7 +99,7 @@ from lxml import etree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import integrity
-from hwpx_common import blank_png, fold, mask_value, png_size, preview_text, section_names
+from hwpx_common import blank_preview_image, fold, mask_value, preview_text, section_names
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
 
@@ -346,8 +346,8 @@ def rebuild_preview(entries):
         if name == "Preview/PrvText.txt":
             entry[1] = preview_text(sections)
             done["text"] = True
-        elif name.startswith("Preview/PrvImage") and name.lower().endswith(".png"):
-            entry[1] = blank_png(*(png_size(entry[1]) or (724, 1024)))
+        elif name.startswith("Preview/PrvImage") and blank_preview_image(entry[1]):
+            entry[1] = blank_preview_image(entry[1])
             done["image"] = "blank"
     return done
 

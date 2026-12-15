@@ -31,7 +31,7 @@ import zipfile
 import zip_gate
 
 import integrity
-from hwpx_common import blank_png, mask_value, png_size, preview_text, section_names, utf8_stdio, write_package
+from hwpx_common import blank_preview_image, mask_value, preview_text, section_names, utf8_stdio, write_package
 
 FIELD_BEGIN = re.compile(r"<([A-Za-z0-9_]+:)?fieldBegin\b([^>]*?)(/?)>")
 TEXT_ELEMENT = re.compile(r"<([A-Za-z0-9_]+:)?t\b[^>]*/>|<([A-Za-z0-9_]+:)?t\b[^>]*>.*?</(?:[A-Za-z0-9_]+:)?t>", re.S)
@@ -232,8 +232,8 @@ def main():
         d = new_sections.get(n, data[n])
         if n == "Preview/PrvText.txt":
             d = preview_text(sections)
-        elif n.startswith("Preview/PrvImage") and n.lower().endswith(".png"):
-            d = blank_png(*(png_size(d) or (724, 1024)))
+        elif n.startswith("Preview/PrvImage"):
+            d = blank_preview_image(d) or d
         files.append((n, d))
     write_package(out, files)
     integrity.guard(src, out, changed=set(new_sections))

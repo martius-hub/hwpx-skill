@@ -89,6 +89,9 @@ REF_NOUN = _alt(["이동", "활동", "운동", "행동", "변동", "협동", "�
 REF = rf"\s?\((?!(?:{REF_NOUN})[),])[가-힣]{{1,6}}(?:\d{{0,2}}(?:동|리)|\d{{1,2}}가)(?:,\s?[^)]{{1,30}})?\)"
 CELL = r"\s*\|\s*"       # 왼쪽 칸 | 이 칸 (redact_hwpx.py가 이어 붙인다)
 
+# 열 머리글이 이것이면 칸이 주소인 자리 ("주소", "주 소", "사업장 소재지", "주소(도로명)")
+ADDR_HEADER_RE = re.compile(rf"^\s*(?:(?:자택|사업장|본점|시설|도로명|지번|현)\s?)?(?:{_spaced(['주소', '주소지', '거주지', '소재지'])})"
+                            r"(?:\s*[(（][^)）]*[)）])?\s*$")
 PLACEHOLDER_NO = re.compile(r"(?<![\d-])0+(?![\d])")
 
 
@@ -112,6 +115,10 @@ ADDRESS_VARIANTS = [
     # 동 + 건물 이름 + N동 N호
     (rf"(?<![가-힣])(?<region>{REGION})\s{{1,2}}(?<rest>(?:{EUPMYEON}\s{{1,2}})?{DONGRI}\s{{1,2}}"
      rf"(?:[가-힣A-Za-z0-9]{{2,20}}\s)?\d{{1,4}}동\s?\d{{1,5}}호{ADDR_END})", None, ["rest"], _real_number),
+    # 주소 열의 칸 — 명단은 관할이 뻔해 시·군·구 없이 "아차산로 400, 101동 202호"·"구월동 1138" 로 적는다
+    (rf"(?:^|\|)\s*(?:[(（\[]?\d{{5}}[)）\]]?\s{{1,2}})?(?<rest>(?:{EUPMYEON}\s{{1,2}})?(?:{ROAD}\s{{0,2}}{BLDG}|"
+     rf"{DONGRI}\s{{1,2}}{LOT}){ADDR_END}{DETAIL}(?:{REF})?)", "rest", ["rest"],
+     lambda m, c: bool(ADDR_HEADER_RE.match(c.get("header") or "")) and _real_number(m, c)),
     # 이름표 뒤 — "주소: 자양로 117", "소재지 구월동 1138", 표 칸 "위 치 | 해변길 77(서정동)"
     (rf"(?:{ADDR_LABEL})(?:\s{{0,2}}[:：]?\s{{0,2}}|{CELL})(?<rest>(?:{EUPMYEON}\s{{1,2}})?(?:{ROAD}\s{{0,2}}{BLDG}|"
      rf"{DONGRI}\s{{1,2}}{LOT}){ADDR_END}{DETAIL}(?:{REF})?)", "rest", ["rest"], _real_number),
@@ -172,6 +179,8 @@ PARTY_ROLES = [
     "후견인", "피후견인", "법정대리인", "소송대리인", "대리인", "변호인", "변호사", "법무사", "감정인", "감정의", "담당의",
     "주치의", "환자", "보호자", "피보험자", "보험계약자", "보험수익자", "수익자", "사고자", "운전자", "목격자", "세대주",
     "예금주", "수령인", "수취인", "작성자", "대표자", "대표이사", "소유자", "보증인", "연대보증인", "입회인", "담당자",
+    # 서명란 (동의서·위임장·서약서)
+    "동의자", "동의인", "위임인", "위임자", "수임인", "수임자", "확인자", "확인인", "서약자", "서약인", "입회자", "제출인",
 ]
 TITLES = [
     "회장", "부회장", "사장", "부사장", "이사장", "이사", "감사", "의장", "부의장", "공동의장", "위원장", "부위원장", "위원",
@@ -219,6 +228,8 @@ STOP_WORDS = set("""
 주요국 주체 고위직 위촉직 임명직 선출직 정무직 오늘날 우리 이사국 조사국 정보통
 구속 석방 선고 신문 신원 신분 신체 지위 방향
 남편 장남 장녀 차남 차녀 손자 손녀 조모 조부 조카 모친 오빠 동생 지인 이웃 동료 형제 고모 이모
+주거지 승인증 연도말 연평균 도로국 동의란
+오른쪽 인계자 인수자 인계인 인수인 심판관 서명란 도장란 날인란
 """.split())
 PARTICLE_GIVEN = {"에서", "에게", "부터", "까지", "라도", "처럼", "보다", "께서", "한테", "으로", "이다", "에는", "에도",
                   "이나", "이랑"}
@@ -240,7 +251,7 @@ def _g(m, name):
 
 
 def name_of(m):
-    return "".join(_g(m, k) for k in ("dsur", "dgiven", "sur", "given", "given1"))
+    return "".join(_g(m, k) for k in ("dsur", "dgiven", "sur", "given", "given1", "s2", "s3"))
 
 
 def _after(m, k=2):
@@ -280,7 +291,7 @@ def name_ok(m, level, two=False, titled=False):
     if _g(m, "latin") or _g(m, "cjk"):
         return level == 2
     n = name_of(m)
-    given = _g(m, "dgiven") + _g(m, "given") + _g(m, "given1")
+    given = _g(m, "dgiven") + _g(m, "given") + _g(m, "given1") + _g(m, "s2") + _g(m, "s3")
     if (n in STOP_WORDS or n in TITLE_SET or n in REGION_WORDS or (ORG_FINAL.search(n) and not (titled and n.endswith("장")))
             or NON_NAME_END.search(n) or FOREIGN_SYLLABLE.search(given) or given in PARTICLE_GIVEN):
         return False
@@ -333,7 +344,14 @@ NAME_LABEL = (rf"(?:(?:{_spaced(['성명', '성함', '한글성명', '대표자�
               rf"|(?<lname>{_spaced(['이름'])})(?<sep2>\s{{0,2}}[:：]\s{{0,2}}|{CELL}))")
 TITLES_AFTER = [t for t in TITLES if t not in ("교장", "교감", "교사", "강사", "담당", "담당자", "위원", "이사", "감사", "선생",
                                                "선생님", "간호사", "약사", "연구원", "주임")]
-NAME_MASK = ["dgiven", "given", "given1", "lrest", "crest"]
+NAME_MASK = ["dgiven", "given", "given1", "lrest", "crest", "s2", "s3"]
+# 서명 표지 — "(인)"·"(서명)"·"(서명 또는 인)"·"(날인)"·"㊞"
+SIGN = r"(?:서\s?명|날\s?인|인|印)"
+SIGN_MARK = rf"[ \t]{{0,10}}(?:[(（]\s?{SIGN}(?:\s?(?:또는|및|[·,/])?\s?{SIGN})?\s?[)）]|㊞)"
+# 한 글자씩 같은 너비로 띄운 세 글자 이름("홍 길 동"). 같은 너비로 한 글자가 더 이어지면("법 정 대 리 인") 낱말이다.
+# 이름표·역할어 뒤나 서명 표지 앞에서만 쓴다
+SPACED_NAME = (rf"(?<sur>[{ALL_SURNAMES}])(?<gap>[ \t]{{1,4}})(?<s2>[가-힣])(?P=gap)(?<s3>[가-힣])(?![가-힣])"
+               r"(?!(?P=gap)[가-힣](?![가-힣]))")
 ROLE_RE = _alt(PARTY_ROLES)
 TITLE_RE = _title_alt(TITLES)
 TITLE_AFTER_RE = rf"(?:제\d{{1,2}}\s?)?(?:{_title_alt(TITLES_AFTER)})"
@@ -344,6 +362,8 @@ SPEAKER_TITLE = rf"[가-힣]{{0,12}}?(?:{_alt(TITLES)})(?:직무대리|직무대
 SPEAKER_TITLE_AFTER = _alt(["위원장", "부위원장", "소위원장", "위원", "의원", "의장", "부의장", "간사"])
 NAME_HEADER_RE = re.compile(rf"^\s*(?:{_spaced(['성명', '이름', '성함', '담당자', '대표자', '예금주', '작성자', '신청인', '청구인', '민원인', '소유자', '수령인', '대리인', '보호자', '세대주', '참석자'])})"
                             r"(?:\s*\([^)]*\))?\s*$")
+# 열 머리글이 기관 붙은 직함인 결재란 ("진압2팀장 | 안전센터장" 아래 이름): 약한 문맥
+TITLE_HEADER_RE = re.compile(rf"^\s*[가-힣0-9]{{1,12}}(?:{_alt([t for t in ORG_TITLES if t not in ('위원', '담당', '담당자')])})\s*$")
 LIST_GAP_RE = re.compile(r"^(?:와|과|이나|나|이랑|랑)?\s{0,2}[,、·]?\s{0,2}$")
 NOT_TITLE_TAIL = re.compile(r"(?:세면장|운동장|주차장|수영장|경기장|공연장|시험장|작업장|사업장|회의장|행사장|전시장|선착장|정류장|"
                             r"야영장|초청장)$")
@@ -382,7 +402,15 @@ def _title_before_ok(m, ctx):
 
 
 def _cell_ok(m, ctx):
-    return bool(NAME_HEADER_RE.match(ctx.get("header") or "")) and name_ok(m, 1)
+    header = ctx.get("header") or ""
+    if NAME_HEADER_RE.match(header):
+        return name_ok(m, 1)
+    return bool(TITLE_HEADER_RE.match(header)) and name_ok(m, 0)
+
+
+def _not_spaced_word(m):
+    """띄어 쓴 이름 바로 앞이 같은 꼴의 한 글자("법 정 대 리 인"의 앞 글자)가 아니다."""
+    return not re.search(r"(?<![가-힣])[가-힣][ \t]{1,4}$", m.string[max(0, m.start("n") - 6):m.start("n")])
 
 
 def _list_ok(m, ctx):
@@ -406,6 +434,15 @@ NAME_VARIANTS = [
     # 당사자 역할어 뒤 — "피고인 최지훈은", "작성자 한서율,"
     (rf"(?:{ROLE_RE}){SEP}(?<n>{_HN_ROLE()}|{LATIN_NAME}{FOREIGN_FOLLOW}|{CJK_NAME}{FOREIGN_FOLLOW})", NAME_MASK,
      lambda m, c: name_ok(m, 2 if (_g(m, "latin") or _g(m, "cjk")) else 1, _closed_after(m))),
+    # 서명 표지 앞 — "홍길동 (인)", "홍길동(서명 또는 인)", "홍 길 동 ㊞". 역할어 없이 이름만 적는 서명란
+    (rf"{NB}(?<n>{SPACED_NAME})(?={SIGN_MARK})", NAME_MASK, lambda m, c: _not_spaced_word(m) and name_ok(m, 1)),
+    (rf"{NB}(?<n>{hangul_name(ALL_SURNAMES, lambda p: SIGN_MARK)})", NAME_MASK,
+     lambda m, c: name_ok(m, 1) and not re.search("[함됨]$", name_of(m))),
+    # 이름표·역할어 뒤 띄어 쓴 이름 — "성명: 홍 길 동", "신청인 홍 길 동"
+    (rf"(?:{NAME_LABEL}|(?:{ROLE_RE})[ \t]{{0,2}}[:：]?[ \t]{{1,4}})(?<n>{SPACED_NAME})", NAME_MASK,
+     lambda m, c: name_ok(m, 1)),
+    # "서명: 홍길동" — 쌍점이 있을 때만("서명 이후"·"날인 여부"는 본문)
+    (rf"(?:서\s?명|날\s?인|서명자|서명인)\s{{0,2}}[:：]\s{{0,2}}(?<n>{_HN_ROLE()})", NAME_MASK, lambda m, c: name_ok(m, 1)),
     # 직함 뒤 — "과장 홍길동", "회장 : 도서연", 두 글자는 여격 조사가 붙을 때만 ("주무관 한솔에게")
     (rf"(?<t>{TITLE_RE})(?<sep>\s{{0,2}}[:：]\s{{0,2}}|\s{{1,3}}|(?<=장)\s?/\s?)(?<n>{_HN_ROLE()})", NAME_MASK,
      _title_before_ok),

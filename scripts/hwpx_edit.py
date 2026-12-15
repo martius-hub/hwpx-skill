@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zip_gate
 
-from hwpx_common import (PREVIEW_CONTROL_TEXT, XML_DECL, blank_png, png_size, preview_text,
+from hwpx_common import (PREVIEW_CONTROL_TEXT, XML_DECL, blank_preview_image, png_size, preview_text,
                          section_names, write_package)
 from pua import display_chars
 
@@ -111,8 +111,8 @@ class Package:
             if refresh_preview and body_changed:
                 if name == "Preview/PrvText.txt":
                     data = preview_text([self.read(n) for n in self.sections()])
-                elif name.startswith("Preview/PrvImage") and name.lower().endswith(".png"):
-                    data = blank_png(*(png_size(data) or (724, 1024)))
+                elif name.startswith("Preview/PrvImage"):
+                    data = blank_preview_image(data) or data      # PNG만이 아니라 JPEG·GIF·BMP 미리보기도
             files.append((name, data))
         write_package(out, files)
         import integrity

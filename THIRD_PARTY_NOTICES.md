@@ -184,7 +184,8 @@ just before `RHWP Public Batang` in the serif font lists of bold text only, and 
 
 ## chrisryugj/kordoc
 
-- Source: https://github.com/chrisryugj/kordoc (v4.25.79, commit b3ec2973e5c2)
+- Source: https://github.com/chrisryugj/kordoc (v4.25.79, commit b3ec2973e5c2; the redaction ports below
+  were updated against v4.25.88, commit 97a46dae)
 - License: MIT
 - Copyright notice: Copyright (c) 2026 chrisryugj
 - Retained license text: [`licenses/kordoc-LICENSE.txt`](licenses/kordoc-LICENSE.txt)
@@ -209,9 +210,13 @@ thresholds and word lists:
 - `references/gongmun.md` 「보고서·계획서 구성」 — summarized from `docs/gongmun-logic.md`.
 - `scripts/fill_fields_hwpx.py` — click-here (누름틀) field reading and filling from `src/form/click-here.ts`.
 - `scripts/redact_hwpx.py`, `scripts/pii_rules.py` — format-preserving masking of number-type PII with a
-  re-scan, simplified from `src/redact-hwpx.ts` and `src/redact-rules.ts`.
+  re-scan, simplified from `src/redact-hwpx.ts` and `src/redact-rules.ts` (v4.25.88: spaced hyphens,
+  single-separator and label-attached phones, dropped leading zeros, foreign passports, preview images).
 - `scripts/pii_names.py` — opt-in name and address rules (region, surname and title dictionaries, stop
-  words, context gates) from `src/redact-name-address.ts`; table-cell context adapted to HWPX cells.
+  words, context gates, signature lines, address columns) from `src/redact-name-address.ts`;
+  table-cell context adapted to HWPX cells.
+- `scripts/pii_table.py` — table column headings (`headingTracker`) from `src/redact-table.ts`, and
+  cross-cell / line-broken number detection (`crossCellPii`, `brokenPii`) from `src/redact-cells.ts`.
 - `scripts/integrity.py` — post-save package integrity check from `src/roundtrip/integrity.ts`.
 - `scripts/para_hwpx.py` — paragraph insertion by cloning a same-marker donor and removable-paragraph
   deletion from `src/roundtrip/structure-edit.ts` (`markerClass`, donor choice, object rule).
@@ -278,3 +283,6 @@ project's `docs/plans/ai-friendly-docs.md` (sections 8.1 and 8.2); only the find
 `scripts/replace_font.py`, the ambiguous-anchor refusal in `scripts/seal_hwpx.py` and
 `scripts/memo_hwpx.py`, and the lost-object check in `scripts/integrity.py` were likewise written from
 scratch after that project's `replace_font` operation and the safety rules of its `hwp apply` command.
+`scripts/form_review.py` (required cells marked by a `*` legend, signature/seal cells left for the
+signer) was written from scratch after the form review of v0.14.2
+(`apps/hwp/studio-plugin/form-review.mjs`, PR #891).

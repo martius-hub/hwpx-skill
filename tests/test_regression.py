@@ -1729,6 +1729,117 @@ class Regression(unittest.TestCase):
         self.assertIn('표 rows 가 비었습니다', r.stderr)
         self.assertNotIn('Traceback', r.stderr)
 
+    def test_pii_number_patterns_from_kordoc_4_25_87(self):
+        import pii_rules
+        rules = set(pii_rules.NUMBER_IDS)
+        masked = {
+            '전화 010-34567891': '전화 010-●●●●7891',              # 구분자가 하나뿐인 휴대전화
+            '전화 02-4501299': '전화 02-●●●1299',                  # 지역번호는 이름표가 있을 때만
+            'TEL02-450-1234': 'TEL02-●●●-1234',                    # 영문 이름표에 붙은 번호
+            '전화 (+82) 10-2345-6789': '전화 (+82) 10-●●●●-6789',
+            '전화 010 - 2345 - 6789': '전화 010 - ●●●● - 6789',    # 하이픈 앞뒤 빈칸
+            '계좌 110 - 123 - 456789': '계좌 ●●● - ●●● - 456789',
+            '카드 5312 - 9275 - 9487 - 3511': '카드 5312 - ●●●● - ●●●● - 3511',
+            '사업자 220 - 81 - 62517': '사업자 220 - 81 - ●●●●●',
+            '연락처 1023456789': '연락처 10●●●●6789',              # 엑셀에서 앞 0 이 빠진 번호
+            '주민등록번호 | 101013234567': '주민등록번호 | 10101●●●●●●●',
+            '연락처010-1234-5678': '연락처010-●●●●-5678',          # 한글에 붙은 번호
+            '동의서_홍길동_010-1234-5678.pdf': '동의서_홍길동_010-●●●●-5678.pdf',
+            '여권번호 E12345678': '여권번호 E●●●●●●●●',            # 외국 여권
+            '여권번호: 123456789': '여권번호: 1●●●●●●●●',
+            '주민번호 900101 1234568': '주민번호 900101 ●●●●●●●',
+        }
+        for text, want in masked.items():
+            with self.subTest(text=text):
+                self.assertEqual(pii_rules.mask_text(text, rules)[0], want)
+        for text in ('02-4501299', '024501234', '콜센터 예산 1120000000', '관리번호 2019-141-0002',
+                     '민원여권과 관리번호 AB1234567', '국민은행 2023 - 2024 - 2025', '기간 2026-01-15 - 2026-01-20',
+                     '예산 064-1100-1131-301-210', '900101 1234568', '1592-1598'):
+            with self.subTest(text=text):
+                self.assertEqual(pii_rules.mask_text(text, rules)[1], [])
+        # 열 머리가 계좌면 붙여 쓴 번호를 주민번호가 아니라 계좌로 본다
+        self.assertEqual(pii_rules.mask_text('1101234567890', rules, header='계좌번호')[0], '●●●●●●●●●7890')
+        long_text = 'a' * 40000          # 전자우편 규칙이 글자 수의 제곱으로 느려지지 않는다
+        import time
+        t0 = time.perf_counter()
+        pii_rules.find(long_text)
+        self.assertLess(time.perf_counter() - t0, 2)
+
+    def test_pii_signature_names_and_address_column(self):
+        import pii_rules
+        rules = set(pii_rules.NUMBER_IDS) | {'name', 'address'}
+        for text, want in (('홍길동 (인)', '홍●● (인)'), ('위임인 최지우 (서명 또는 인)', '위임인 최●● (서명 또는 인)'),
+                           ('홍 길 동 ㊞', '홍 ● ● ㊞'), ('성명: 홍 길 동', '성명: 홍 ● ●'), ('서명: 김민수', '서명: 김●●'),
+                           ('동의자 박서준은 동의함', '동의자 박●●은 동의함')):
+            with self.subTest(text=text):
+                self.assertEqual(pii_rules.mask_text(text, rules)[0], want)
+        for text in ('법 정 대 리 인 (인)', '확인함 (인)', '서명 이후 김민수'):
+            with self.subTest(text=text):
+                self.assertEqual(pii_rules.mask_text(text, rules)[1], [])
+        self.assertEqual(pii_rules.mask_text('아차산로 400, 101동 202호', rules, header='주소')[0],
+                         '●●●● ●●●, ●●●● ●●●●')
+        self.assertEqual(pii_rules.mask_text('아차산로 400', rules, header='비고')[1], [])
+
+    def test_redact_tables_line_breaks_and_split_cells(self):
+        doc = self.make_spec_doc([
+            '담당 연락처 010-2345-§6789',                                           # 강제 줄 나눔
+            {'table': {'rows': [[{'text': '직원 명단', 'colspan': 4}], ['부서', '성명', '주민등록번호', '계좌번호'],   # 제목 행 + 세로 병합
+                                [{'text': '총무과', 'rowspan': 2}, '박서준', '9001011234568', '1101234567890'],
+                                ['김민수', '8505051234567', '110-123-456789']]}},
+            {'table': {'rows': [['연락처', '010-2345-\n6789'], ['주민등록번호', '900101-\n1234568'],
+                                ['전자우편', 'gildong@\nexample.kr']]}},              # 좁은 칸에서 문단이 바뀐 번호
+            {'table': {'rows': [['주민등록번호(앞)', '주민등록번호(뒤)'], ['900101', '1234568']]}},
+            {'table': {'rows': [['주민등록번호'] + list('900101-1234568')]}},           # 한 칸에 한 글자씩
+            {'table': {'rows': [['은행', '1월', '2월', '3월'], ['농협은행', '1523', '-', '2045']]}}])  # 통계표는 그대로
+        lb = self.dir / 'lb.hwpx'
+        with zipfile.ZipFile(doc) as zin, zipfile.ZipFile(lb, 'w', zipfile.ZIP_DEFLATED) as zout:
+            for info in zin.infolist():
+                data = zin.read(info.filename)
+                if info.filename.startswith('Contents/section'):
+                    data = data.replace('§'.encode('utf-8'), b'<hp:lineBreak/>')
+                zout.writestr(info, data)
+        out = self.dir / 'masked.hwpx'
+        report = json.loads(self.run_ok('redact_hwpx.py', lb, out, '--names'))
+        self.assertTrue(report['saved'], report)
+        from doc_lines import lines
+        text = '\n'.join(lines(str(out)))
+        for gone in ('2345', '1234568', '1234567', '1101234567', '110-123', 'ildong', '서준', '민수'):
+            self.assertNotIn(gone, text)
+        self.assertIn('농협은행', text)
+        for kept in ('1523', '2045'):
+            self.assertIn(kept, text)
+        with zipfile.ZipFile(out) as z:
+            sections = ''.join(z.read(n).decode('utf-8') for n in z.namelist() if n.startswith('Contents/section'))
+        self.assertIn('<hp:lineBreak', sections)                      # 서식은 그대로
+        qa = json.loads(self.run_ok('qa_hwpx.py', out, '--origin', lb))
+        self.assertTrue(qa['ok'], qa['errors'])
+
+    def test_redact_blanks_jpeg_preview_image(self):
+        import struct
+        doc = self.make_spec_doc(['담당 010-1234-5678'])
+        jpeg = (b'\xff\xd8\xff\xe0' + struct.pack('>H', 16) + b'JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00'
+                + b'\xff\xc0' + struct.pack('>HBHHB', 11, 8, 1024, 724, 1) + b'\x01\x11\x00' + b'\xff\xd9')
+        with_prv = self.dir / 'prv.hwpx'
+        with zipfile.ZipFile(doc) as zin, zipfile.ZipFile(with_prv, 'w', zipfile.ZIP_DEFLATED) as zout:
+            for info in zin.infolist():
+                zout.writestr(info, zin.read(info.filename))
+            zout.writestr('Preview/PrvImage.jpg', jpeg)
+        out = self.dir / 'masked.hwpx'
+        report = json.loads(self.run_ok('redact_hwpx.py', with_prv, out))
+        self.assertTrue(report['saved'], report)
+        with zipfile.ZipFile(out) as z:
+            self.assertEqual(png_size(z.read('Preview/PrvImage.jpg')), (724, 1024))   # 같은 크기의 흰 그림
+        unknown = self.dir / 'unknown.hwpx'
+        with zipfile.ZipFile(doc) as zin, zipfile.ZipFile(unknown, 'w', zipfile.ZIP_DEFLATED) as zout:
+            for info in zin.infolist():
+                zout.writestr(info, zin.read(info.filename))
+            zout.writestr('Preview/PrvImage.tif', b'II*\x00not an image we know')
+        out2 = self.dir / 'masked2.hwpx'
+        result = run('redact_hwpx.py', unknown, out2)
+        self.assertEqual(result.returncode, 2, result.stdout)             # 모르는 형식은 미검사
+        self.assertFalse(out2.exists())
+        self.assertIn('Preview/PrvImage.tif', json.loads(result.stdout)['unchecked'])
+
     def test_redact_masks_stale_preview_text(self):
         doc = self.make_spec_doc(['개인정보 없는 본문'])
         stale = self.dir / 'stale.hwpx'
@@ -1754,6 +1865,112 @@ class Regression(unittest.TestCase):
         self.run_ok('make_hwpx_blocks.py', spec, out)
         info = read_doc_info(out)
         self.assertEqual((info['summary'], info['keywords']), ('한글 키 요지', '가, 나'))
+
+    def make_superscript_form(self):
+        """{글} 을 위첨자 run 으로 바꾼 토지출입증 꼴 양식 (kordoc 4.25.82·main 2026-12-15 사례)."""
+        doc = self.make_spec_doc([{'table': {'rows': [
+            [{'text': '증 제      호', 'colspan': 2}, ''], ['성명', '', ''],
+            [{'text': '유효기간', 'rowspan': 2}, '년 월 일부터', {'text': '( )일간', 'rowspan': 2}], ['년 월 일까지'],
+            ['구분', '□{주}신규 □변경', ''], ['신청인{1)}:', '', ''], ['비고', '{1)}', '']]}}], 'form.hwpx')
+        out = self.dir / 'form-sup.hwpx'
+        with zipfile.ZipFile(doc) as z:
+            items = [(i, z.read(i.filename)) for i in z.infolist()]
+        header = next(d for i, d in items if i.filename == 'Contents/header.xml').decode('utf-8')
+        ids = [int(x) for x in re.findall(r'<hh:charPr id="(\d+)"', header)]
+        sup = max(ids) + 1
+        base = re.search(r'<hh:charPr id="0".*?</hh:charPr>', header, re.S).group(0)
+        header = header.replace(base, base + base.replace('id="0"', f'id="{sup}"', 1)
+                                .replace('</hh:charPr>', '<hh:supscript/></hh:charPr>'), 1)
+        header = re.sub(r'(<hh:charProperties itemCnt=")\d+', lambda m: m.group(1) + str(len(ids) + 1), header)
+
+        def split(m):
+            parts = re.split(r'\{([^}]*)\}', m.group(2))
+            return ''.join(f'<hp:run charPrIDRef="{sup if k % 2 else m.group(1)}"><hp:t>{part}</hp:t></hp:run>'
+                           for k, part in enumerate(parts) if part or k % 2)
+        with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+            for info, data in items:
+                if info.filename == 'Contents/header.xml':
+                    data = header.encode('utf-8')
+                elif info.filename.startswith('Contents/section'):
+                    data = re.sub(r'<hp:run charPrIDRef="(\d+)"><hp:t>([^<]*\{[^<]*)</hp:t></hp:run>', split,
+                                  data.decode('utf-8')).encode('utf-8')
+                z.writestr(info, data)
+        return out
+
+    def test_fill_cells_rowspan_label_number_slot_and_superscripts(self):
+        form = self.make_superscript_form()
+        labels = self.dir / 'labels.json'
+        labels.write_text(json.dumps([{'label': '유효기간', 'direction': 'right'},
+                                      {'label': '증 제 호', 'direction': 'right'},
+                                      {'label': '신청인', 'direction': 'right'}], ensure_ascii=False), encoding='utf-8')
+        preview = json.loads(self.run_ok('fill_cells_hwpx.py', 'preview', form, labels))
+        got = {e['label']: e for e in preview['labels']}
+        self.assertTrue(preview['ok'], preview)
+        # 두 행에 걸친 이름표: 칸이 행마다 하나씩 (모호함이 아니다)
+        self.assertEqual([c['address'] for c in got['유효기간']['candidates']], ['S0.T0.R2.C1', 'S0.T0.R3.C1'])
+        self.assertEqual(got['유효기간']['slots'], 'rows')
+        # 「증 제   호」의 번호 자리는 옆 칸이 아니라 이름표 칸 자신
+        self.assertEqual([c['address'] for c in got['증 제 호']['candidates']], ['S0.T0.R0.C0'])
+        # 이름표 뒤 위첨자 주석("신청인<sup>1)</sup>:")은 이름표 밖이다
+        self.assertEqual([c['address'] for c in got['신청인']['candidates']], ['S0.T0.R5.C1'])
+        fill = self.dir / 'map.json'
+        fill.write_text(json.dumps({
+            'cells': {'S0.T0.R2.C1': '2026년 12월 16일부터', 'S0.T0.R3.C1': '2026년 12월 31일까지',  # 날짜 자리표시
+                      'S0.T0.R2.C2': '(16)일간', 'S0.T0.R0.C0': '증 제 2026-01 호', 'S0.T0.R5.C1': '김하늘',
+                      'S0.T0.R6.C1': '해당 없음'},
+            'overwrite': ['S0.T0.R6.C1'],
+            'checkboxes': {'S0.T0.R4.C1': '신규'}}, ensure_ascii=False), encoding='utf-8')
+        out = self.dir / 'filled.hwpx'
+        log = self.run_ok('fill_cells_hwpx.py', 'fill', form, out, fill)
+        self.assertIn('첨자 자리에 쓴 값을 보통 글자로 바꾼 곳: S0.T0.R6.C1', log)
+        shown = self.run_ok('fill_cells_hwpx.py', 'inspect', out)
+        for want in ('증 제 2026-01 호', '2026년 12월 16일부터', '2026년 12월 31일까지', '(16)일간', '☑주신규 □변경', '김하늘'):
+            self.assertIn(want, shown)
+        with zipfile.ZipFile(out) as z:
+            section = z.read('Contents/section0.xml').decode('utf-8')
+            header = z.read('Contents/header.xml').decode('utf-8')
+        ref = re.search(r'<hp:run charPrIDRef="(\d+)"><hp:t>해당 없음', section).group(1)
+        prop = re.search(rf'<hh:charPr id="{ref}".*?</hh:charPr>', header, re.S).group(0)
+        self.assertNotIn('supscript', prop)                     # 첨자 자리에 쓴 값은 보통 글자
+        # 이름표 글자를 바꾸는 값은 여전히 막는다
+        guard = self.dir / 'guard.json'
+        guard.write_text(json.dumps({'cells': {'S0.T0.R0.C0': '2026-01'}}), encoding='utf-8')
+        result = run('fill_cells_hwpx.py', 'fill', form, self.dir / 'g.hwpx', guard)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('이미 글자가 있음', result.stderr)
+
+    def test_form_review_required_and_signature_cells(self):
+        """이음오피스 0.14.2 양식 점검: * 범례가 있을 때만 *칸이 필수, 서명·날인 칸은 직접 기입, 채운 뒤 서명란 보호."""
+        rows = [['*성명', ''], ['연락처', ''], ['부서명', ''], ['신청인', '(서명 또는 인)'], ['확인자 서명', '']]
+        form = self.make_spec_doc(['* 표시는 필수 입력 항목입니다.', {'table': {'rows': rows}}], 'review.hwpx')
+        result = run('form_review.py', form)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertTrue(report['star_legend'])
+        self.assertEqual([i['address'] for i in report['required']], ['S0.T0.R0.C1'])
+        self.assertEqual([i['address'] for i in report['personal']], ['S0.T0.R3.C1', 'S0.T0.R4.C1'])
+        # 부서명의 "서명"은 서명이 아니다
+        self.assertEqual([i['label'] for i in report['blank']], ['연락처', '부서명'])
+        # 범례가 없으면 *는 필수 표시가 아니다
+        plain = json.loads(self.run_ok('form_review.py', self.make_spec_doc([{'table': {'rows': rows}}], 'plain.hwpx')))
+        self.assertEqual(plain['required'], [])
+        self.assertIn('*성명', [i['label'] for i in plain['blank']])
+
+        cells = {'S0.T0.R0.C1': '홍길동', 'S0.T0.R3.C1': '홍길동 (서명 또는 인)', 'S0.T0.R4.C1': '김철수'}
+        fill_map = self.dir / 'review-map.json'
+        fill_map.write_text(json.dumps({'cells': cells, 'overwrite': ['S0.T0.R3.C1']}, ensure_ascii=False),
+                            encoding='utf-8')
+        filled = self.dir / 'review-filled.hwpx'
+        self.run_ok('fill_cells_hwpx.py', 'fill', form, filled, fill_map)
+        result = run('form_review.py', filled, '--origin', form)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['required'], [])
+        # "(서명 또는 인)" 앞에 이름을 쓴 것은 괜찮고, 서명 칸을 채운 것만 알린다
+        self.assertEqual([i['address'] for i in report['personal_filled']], ['S0.T0.R4.C1'])
+        qa = json.loads(run('qa_hwpx.py', filled, '--origin', form).stdout)
+        self.assertTrue(qa['ok'], qa)
+        self.assertEqual([a['ok'] for a in qa['advisory'] if a['name'] == 'form'], [False])
 
     def test_fill_hwpx_occurrence_expect_and_mask(self):
         doc = self.make_spec_doc(['신청인 성명: ○○○', '대리인 성명: ○○○', {'table': {'rows': [['성명', '○○○']]}}])

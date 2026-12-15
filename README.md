@@ -267,6 +267,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 |---|---|
 | `fill_hwpx.py` | 양식 빈칸 채우기(원본 불변, 런 분할·빈칸 컨트롤 무관, 치환 사전검증 게이트, `occurrence`·`expect`로 같은 글자 중 하나만, `--mask-values`, 미리보기 갱신) |
 | `fill_cells_hwpx.py` | 표 칸·문단을 주소(S0.T1.R2.C1)로 채우기(inspect는 묶음 빈칸·탭 뒤 글까지 보여 줌, 실패 시 저장 안 함, 표준 라이브러리만) |
+| `form_review.py` | 채운 양식의 남은 빈칸을 필수(`*` 범례·"필수")·직접 기입(서명·날인)·그 밖으로 나누고, `--origin`이면 서명란에 들어간 글을 알림(`qa_hwpx.py --origin`이 부름) |
 | `fill_fields_hwpx.py` | 누름틀(클릭하여 입력)을 이름으로 채우기(실패 시 저장 안 함, 표준 라이브러리만) |
 | `map_preflight.py` | 치환 맵 사전검증(안 맞을 키·헷갈리는 키·잔여 플레이스홀더 탐지) |
 | `para_hwpx.py` | 같은 기호 문단을 본떠 문단 더하기·지우기(표·그림을 품은 문단은 바깥 글만 비움) |
@@ -312,7 +313,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 
 **내부 라이브러리·번들**
 
-- `hwpx_helpers.py`, `hwpx_common.py`, `hwpx_edit.py`, `pii_rules.py`, `pii_names.py`, `pua.py`, `document_model.py`, `doc_lines.py`, `atomic_io.py`, `typeset_checks.py`, `review_text.py`, `package_inspection.py`, `hancom_worker.py`, `hwpx_export_patch.py`
+- `hwpx_helpers.py`, `hwpx_common.py`, `hwpx_edit.py`, `pii_rules.py`, `pii_names.py`, `pii_table.py`, `pua.py`, `document_model.py`, `doc_lines.py`, `atomic_io.py`, `typeset_checks.py`, `review_text.py`, `package_inspection.py`, `hancom_worker.py`, `hwpx_export_patch.py`
 - `vendor/rhwp/` — rhwp 0.9.2 WASM 렌더러·변환기
 - `vendor/fonts/` — 렌더용 대체 글꼴 RHWP Public Batang·Pretendard·나눔명조 Bold(OFL-1.1)
 - `gosu/` — hangeul-gosu에서 가져온 도식 엔진·점검 도구(`engine/`, `presets/`, `template/`, `tools/`)
@@ -356,7 +357,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 
 - `scripts/gosu/` 아래 엔진·도구는 [hangeul-gosu](https://github.com/yoorrard/hangeul-gosu) v3.9.0(MIT License)과 같다(v3.8.0에서 가져왔고, v3.9.0은 렌더러 준비만 바뀌어 가져온 파일에 차이가 없다). 저작권은 원저작자에게 있으며 라이선스 전문은 `scripts/gosu/LICENSE`를 따른다.
 - 치환 사전검증·렌더 검증·변환·린트·템플릿 도구 상당수(`map_preflight.py`, `build_hwpx.py`, `validate.py`, `finalize_hwpx.py`, `fix_namespaces.py`, `render_hwpx.py`, `page_review.py`, `convert_hwp.py`, `gonmun_lint.py`, `munche_lint.py`, 양식별 생성기와 관련 라이브러리)와 `templates/`, `assets/problem-answer-reference.hwpx`는 [jkf87/hwpx-skill](https://github.com/jkf87/hwpx-skill)(MIT License, Copyright (c) 2026 jkf87)에서 가져왔다. 라이선스 전문은 `licenses/jkf87-hwpx-skill-LICENSE.txt`, 가져온 항목·제외 항목·수정 내역은 `THIRD_PARTY_NOTICES.md`에 있다.
-- 윤문·구성·예산·수치 검수(`slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`), `gonmun_lint.py`의 보탠 규칙과 낱말표, 생성기의 묶음 빈칸 규칙, `fill_cells_hwpx.py preview`의 라벨 정규화, `fill_fields_hwpx.py`의 누름틀 처리, `scripts/gosu/tools/check_privacy.py`의 번호 무늬 일부, `redact_hwpx.py`·`pii_rules.py`·`pii_names.py`의 가리기(이름·주소 포함), `integrity.py`의 저장 무결성 검사, `para_hwpx.py`의 문단 더하기·지우기, `references/gongmun-typography.md`·`references/form-preflight.md`의 서식 수치와 양식 판독 사례, `memo_hwpx.py`의 메모, `seal_hwpx.py`의 도장 배치, `image_hwpx.py`의 그림 바꾸기, `fill_cells_hwpx.py`의 행 더하기, `make_hwpx_blocks.py`의 붙여 넣은 원고 정리, `pua.py`의 한컴 기호 표는 [kordoc](https://github.com/chrisryugj/kordoc)(MIT License, Copyright (c) 2026 chrisryugj)의 TypeScript 규칙을 Python으로 옮긴 것이다. 라이선스 전문은 `licenses/kordoc-LICENSE.txt`, 항목별 출처는 `THIRD_PARTY_NOTICES.md`에 있다.
+- 윤문·구성·예산·수치 검수(`slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`), `gonmun_lint.py`의 보탠 규칙과 낱말표, 생성기의 묶음 빈칸 규칙, `fill_cells_hwpx.py preview`의 라벨 정규화, `fill_fields_hwpx.py`의 누름틀 처리, `scripts/gosu/tools/check_privacy.py`의 번호 무늬 일부, `redact_hwpx.py`·`pii_rules.py`·`pii_names.py`·`pii_table.py`의 가리기(이름·주소 포함), `integrity.py`의 저장 무결성 검사, `para_hwpx.py`의 문단 더하기·지우기, `references/gongmun-typography.md`·`references/form-preflight.md`의 서식 수치와 양식 판독 사례, `memo_hwpx.py`의 메모, `seal_hwpx.py`의 도장 배치, `image_hwpx.py`의 그림 바꾸기, `fill_cells_hwpx.py`의 행 더하기, `make_hwpx_blocks.py`의 붙여 넣은 원고 정리, `pua.py`의 한컴 기호 표는 [kordoc](https://github.com/chrisryugj/kordoc)(MIT License, Copyright (c) 2026 chrisryugj)의 TypeScript 규칙을 Python으로 옮긴 것이다. 라이선스 전문은 `licenses/kordoc-LICENSE.txt`, 항목별 출처는 `THIRD_PARTY_NOTICES.md`에 있다.
 - `seal_hwpx.py`의 글 앞 그림 속성 조합은 kordoc이 claw-hwp(MIT License, Copyright (c) 2026 DoHyun468)에서 옮긴 것을 다시 옮겼다. 라이선스 전문은 `licenses/claw-hwp-LICENSE.txt`.
 - `templates/press-release.hwpx`는 공공누리 제1유형(출처표시) 행정안전부 보도자료에서 모양만 남긴 견본이다. 글은 모두 자리 표시로, 공공누리 대상이 아닌 상징·슬로건 등 그림은 회색 빈 그림으로 바꿨다(`THIRD_PARTY_NOTICES.md`).
 - `assets/Skeleton.hwpx`는 [python-hwpx](https://github.com/airmang/python-hwpx) 7.3.1의 뼈대 파일 그대로이며(Apache-2.0, Copyright 2025-2026 airmang), 라이선스와 NOTICE는 `licenses/python-hwpx-LICENSE.txt`, `licenses/python-hwpx-NOTICE.txt`에 있다.
