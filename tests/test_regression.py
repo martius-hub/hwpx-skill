@@ -124,6 +124,22 @@ class Regression(unittest.TestCase):
         self.assertEqual(json.loads((output / 'render.json').read_text(encoding='utf-8')), report)
 
     @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
+    def test_render_no_png_skips_images_keeps_review(self):
+        doc = self.make_example()
+        output = self.dir / 'render'
+        with patch('render_hwpx._find_chrome', side_effect=AssertionError('no PNG step expected')), \
+                patch('render_hwpx._resvg_pngs', side_effect=AssertionError('no PNG step expected')):
+            report = render_document(doc, output, expected_pages=1, engine='rhwp', grid=True, png=False)
+        self.assertTrue(report['ok'])
+        self.assertEqual(report['page_images'], [])
+        self.assertEqual(report['page_images_status'], 'skipped (--no-png)')
+        self.assertEqual(report['grid']['status'], 'not_run')
+        self.assertTrue(report['page_review'])
+        self.assertTrue(Path(report['page_svgs'][0]).is_file())
+        self.assertFalse(list(output.glob('*.png')))
+        self.assertTrue(report['page_count_check']['ok'])
+
+    @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
     def test_render_keeps_pdf_sha_when_raster_fails(self):
         doc = self.make_example()
         output = self.dir / 'render'

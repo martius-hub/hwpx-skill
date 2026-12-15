@@ -10,6 +10,10 @@ filled value or patched phrase is quick to find by eye (highlight.py). The
 installed. The report lists, per text, its index, length, match count and
 pages (not the text itself, which may be personal data) under "highlights".
 
+--no-png skips the page PNGs for a quick check while editing: rhwp still
+writes the page SVGs, pages.html and page_review (fill, bottom gap, tail
+lines), Hancom still writes the PDF. Leave it off for the final check.
+
 --grid also puts every page PNG on one contact sheet (pages-grid.png, needs
 Pillow): one picture shows page flow, empty space and table overflow at a
 glance. The report gets a "grid" entry; without Pillow it says not_run.
@@ -242,7 +246,7 @@ def _font_warning() -> str | None:
             "번들 글꼴을 받고, Debian·Ubuntu는 fonts-noto-cjk를 설치해도 바로 맞게 그려진다.")
 
 
-def _render_rhwp(source: Path, output: Path, highlights=None) -> dict:
+def _render_rhwp(source: Path, output: Path, highlights=None, png=True) -> dict:
     """Extend the Node diagnostics with page review and available page images."""
     from page_review import review_pages
 
@@ -298,6 +302,10 @@ def _render_rhwp(source: Path, output: Path, highlights=None) -> dict:
         from highlight import highlight_rhwp
         report["highlights"] = highlight_rhwp(output, report["svgs"], report.get("html"), highlights)
     report["page_images"] = []
+    if not png:
+        # 빠른 중간 확인: SVG·pages.html·page_review 만 만들고 PNG 는 건너뛴다
+        report.update(ok=True, status="passed", image_engine="none", page_images_status="skipped (--no-png)")
+        return report
     warning = _font_warning()
     if warning:
         report.setdefault("warnings", []).append(warning)
@@ -356,8 +364,8 @@ def _render_rhwp(source: Path, output: Path, highlights=None) -> dict:
     return report
 
 
-def _rhwp_report(source: Path, output: Path, expected_pages, highlights=None) -> dict:
-    report = _render_rhwp(source, output, highlights)
+def _rhwp_report(source: Path, output: Path, expected_pages, highlights=None, png=True) -> dict:
+    report = _render_rhwp(source, output, highlights, png)
     report.update(
         source=str(source),
         source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
@@ -420,9 +428,10 @@ def make_grid(images, target: Path) -> dict:
 
 
 def render_document(
-    source: Path, output: Path, expected_pages=None, engine: str = "hancom", highlights=None, grid=False
+    source: Path, output: Path, expected_pages=None, engine: str = "hancom", highlights=None, grid=False,
+    png=True,
 ) -> dict:
-    report = _render_document(source, output, expected_pages, engine, highlights)
+    report = _render_document(source, output, expected_pages, engine, highlights, png)
     if grid:
         images = report.get("page_images") or []
         report["grid"] = (make_grid(images, Path(output).resolve() / GRID_NAME) if images
@@ -434,7 +443,7 @@ def render_document(
 
 
 def _render_document(
-    source: Path, output: Path, expected_pages=None, engine: str = "hancom", highlights=None
+    source: Path, output: Path, expected_pages=None, engine: str = "hancom", highlights=None, png=True
 ) -> dict:
     source = source.resolve()
     output = output.resolve()
@@ -455,14 +464,14 @@ def _render_document(
         engine = "hancom" if _hancom_available() else "rhwp"
     highlights = [h for h in (highlights or []) if isinstance(h, str) and h.strip()]
     if engine == "rhwp":
-        return _rhwp_report(source, output, expected_pages, highlights)
+        return _rhwp_report(source, output, expected_pages, highlights, png)
     output.mkdir(parents=True, exist_ok=True)
     pdf = output / "document.pdf"
     report = run_hancom(source, pdf=pdf)
     if auto and report.get("unavailable"):
         # pywin32는 있지만 한컴 한글이 없는 Windows: rhwp로 넘어간다.
         pdf.unlink(missing_ok=True)
-        fallback = _rhwp_report(source, output, expected_pages, highlights)
+        fallback = _rhwp_report(source, output, expected_pages, highlights, png)
         fallback["hancom_unavailable"] = report.get("message")
         return fallback
     report.update(
@@ -479,9 +488,11 @@ def _render_document(
             report["highlights"] = highlight_pdf(pdf, marked, highlights)
             if marked.is_file():
                 pages_pdf = marked                # 쪽 그림은 칠한 사본으로, document.pdf 는 그대로
-        rasterizer = shutil.which("pdftoppm") or importlib.util.find_spec("fitz")
+        rasterizer = png and (shutil.which("pdftoppm") or importlib.util.find_spec("fitz"))
         report["page_images"] = _rasterize(pages_pdf, output) if rasterizer else []
-        if rasterizer:
+        if not png:
+            report["page_images_status"] = "skipped (--no-png)"
+        elif rasterizer:
             report["ok"] = bool(report["page_images"])
         else:
             report["page_images_status"] = "not_run"
@@ -528,6 +539,10 @@ if __name__ == "__main__":
         help=f"also put every page on one contact sheet ({GRID_NAME}; needs Pillow)",
     )
     parser.add_argument(
+        "--no-png", action="store_true",
+        help="skip page PNGs (rhwp: SVG, pages.html and page_review only; Hancom: PDF only) for a quick check",
+    )
+    parser.add_argument(
         "--highlights-file", type=Path, help='JSON list of texts to paint, e.g. ["홍길동", "2026. 12. 10."]'
     )
     args = parser.parse_args()
@@ -540,7 +555,7 @@ if __name__ == "__main__":
             marks += extra
         result = render_document(
             args.source, args.output_dir, args.expected_pages, engine=args.engine, highlights=marks,
-            grid=args.grid,
+            grid=args.grid, png=not args.no_png,
         )
     except Exception as exc:
         result = {

@@ -402,7 +402,7 @@ python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highl
 python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highlights-file 값목록.json   # ["홍길동", ...]
 ```
 
-쪽별 PNG를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. `--grid`를 붙이면 모든 쪽을 한 장에 모은 `pages-grid.png`(Pillow 필요)도 만든다. 그림 한 장으로 쪽 배치·빈 공간·표 넘침을 먼저 훑고 이상한 쪽만 쪽별 PNG로 본다(`qa_hwpx.py --render`는 늘 만든다). rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다. 기본 rhwp 버전과 업그레이드 시험은 [rhwp 호환성](rhwp-compatibility.md).
+쪽별 PNG를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. 고치는 중간에는 `--no-png`로 PNG를 건너뛰면 SVG·`pages.html`·`page_review`만 만들어 두 배쯤 빠르다(`qa_hwpx.py --render out/ --no-png`). 마지막 확인은 `--no-png` 없이 한다. `--grid`를 붙이면 모든 쪽을 한 장에 모은 `pages-grid.png`(Pillow 필요)도 만든다. 그림 한 장으로 쪽 배치·빈 공간·표 넘침을 먼저 훑고 이상한 쪽만 쪽별 PNG로 본다(`qa_hwpx.py --render`는 늘 만든다). rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다. 기본 rhwp 버전과 업그레이드 시험은 [rhwp 호환성](rhwp-compatibility.md).
 
 **엔진 고르기** (`--engine auto|hancom|rhwp`, 기본 auto)
 
