@@ -1640,7 +1640,7 @@ class Regression(unittest.TestCase):
         output = self.dir / 'render'
         missing = {'ok': False, 'status': 'not_run', 'unavailable': True, 'message': 'no Hancom'}
 
-        def fake_rhwp(source, out, highlights=None):
+        def fake_rhwp(source, out, highlights=None, png=True):
             out.mkdir(parents=True, exist_ok=True)
             self.assertFalse((out / 'document.pdf').exists())
             return {'ok': True, 'status': 'ok', 'engine': 'rhwp', 'pages': 1}

@@ -73,3 +73,38 @@ def char_lines(text: str, height: int, available: float) -> int:
         return max(len(text.split("\n")), 1)
     return max(sum(max(1, math.ceil(text_width(s.strip(), height) / available))
                    for s in text.split("\n")), 1)
+
+
+def last_line(text: str, height: int, available: float, words: bool) -> tuple[int, float, str]:
+    """(lines, width of the last line, text of the last line) for greedy breaking.
+
+    words=True breaks between words (어절 단위), False between characters (글자 단위).
+    Only the last ``\\n`` segment decides the last line; earlier segments add their lines.
+    """
+    segments = text.split("\n")
+    lines = 0
+    for segment in segments[:-1]:
+        lines += (wrapped_lines if words else char_lines)(segment, height, available)
+    segment = segments[-1].strip()
+    count, used, start = 1, 0.0, 0
+    if words:
+        space = char_em(" ") * height
+        pos = 0
+        for word in re.split(r"( +)", segment):
+            if not word or word.isspace():
+                pos += len(word)
+                continue
+            width = text_width(word, height)
+            if used and used + space + width > available:
+                count += 1
+                used, start = 0.0, pos
+            used += (space if used else 0.0) + width
+            pos += len(word)
+    else:
+        for i, character in enumerate(segment):
+            width = char_em(character) * height
+            if used and used + width > available:
+                count += 1
+                used, start = 0.0, i
+            used += width
+    return lines + count, used, segment[start:].strip()

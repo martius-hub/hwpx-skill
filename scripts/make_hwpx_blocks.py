@@ -284,6 +284,13 @@ def char_width(ch):
     return 0.5 if ord(ch) < 0x1100 else 1.0
 
 
+def _grow_out_margin(table_para, extra):
+    """표 문단에서 바깥 표의 아래 바깥 여백(outMargin bottom)을 extra(HWPUNIT)만큼 늘린다."""
+    def grow(m):
+        return f'{m.group(1)}{int(m.group(2)) + extra}"'
+    return re.sub(r'(<hp:outMargin [^>]*?bottom=")(\d+)"', grow, table_para, count=1)
+
+
 class Doc:
     def __init__(self, spec):
         self.spec = spec
@@ -485,8 +492,10 @@ class Doc:
                f'<hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="1" allowOverlap="0" '
                f'holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" '
                f'horzAlign="{horz}" vertOffset="0" horzOffset="0"/>'
-               # 흐름 표는 앞뒤 글과 붙지 않게 위아래 바깥 여백(1mm)을 둔다
-               f'<hp:outMargin left="0" right="0" top="283" bottom="283"/>'
+               # 흐름 표는 앞뒤 글과 붙지 않게 위아래 바깥 여백(1mm)을 둔다. 표 앞뒤 간격은 문단의
+               # 위 간격이 아니라 이 바깥 여백으로 준다(아래 section 의 RD13 참고)
+               f'<hp:outMargin left="0" right="0" top="{283 + round(float(t.get("space_before", 0)) * 100)}" '
+               f'bottom="{283 + round(float(t.get("space_after", 0)) * 100)}"/>'
                f'<hp:inMargin left="510" right="510" top="141" bottom="141"/>'
                + "".join(trs) + "</hp:tbl>")
         pid = self.para_pr("left", 0, 0, 0, 0)
@@ -537,7 +546,7 @@ class Doc:
 
     def section(self):
         blocks = self.spec["blocks"]
-        out, first, pending_break = [], True, False
+        out, first, pending_break, after_table = [], True, False, False
         for b in blocks:
             if isinstance(b, dict) and b.get("page_break"):
                 pending_break = True
@@ -553,11 +562,18 @@ class Doc:
                     x = x.replace('pageBreak="0"', 'pageBreak="1"', 1)
                     pending_break = False
                 out.append(x)
+                after_table = True
                 continue
             else:
                 items = [b]
             for it in items:
                 it = {"text": it} if isinstance(it, str) else dict(it)
+                if after_table and float(it.get("space_before") or 0) > 0 and not pending_break:
+                    # RD13: 한글은 흐름 표 바로 뒤 문단의 위 간격을 버린다(BlackBuddle/hwpx-docs 규칙
+                    # W05의 실측, 이 저장소에서 한컴으로 확인하지는 않음). 그 간격을 표의 아래 바깥
+                    # 여백으로 옮겨 어느 프로그램에서나 같은 간격이 되게 한다.
+                    out[-1] = _grow_out_margin(out[-1], round(float(it.pop("space_before")) * 100))
+                after_table = False
                 if pending_break:
                     it["page_break_before"] = True
                     pending_break = False
