@@ -283,3 +283,6 @@ project's `docs/plans/ai-friendly-docs.md` (sections 8.1 and 8.2); only the find
 `scripts/replace_font.py`, the ambiguous-anchor refusal in `scripts/seal_hwpx.py` and
 `scripts/memo_hwpx.py`, and the lost-object check in `scripts/integrity.py` were likewise written from
 scratch after that project's `replace_font` operation and the safety rules of its `hwp apply` command.
+`scripts/form_review.py` (required cells marked by a `*` legend, signature/seal cells left for the
+signer) was written from scratch after the form review of v0.14.2
+(`apps/hwp/studio-plugin/form-review.mjs`, PR #891).

@@ -70,6 +70,7 @@ map.json: `{"cells": {"S0.T0.R1.C1": "3학년 2반", "S0.P5": "문단 전체를 
 - 세로로 합친 칸이 그 행에 걸치거나, 그 행 칸에 표·그림·누름틀 같은 개체가 있으면 더하지 않고 exit 2(kordoc(MIT) `src/roundtrip/table-rows.ts`의 보수적 규칙).
 - `replace`·`cells`를 먼저 원래 주소로 채운 뒤 행을 더한다. 더한 행 아래의 칸 주소는 그만큼 밀린다.
 - 행을 더하면 표 구조가 바뀌므로 `qa_hwpx.py --origin`은 구조 차이를 알린다. 이때는 `--origin` 없이 `qa_hwpx.py 결과.hwpx --render out/`로 확인한다.
+- 채운 뒤 남은 빈칸: `qa_hwpx.py 결과.hwpx --origin 양식.hwpx`의 advisory `form` 항목(`form_review.py`)이 필수 칸(`*` 범례·"필수")·서명·날인 칸·그 밖의 빈칸을 나눠 알린다. 필수 칸은 값을 사용자에게 물어 채우고, 서명·날인 칸은 비워 두며 사용자에게 직접 쓰라고 알린다. 원본에서 비어 있던 서명·날인 칸에 글이 들어가면 `personal_filled`로 알린다.
 
 ## 누름틀을 이름으로 채우기: scripts/fill_fields_hwpx.py
 

@@ -1939,6 +1939,39 @@ class Regression(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn('이미 글자가 있음', result.stderr)
 
+    def test_form_review_required_and_signature_cells(self):
+        """이음오피스 0.14.2 양식 점검: * 범례가 있을 때만 *칸이 필수, 서명·날인 칸은 직접 기입, 채운 뒤 서명란 보호."""
+        rows = [['*성명', ''], ['연락처', ''], ['부서명', ''], ['신청인', '(서명 또는 인)'], ['확인자 서명', '']]
+        form = self.make_spec_doc(['* 표시는 필수 입력 항목입니다.', {'table': {'rows': rows}}], 'review.hwpx')
+        result = run('form_review.py', form)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertTrue(report['star_legend'])
+        self.assertEqual([i['address'] for i in report['required']], ['S0.T0.R0.C1'])
+        self.assertEqual([i['address'] for i in report['personal']], ['S0.T0.R3.C1', 'S0.T0.R4.C1'])
+        # 부서명의 "서명"은 서명이 아니다
+        self.assertEqual([i['label'] for i in report['blank']], ['연락처', '부서명'])
+        # 범례가 없으면 *는 필수 표시가 아니다
+        plain = json.loads(self.run_ok('form_review.py', self.make_spec_doc([{'table': {'rows': rows}}], 'plain.hwpx')))
+        self.assertEqual(plain['required'], [])
+        self.assertIn('*성명', [i['label'] for i in plain['blank']])
+
+        cells = {'S0.T0.R0.C1': '홍길동', 'S0.T0.R3.C1': '홍길동 (서명 또는 인)', 'S0.T0.R4.C1': '김철수'}
+        fill_map = self.dir / 'review-map.json'
+        fill_map.write_text(json.dumps({'cells': cells, 'overwrite': ['S0.T0.R3.C1']}, ensure_ascii=False),
+                            encoding='utf-8')
+        filled = self.dir / 'review-filled.hwpx'
+        self.run_ok('fill_cells_hwpx.py', 'fill', form, filled, fill_map)
+        result = run('form_review.py', filled, '--origin', form)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['required'], [])
+        # "(서명 또는 인)" 앞에 이름을 쓴 것은 괜찮고, 서명 칸을 채운 것만 알린다
+        self.assertEqual([i['address'] for i in report['personal_filled']], ['S0.T0.R4.C1'])
+        qa = json.loads(run('qa_hwpx.py', filled, '--origin', form).stdout)
+        self.assertTrue(qa['ok'], qa)
+        self.assertEqual([a['ok'] for a in qa['advisory'] if a['name'] == 'form'], [False])
+
     def test_fill_hwpx_occurrence_expect_and_mask(self):
         doc = self.make_spec_doc(['신청인 성명: ○○○', '대리인 성명: ○○○', {'table': {'rows': [['성명', '○○○']]}}])
         data = self.dir / 'r.json'

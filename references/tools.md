@@ -263,6 +263,21 @@ python3 scripts/residue_check.py 결과.hwpx --forbid 2025년 --forbid 김전임
 - `--forbid`로 준 글이 하나라도 남으면 exit 1(`qa_hwpx.py --forbid`면 `ok`가 false). 공백과 눈에 안 띄는 문자 차이는 무시하고 견준다.
 - 기본 잔존 예시 패턴 `□□`·`OOO`·`(예시)`·`YYYY`는 참고로만 알린다(`--no-defaults`로 끔). `○○`는 `check_hwpx.py`가 따로 알린다. `홍길동` 같은 예시 이름은 실제 이름일 수 있어 기본 목록에 없으니 필요하면 `--forbid`로 준다.
 
+### 채운 양식의 남은 빈칸: scripts/form_review.py
+
+양식을 채운 뒤 아직 비어 있는 칸을 이름표(왼쪽 칸, 또는 머리 행)로 나눠 알린다. `qa_hwpx.py --origin`이 advisory `form` 항목으로 부른다. 표준 라이브러리만 쓴다.
+
+```bash
+python3 scripts/form_review.py 채운양식.hwpx [--origin 원본양식.hwpx] [--mask-values]
+```
+
+- `required`: 이름표에 "필수"가 있거나, 문서에 "* 표시는 필수"·"*는 반드시 기입" 같은 범례가 있고 이름표에 `*`가 붙은 빈칸. 범례가 없는 문서의 `*`(각주 표시 등)는 필수로 보지 않는다. 남아 있으면 exit 1.
+- `personal`: 서명·날인·결재·자필·"직접 기입"·(인) 칸. 본인이 직접 쓰거나 도장을 찍을 자리라 채우지 않는다. 부서명·문서명·도서명의 "서명"은 서명이 아니다.
+- `blank`: 그 밖에 성명·연락처·주소·일자 같은 이름표 옆 빈칸(참고).
+- `--origin`: 원본에서 비어 있던 직접 기입 칸에 글이 들어가면 `personal_filled`로 알리고 exit 1. "(서명 또는 인)"만 든 성명 칸에 그 표시를 남긴 채 이름을 앞에 쓴 것은 알리지 않는다.
+- 머리 칸·보호 칸, 체크 상자(□)가 든 칸, 표·그림이 든 칸, 통계표처럼 이름표가 없는 칸은 보지 않는다.
+- 착상은 이음오피스(pblsketch/ieumoffice) v0.14.2 「양식 점검」(`apps/hwp/studio-plugin/form-review.mjs`)에서 얻었다. 코드는 새로 썼다.
+
 ### 입력 zip 안전 검사: scripts/zip_gate.py
 
 받은 `.hwpx`를 여는 도구(검증·채우기·편집·내보내기·렌더)는 먼저 `zip_gate`로 거른다. zip 헤더의 크기를 믿지 않고 실제로 풀면서 바이트를 세다가 파트 수(4096개)·파트 크기(256 MiB)·전체 크기(1024 MiB)·비정상 압축률을 넘으면 멈춘다. `../`·절대 경로·역슬래시 이름, 같은 이름 파트 두 개, CRC 오류도 막는다. 상한은 `HWPX_ZIP_MAX_ENTRIES`·`HWPX_ZIP_MAX_ENTRY_MB`·`HWPX_ZIP_MAX_TOTAL_MB` 환경 변수로 바꾼다. 따로 확인할 때 `python3 scripts/zip_gate.py FILE.hwpx`.
