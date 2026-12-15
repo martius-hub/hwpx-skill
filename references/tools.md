@@ -63,6 +63,15 @@ python3 scripts/build_hwpx.py --template minutes --output 회의록.hwpx  # 템�
 - `proposal`: 장 배너·절 번호 모양의 사업 계획 견본이다. 사업명·기간·예산·계약 방법과 추진 배경·근거가 `{{사업명}}`, `{{추진 배경1}}` 같은 자리 표시다. 항목이 더 필요하면 채운 뒤 `para_hwpx.py`로 줄을 더한다.
 - `press-release.hwpx`: 보도자료 견본(머리 상자, 보도시점, 제목 상자, `>>` 소제목, `*` 설명, 담당 부서 표, 참고 사례 표 3행)이다. 글은 모두 `{{본문 문단1}}`, `{{기관1}}` 같은 자리 표시이고, 머리·바닥의 그림 4개는 회색 빈 그림이다. 그림 자리는 `image_hwpx.py replace`로 사용자 기관 로고·슬로건으로 바꾸거나 한글에서 지운다. 같은 종류 자리에는 번호가 붙어 있어 `fill_hwpx.py` 키가 문단 하나씩 맞는다. 쓰지 않는 문단은 `para_hwpx.py`로 지운다.
 
+### 그림으로 받은 양식 다시 만들기: scripts/image_form.py
+
+사진·스캔 양식을 재고(`measure`: 선·격자·열 너비·행 높이·여백·글 띠를 mm로), 만든 문서의 렌더와 겹쳐(`overlay`: 빨강 원본만, 파랑 만든 것만, 격자 어긋남 mm) 고친다. Pillow 필요. 절차·확인 목록·고칠 때의 원칙은 [그림 양식 재현](image-form.md).
+
+```bash
+python3 scripts/image_form.py measure 양식.png [--page-mm 210] [--json]
+python3 scripts/image_form.py overlay 양식.png out/page-1.png 겹침.png [--side 나란히.png] [--json]
+```
+
 ## 받은 문서 고치기
 
 ### 있는 문서에 문단 더하기·지우기: scripts/para_hwpx.py

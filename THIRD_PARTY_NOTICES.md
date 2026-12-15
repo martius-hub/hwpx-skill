@@ -293,4 +293,6 @@ signer) was written from scratch after the form review of v0.14.2
 
 No code or text was copied; that project is AGPL-3.0 and this repository is MIT. The following were
 written from scratch after the ideas of that project: the line-count budget after a form fill
-(`scripts/drift_check.py`, after `hd guard` BUDGET).
+(`scripts/drift_check.py`, after `hd guard` BUDGET); the measure-and-overlay tool for rebuilding a form
+from an image (`scripts/image_form.py`, after `hd measure` and `hd img overlay`) and its procedure
+(`references/image-form.md`, after the hwpx-from-image skill).
