@@ -18,9 +18,12 @@ HP = '{http://www.hancom.co.kr/hwpml/2011/paragraph}'
 HH = '{http://www.hancom.co.kr/hwpml/2011/head}'
 
 
+# render_hwpx.py 는 Node(rhwp)와 Chromium 단계에 각각 120초를 준다. 첫 렌더는 Windows 러너에서 Chromium
+# 냉시동·글꼴 풀기로 40초를 넘기므로, 렌더를 부르는 시험은 도구 자신의 한도보다 짧게 끊지 않는다.
 def run(script, *args, env=None):
+    timeout = 300 if script == 'render_hwpx.py' else 60
     return subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, args)],
-                          capture_output=True, encoding='utf-8', timeout=60,
+                          capture_output=True, encoding='utf-8', timeout=timeout,
                           env=dict(os.environ, **(env or {})))
 
 
