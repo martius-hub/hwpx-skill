@@ -1866,6 +1866,79 @@ class Regression(unittest.TestCase):
         info = read_doc_info(out)
         self.assertEqual((info['summary'], info['keywords']), ('한글 키 요지', '가, 나'))
 
+    def make_superscript_form(self):
+        """{글} 을 위첨자 run 으로 바꾼 토지출입증 꼴 양식 (kordoc 4.25.82·main 2026-12-15 사례)."""
+        doc = self.make_spec_doc([{'table': {'rows': [
+            [{'text': '증 제      호', 'colspan': 2}, ''], ['성명', '', ''],
+            [{'text': '유효기간', 'rowspan': 2}, '년 월 일부터', {'text': '( )일간', 'rowspan': 2}], ['년 월 일까지'],
+            ['구분', '□{주}신규 □변경', ''], ['신청인{1)}:', '', ''], ['비고', '{1)}', '']]}}], 'form.hwpx')
+        out = self.dir / 'form-sup.hwpx'
+        with zipfile.ZipFile(doc) as z:
+            items = [(i, z.read(i.filename)) for i in z.infolist()]
+        header = next(d for i, d in items if i.filename == 'Contents/header.xml').decode('utf-8')
+        ids = [int(x) for x in re.findall(r'<hh:charPr id="(\d+)"', header)]
+        sup = max(ids) + 1
+        base = re.search(r'<hh:charPr id="0".*?</hh:charPr>', header, re.S).group(0)
+        header = header.replace(base, base + base.replace('id="0"', f'id="{sup}"', 1)
+                                .replace('</hh:charPr>', '<hh:supscript/></hh:charPr>'), 1)
+        header = re.sub(r'(<hh:charProperties itemCnt=")\d+', lambda m: m.group(1) + str(len(ids) + 1), header)
+
+        def split(m):
+            parts = re.split(r'\{([^}]*)\}', m.group(2))
+            return ''.join(f'<hp:run charPrIDRef="{sup if k % 2 else m.group(1)}"><hp:t>{part}</hp:t></hp:run>'
+                           for k, part in enumerate(parts) if part or k % 2)
+        with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+            for info, data in items:
+                if info.filename == 'Contents/header.xml':
+                    data = header.encode('utf-8')
+                elif info.filename.startswith('Contents/section'):
+                    data = re.sub(r'<hp:run charPrIDRef="(\d+)"><hp:t>([^<]*\{[^<]*)</hp:t></hp:run>', split,
+                                  data.decode('utf-8')).encode('utf-8')
+                z.writestr(info, data)
+        return out
+
+    def test_fill_cells_rowspan_label_number_slot_and_superscripts(self):
+        form = self.make_superscript_form()
+        labels = self.dir / 'labels.json'
+        labels.write_text(json.dumps([{'label': '유효기간', 'direction': 'right'},
+                                      {'label': '증 제 호', 'direction': 'right'},
+                                      {'label': '신청인', 'direction': 'right'}], ensure_ascii=False), encoding='utf-8')
+        preview = json.loads(self.run_ok('fill_cells_hwpx.py', 'preview', form, labels))
+        got = {e['label']: e for e in preview['labels']}
+        self.assertTrue(preview['ok'], preview)
+        # 두 행에 걸친 이름표: 칸이 행마다 하나씩 (모호함이 아니다)
+        self.assertEqual([c['address'] for c in got['유효기간']['candidates']], ['S0.T0.R2.C1', 'S0.T0.R3.C1'])
+        self.assertEqual(got['유효기간']['slots'], 'rows')
+        # 「증 제   호」의 번호 자리는 옆 칸이 아니라 이름표 칸 자신
+        self.assertEqual([c['address'] for c in got['증 제 호']['candidates']], ['S0.T0.R0.C0'])
+        # 이름표 뒤 위첨자 주석("신청인<sup>1)</sup>:")은 이름표 밖이다
+        self.assertEqual([c['address'] for c in got['신청인']['candidates']], ['S0.T0.R5.C1'])
+        fill = self.dir / 'map.json'
+        fill.write_text(json.dumps({
+            'cells': {'S0.T0.R2.C1': '2026년 12월 16일부터', 'S0.T0.R3.C1': '2026년 12월 31일까지',  # 날짜 자리표시
+                      'S0.T0.R2.C2': '(16)일간', 'S0.T0.R0.C0': '증 제 2026-01 호', 'S0.T0.R5.C1': '김하늘',
+                      'S0.T0.R6.C1': '해당 없음'},
+            'overwrite': ['S0.T0.R6.C1'],
+            'checkboxes': {'S0.T0.R4.C1': '신규'}}, ensure_ascii=False), encoding='utf-8')
+        out = self.dir / 'filled.hwpx'
+        log = self.run_ok('fill_cells_hwpx.py', 'fill', form, out, fill)
+        self.assertIn('첨자 자리에 쓴 값을 보통 글자로 바꾼 곳: S0.T0.R6.C1', log)
+        shown = self.run_ok('fill_cells_hwpx.py', 'inspect', out)
+        for want in ('증 제 2026-01 호', '2026년 12월 16일부터', '2026년 12월 31일까지', '(16)일간', '☑주신규 □변경', '김하늘'):
+            self.assertIn(want, shown)
+        with zipfile.ZipFile(out) as z:
+            section = z.read('Contents/section0.xml').decode('utf-8')
+            header = z.read('Contents/header.xml').decode('utf-8')
+        ref = re.search(r'<hp:run charPrIDRef="(\d+)"><hp:t>해당 없음', section).group(1)
+        prop = re.search(rf'<hh:charPr id="{ref}".*?</hh:charPr>', header, re.S).group(0)
+        self.assertNotIn('supscript', prop)                     # 첨자 자리에 쓴 값은 보통 글자
+        # 이름표 글자를 바꾸는 값은 여전히 막는다
+        guard = self.dir / 'guard.json'
+        guard.write_text(json.dumps({'cells': {'S0.T0.R0.C0': '2026-01'}}), encoding='utf-8')
+        result = run('fill_cells_hwpx.py', 'fill', form, self.dir / 'g.hwpx', guard)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn('이미 글자가 있음', result.stderr)
+
     def test_fill_hwpx_occurrence_expect_and_mask(self):
         doc = self.make_spec_doc(['신청인 성명: ○○○', '대리인 성명: ○○○', {'table': {'rows': [['성명', '○○○']]}}])
         data = self.dir / 'r.json'

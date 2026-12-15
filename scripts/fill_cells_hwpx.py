@@ -154,6 +154,22 @@ def slots_of(ts):
     return slots
 
 
+def scripted_ts(ps, styles):
+    """칸·문단 ps 안에서 위·아래첨자 글자 모양 run 의 hp:t (각주 표시 "1)", 체크 상자 뒤 "주" 같은 첨자 주석)."""
+    if styles is None:
+        return set()
+    return {t for p in ps for run in p.iter(Q("run")) if styles.is_script(run.get("charPrIDRef"))
+            for t in run.findall(Q("t"))}
+
+
+def plain_text(ps, styles):
+    """첨자 run 을 뺀 글(이름표 "신청인<sup>1)</sup>:" → "신청인:")."""
+    skip = scripted_ts(ps, styles)
+    return " / ".join("".join((t.text or "") + "".join(
+        (" " if c.tag in {Q("tab"), Q("lineBreak"), Q("nbSpace"), Q("fwSpace")} else "") + (c.tail or "") for c in t)
+        for t in own_paras(p) if t not in skip) for p in ps)
+
+
 def replace_in(ts, old, new):
     slots = slots_of(ts)
     vals = [getattr(e, a) or "" for e, a in slots]
@@ -327,13 +343,17 @@ CHECKED_BOX = "☑"
 ALL_BOXES = EMPTY_BOXES + CHECKED_BOX + "■☒"
 
 
-def _box_hits(ps):
-    """칸·문단 ps 안의 상자 글자 위치: [(문단 글 조각 목록, 조각 번호, 조각 안 위치, 문단 글, 글 안 위치)]."""
+def _box_hits(ps, styles=None):
+    """칸·문단 ps 안의 상자 글자 위치: [(문단 글 조각 목록, 조각 번호, 조각 안 위치, 문단 글, 글 안 위치)].
+    문단 글에서 첨자 run 의 글자는 \x00 으로 바꿔 둔다("□<sup>주</sup>신규"의 주석은 낱말이 아니다)."""
     hits = []
+    skip = scripted_ts(ps, styles)
     for p in ps:
-        slots = slots_of(own_paras(p))
+        ts = own_paras(p)
+        slots = slots_of(ts)
+        owners = [t for t in ts for _ in range(1 + len(t))]          # 조각마다 그 조각이 든 hp:t
         vals = [getattr(e, a) or "" for e, a in slots]
-        full = "".join(vals)
+        full = "".join("\x00" * len(v) if t in skip else v for t, v in zip(owners, vals))
         pos = 0
         for i, v in enumerate(vals):
             for j, ch in enumerate(v):
@@ -343,10 +363,11 @@ def _box_hits(ps):
     return hits
 
 
-def check_boxes(ps, want):
+def check_boxes(ps, want, styles=None):
     """ps 안의 상자 하나를 ☑로 바꾼다. want가 True면 상자가 하나뿐이어야 하고, 글이면 그 글 바로 앞(또는
-    바로 뒤)의 상자를 고른다. 문제가 있으면 이유(str), 바꿨으면 None."""
-    hits = _box_hits(ps)
+    바로 뒤)의 상자를 고른다. 상자와 낱말 사이의 첨자 주석("□<sup>주</sup>신규")은 건너뛴다.
+    문제가 있으면 이유(str), 바꿨으면 None."""
+    hits = _box_hits(ps, styles)
     if not hits:
         return "상자(□) 글자가 없습니다(문단 글머리표로 그린 상자는 바꿀 수 없습니다)"
     if want is True:
@@ -360,11 +381,11 @@ def check_boxes(ps, want):
         def after(h):
             rest = h[3][h[4] + 1:]
             rest = rest[:min((rest.find(b) for b in ALL_BOXES if b in rest), default=len(rest))]
-            return fold(rest).replace(" ", "").startswith(key)
+            return fold(rest.replace("\x00", "")).replace(" ", "").startswith(key)
         def before(h):
             head = h[3][:h[4]]
             cut = max(head.rfind(b) for b in ALL_BOXES)
-            return fold(head[cut + 1:]).replace(" ", "").endswith(key)
+            return fold(head[cut + 1:].replace("\x00", "")).replace(" ", "").endswith(key)
         def layout(h):        # 상자로 시작하면 "□ 예" 꼴, 상자로 끝나면 "예 □" 꼴
             text = h[3].strip()
             return "after" if text[:1] in ALL_BOXES else "before" if text[-1:] in ALL_BOXES else "either"
@@ -389,14 +410,35 @@ GUIDE_PREFIX = re.compile(r"^\s*[(（]?\s*(?:예\s*[):：)]|예시|작성\s*예|
 BLANK_CHARS = re.compile(r"[\s○●◯◎□☐■_.\-‐–—~∼～·ㆍ:：/()（）\[\]〔〕<>「」『』,년월일시분]")
 
 
+DATE_TAIL = re.compile(r"(?<=[년월일)）\s])(?:부터|까지|일간|동안|간)\s*$")
+SLOT_RE = re.compile(r"\s{2,}|_{2,}|[(（]\s*[)）]")
+
+
 def blank_like(text):
-    """빈칸과 다름없는 칸 글자인가: ○○·밑줄·'   년   월   일'·단위·(인)만 있는 칸, '예)' 같은 안내문."""
+    """빈칸과 다름없는 칸 글자인가: ○○·밑줄·'   년   월   일'·'년 월 일부터'·'( )일간'·단위·(인)만 있는 칸,
+    '예)' 같은 안내문."""
     if not text.strip() or GUIDE_PREFIX.match(text):
         return True
     t = SEAL_TAIL.sub("", GENDER_TAIL.sub("", text.strip()))
     t = UNIT_TAIL.sub("", t)
+    t = DATE_TAIL.sub("", t)
     t = re.sub(r"[Oo]{2,}", "", t)
     return not BLANK_CHARS.sub("", t)
+
+
+def keeps_label(current, new):
+    """자리(두 칸 넘는 빈칸·밑줄·빈 괄호)가 있는 칸에, 자리 밖 글자를 차례대로 그대로 둔 값을 쓰는가.
+    "증 제      호" → "증 제 2026-01 호", "성명: ____" → "성명: 홍길동" 처럼 이름표 칸 안 자리를 채울 때."""
+    if not SLOT_RE.search(current):
+        return False
+    pieces = [" ".join(x.split()) for x in SLOT_RE.split(current) if x.strip()]
+    rest = " ".join(str(new).split())
+    for piece in pieces:
+        at = rest.find(piece)
+        if at < 0:
+            return False
+        rest = rest[at + len(piece):]
+    return bool(pieces)
 
 
 class CharStyles:
@@ -414,6 +456,31 @@ class CharStyles:
             return False
         color = (cp.get("textColor") or "#000000").upper()
         return cp.find(f"{{{HH}}}italic") is not None or color not in ("#000000", "NONE", "")
+
+    def is_script(self, ref):
+        cp = self.props.get(ref)
+        return cp is not None and (cp.find(f"{{{HH}}}supscript") is not None
+                                   or cp.find(f"{{{HH}}}subscript") is not None)
+
+    def unscripted_id(self, ref):
+        """같은 글자 모양에서 위·아래첨자만 끈 짝(없으면 header 에 더한다)."""
+        key = ("noscript", ref)
+        if key in self.plain:
+            return self.plain[key]
+        import copy
+        clone = copy.deepcopy(self.props[ref])
+        for tag in ("supscript", "subscript"):
+            for el in clone.findall(f"{{{HH}}}{tag}"):
+                clone.remove(el)
+        new = str(max(int(i) for i in self.props if str(i).isdigit()) + 1)
+        clone.set("id", new)
+        holder = self.root.find(f".//{{{HH}}}charProperties")
+        holder.append(clone)
+        holder.set("itemCnt", str(len(holder.findall(f"{{{HH}}}charPr"))))
+        self.props[new] = clone
+        self.plain[key] = new
+        self.dirty = True
+        return new
 
     def plain_id(self, ref):
         if ref in self.plain:
@@ -448,6 +515,18 @@ def text_runs(ps):
 def guide_styled(ps, styles):
     runs = text_runs(ps)
     return bool(runs) and styles is not None and all(styles.is_guide(r.get("charPrIDRef")) for r in runs)
+
+
+def unscript_values(ps, styles):
+    """채운 값이 첨자 run(각주 표시 "1)" 자리 등)에 들어갔으면 첨자만 끈 글자 모양으로 바꾼다. 바꾼 run 수."""
+    n = 0
+    for p in ps:
+        for run in p.findall(Q("run")):
+            if styles.is_script(run.get("charPrIDRef")) and "".join(
+                    (t.text or "") + "".join(c.tail or "" for c in t) for t in run.findall(Q("t"))).strip():
+                run.set("charPrIDRef", styles.unscripted_id(run.get("charPrIDRef")))
+                n += 1
+    return n
 
 
 def normalize_guide(ps, styles):
@@ -491,7 +570,10 @@ def cell_notes(text):
     return notes
 
 
-def preview_labels(requests, index, geometry):
+IN_LABEL_SLOT = re.compile(r"제\s{2,}호|[(（]\s{2,}[)）]")
+
+
+def preview_labels(requests, index, geometry, styles=None):
     """Return only candidates. Never use these matches during `fill`."""
     def key(text):
         return " ".join(unicodedata.normalize("NFC", text).split())
@@ -500,6 +582,8 @@ def preview_labels(requests, index, geometry):
         raise ValueError("라벨 요청을 하나 이상 배열로 지정하세요.")
     texts = {addr: " / ".join(map(own_text, obj)) if isinstance(obj, list) else own_text(obj)
              for addr, obj in index}
+    # 첨자 주석을 뺀 글: 이름표 "신청인<sup>1)</sup>:"·"면적(m<sup>2</sup>)" 도 "신청인"·"면적(m)" 으로 찾는다
+    plain = {addr: plain_text(obj if isinstance(obj, list) else [obj], styles) for addr, obj in index}
     fillable = {addr for addr, obj in index if isinstance(obj, list) and obj}
     results = []
     for item in requests:
@@ -511,7 +595,8 @@ def preview_labels(requests, index, geometry):
         how = "exact"
         if not matches and label_key(label):
             # 띄어 쓴 라벨('성   명')·'주 소 :'·'성별(남·여)' 같은 꼴은 정규화한 키로 한 번 더 찾는다
-            matches = [addr for addr in geometry if label_key(texts[addr]) == label_key(label)]
+            matches = [addr for addr in geometry if label_key(texts[addr]) == label_key(label)
+                       or plain[addr] != texts[addr] and label_key(plain[addr]) == label_key(label)]
             how = "normalized"
         candidates = []
         for match in matches:
@@ -527,10 +612,27 @@ def preview_labels(requests, index, geometry):
                     if notes:
                         cand["notes"] = notes
                     candidates.append(cand)
-        status = ("not_found" if not matches else "ambiguous" if len(matches) > 1 or len(candidates) > 1
+        notes = []
+        if len(matches) == 1 and IN_LABEL_SLOT.search(texts[matches[0]]):
+            # 이름표 칸 안의 번호 자리(「증 제      호」): 옆 칸(사진 자리 위 빈 칸 등)이 아니라 이 칸에 쓴다
+            candidates = [{"label_address": matches[0], "address": matches[0], "current_text": texts[matches[0]],
+                           "notes": ["이름표 칸 안에 번호 자리가 있음: 이름표 글자를 그대로 두고 자리만 채운 글을 이 칸에 "
+                                     "쓴다(예: \"증 제 2026-01 호\")"]}]
+        elif len(matches) == 1 and len(candidates) > 1:
+            _t, row, _c, height, _w = geometry[matches[0]]
+            rows = [geometry[c["address"]][1] for c in candidates]
+            if height > 1 and direction == "right" and len(set(rows)) == len(rows):
+                # 여러 행에 걸친 이름표(「유효기간」 옆 「년 월 일부터」/「년 월 일까지」): 칸이 행마다 하나씩 있다
+                candidates.sort(key=lambda c: geometry[c["address"]][1])
+                notes.append(f"이름표가 {height}행에 걸쳐 칸이 {len(candidates)}개: 값이 하나면 첫 칸에, "
+                             "여럿(시작일·종료일 등)이면 차례로 각 칸에 넣는다")
+        status = ("not_found" if not matches else "ambiguous" if len(matches) > 1 or (len(candidates) > 1 and not notes)
                   else "no_target" if not candidates else "review")
         result = {"label": label, "direction": direction, "status": status,
                   "label_addresses": matches, "candidates": candidates}
+        if notes:
+            result["slots"] = "rows"
+            result["notes"] = notes
         if matches and how == "normalized":
             result["label_match"] = "normalized"
             result["label_text"] = texts[matches[0]]
@@ -581,10 +683,16 @@ def main():
                     print(f"{addr:<18} (표)")
         return
 
+    header_name = next((n for n in names if n.lower() == "contents/header.xml"), None)
+    styles = header_nsmap = None
+    if header_name:
+        header_root, header_nsmap = parse(z.read(header_name))
+        styles = CharStyles(header_root)
+
     if cmd == "preview":
         try:
             with open(sys.argv[3], encoding="utf-8-sig") as stream:
-                results = preview_labels(json.load(stream), index, geometry)
+                results = preview_labels(json.load(stream), index, geometry, styles)
         except (OSError, ValueError) as exc:
             sys.exit(str(exc))
         ok = all(r["status"] == "review" for r in results)
@@ -604,14 +712,10 @@ def main():
     if not (isinstance(overwrite, bool) or isinstance(overwrite, list)
             and all(isinstance(a, str) for a in overwrite)):
         sys.exit('overwrite는 true/false 또는 주소 목록(["S0.T1.R2.C1", ...])이어야 합니다.')
-    header_name = next((n for n in names if n.lower() == "contents/header.xml"), None)
-    styles = header_nsmap = None
-    if header_name:
-        header_root, header_nsmap = parse(z.read(header_name))
-        styles = CharStyles(header_root)
     keep_style = bool(mp.get("keep_guide_style"))
     missed = []
     normalized = []
+    unscripted = []
     for old, new in mp.get("replace", {}).items():
         cnt = 0
         for addr, obj in index:
@@ -640,13 +744,16 @@ def main():
         if isinstance(obj, list):
             current = " / ".join(own_text(p) for p in obj)
             allowed = overwrite is True or (isinstance(overwrite, list) and addr in overwrite)
-            if not (allowed or guide or blank_like(current) or current.strip() == str(text).strip()):
+            if not (allowed or guide or blank_like(current) or current.strip() == str(text).strip()
+                    or keeps_label(current, text)):
                 missed.append(f"cells: {addr} 에 이미 글자가 있음('{shown(current.strip())}'). 라벨·예시 값을 "
                               f'덮어쓰지 않게 막았습니다. 바꾸려면 "overwrite": ["{addr}"] 또는 true')
                 continue
             fill_cell(obj, text)
         else:
             set_para(obj, str(text))
+        if styles is not None and unscript_values(ps, styles):
+            unscripted.append(addr)
         if guide and not keep_style and normalize_guide(ps, styles):
             normalized.append(addr)
 
@@ -659,7 +766,7 @@ def main():
             if not (item is True or isinstance(item, str)):
                 missed.append(f"checkboxes: {addr} 의 값은 true, 상자 옆 글, 또는 그 목록이어야 합니다")
                 break
-            err = check_boxes(obj if isinstance(obj, list) else [obj], item)
+            err = check_boxes(obj if isinstance(obj, list) else [obj], item, styles)
             if err:
                 missed.append(f"checkboxes: {addr} — {err}")
             else:
@@ -709,6 +816,8 @@ def main():
     print(f"저장했습니다: {out}")
     if normalized:
         print(f"안내문 서식(색·기울임)을 검정·바로 선 글자로 바꾼 곳: {', '.join(normalized)}")
+    if unscripted:
+        print(f"첨자 자리에 쓴 값을 보통 글자로 바꾼 곳: {', '.join(unscripted)}")
     for m in missed:
         print("주의:", m)
 
