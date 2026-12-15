@@ -41,7 +41,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fill_cells_hwpx as fc
 import integrity
-from hwpx_common import blank_png, png_size, preview_text, section_names, utf8_stdio, write_package
+from hwpx_common import blank_preview_image, preview_text, section_names, utf8_stdio, write_package
 
 Q = fc.Q
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -322,8 +322,8 @@ def save(src, out, z, names, trees):
     for i, (name, data) in enumerate(files):
         if name == "Preview/PrvText.txt":
             files[i] = (name, preview_text(sections))
-        elif name.startswith("Preview/PrvImage") and name.lower().endswith(".png"):
-            files[i] = (name, blank_png(*(png_size(data) or (724, 1024))))
+        elif name.startswith("Preview/PrvImage"):
+            files[i] = (name, blank_preview_image(data) or data)
     write_package(out, files)
     integrity.guard(src, out, changed=set(trees))
 

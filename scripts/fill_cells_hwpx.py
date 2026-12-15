@@ -36,7 +36,7 @@
       exit 2로 끝낸다. 그래도 저장하려면 맨 뒤에 --allow-unmatched 를 붙인다.
       글자의 줄바꿈(\n)은 칸 문단에 한 줄씩 넣고, 문단보다 줄이 많으면 남는 줄을 마지막 문단 안에
       줄 나눔(hp:lineBreak)으로 넣는다(문단을 새로 만들지 않아 표 구조가 그대로다).
-      미리보기는 채운 글로 다시 만든다: Preview/PrvText.txt는 새 글, Preview/PrvImage.png는
+      미리보기는 채운 글로 다시 만든다: Preview/PrvText.txt는 새 글, Preview/PrvImage.*는
       같은 크기의 흰 쪽(원본 양식의 썸네일이 남지 않게). 한컴에서 다시 저장하면 그림이 새로 그려진다.
       바꾼 문단만 줄 배치 캐시(hp:linesegarray)를 지우고, 표·글상자를 품은 문단의 캐시는 둔다.
       --mask-values 를 붙이면 알림에 replace 키·문서 글자 대신 글자 수만 보인다("[가림 3자]").
@@ -53,7 +53,7 @@ import zipfile
 import zip_gate
 
 import integrity
-from hwpx_common import (XML_DECL, blank_png, fold, mask_value, png_size, preview_text, section_names,
+from hwpx_common import (XML_DECL, blank_preview_image, fold, mask_value, preview_text, section_names,
                          utf8_stdio, write_package)
 
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
@@ -702,8 +702,8 @@ def main():
     for i, (name, data) in enumerate(files):
         if name == "Preview/PrvText.txt":
             files[i] = (name, preview_text(sections))
-        elif name.startswith("Preview/PrvImage") and name.lower().endswith(".png"):
-            files[i] = (name, blank_png(*(png_size(data) or (724, 1024))))
+        elif name.startswith("Preview/PrvImage"):
+            files[i] = (name, blank_preview_image(data) or data)
     write_package(out, files)
     integrity.guard(src, out, changed=set(trees) | ({header_name} if styles is not None and styles.dirty else set()))
     print(f"저장했습니다: {out}")

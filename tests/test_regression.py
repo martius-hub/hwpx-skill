@@ -1729,6 +1729,117 @@ class Regression(unittest.TestCase):
         self.assertIn('표 rows 가 비었습니다', r.stderr)
         self.assertNotIn('Traceback', r.stderr)
 
+    def test_pii_number_patterns_from_kordoc_4_25_87(self):
+        import pii_rules
+        rules = set(pii_rules.NUMBER_IDS)
+        masked = {
+            '전화 010-34567891': '전화 010-●●●●7891',              # 구분자가 하나뿐인 휴대전화
+            '전화 02-4501299': '전화 02-●●●1299',                  # 지역번호는 이름표가 있을 때만
+            'TEL02-450-1234': 'TEL02-●●●-1234',                    # 영문 이름표에 붙은 번호
+            '전화 (+82) 10-2345-6789': '전화 (+82) 10-●●●●-6789',
+            '전화 010 - 2345 - 6789': '전화 010 - ●●●● - 6789',    # 하이픈 앞뒤 빈칸
+            '계좌 110 - 123 - 456789': '계좌 ●●● - ●●● - 456789',
+            '카드 5312 - 9275 - 9487 - 3511': '카드 5312 - ●●●● - ●●●● - 3511',
+            '사업자 220 - 81 - 62517': '사업자 220 - 81 - ●●●●●',
+            '연락처 1023456789': '연락처 10●●●●6789',              # 엑셀에서 앞 0 이 빠진 번호
+            '주민등록번호 | 101013234567': '주민등록번호 | 10101●●●●●●●',
+            '연락처010-1234-5678': '연락처010-●●●●-5678',          # 한글에 붙은 번호
+            '동의서_홍길동_010-1234-5678.pdf': '동의서_홍길동_010-●●●●-5678.pdf',
+            '여권번호 E12345678': '여권번호 E●●●●●●●●',            # 외국 여권
+            '여권번호: 123456789': '여권번호: 1●●●●●●●●',
+            '주민번호 900101 1234568': '주민번호 900101 ●●●●●●●',
+        }
+        for text, want in masked.items():
+            with self.subTest(text=text):
+                self.assertEqual(pii_rules.mask_text(text, rules)[0], want)
+        for text in ('02-4501299', '024501234', '콜센터 예산 1120000000', '관리번호 2019-141-0002',
+                     '민원여권과 관리번호 AB1234567', '국민은행 2023 - 2024 - 2025', '기간 2026-01-15 - 2026-01-20',
+                     '예산 064-1100-1131-301-210', '900101 1234568', '1592-1598'):
+            with self.subTest(text=text):
+                self.assertEqual(pii_rules.mask_text(text, rules)[1], [])
+        # 열 머리가 계좌면 붙여 쓴 번호를 주민번호가 아니라 계좌로 본다
+        self.assertEqual(pii_rules.mask_text('1101234567890', rules, header='계좌번호')[0], '●●●●●●●●●7890')
+        long_text = 'a' * 40000          # 전자우편 규칙이 글자 수의 제곱으로 느려지지 않는다
+        import time
+        t0 = time.perf_counter()
+        pii_rules.find(long_text)
+        self.assertLess(time.perf_counter() - t0, 2)
+
+    def test_pii_signature_names_and_address_column(self):
+        import pii_rules
+        rules = set(pii_rules.NUMBER_IDS) | {'name', 'address'}
+        for text, want in (('홍길동 (인)', '홍●● (인)'), ('위임인 최지우 (서명 또는 인)', '위임인 최●● (서명 또는 인)'),
+                           ('홍 길 동 ㊞', '홍 ● ● ㊞'), ('성명: 홍 길 동', '성명: 홍 ● ●'), ('서명: 김민수', '서명: 김●●'),
+                           ('동의자 박서준은 동의함', '동의자 박●●은 동의함')):
+            with self.subTest(text=text):
+                self.assertEqual(pii_rules.mask_text(text, rules)[0], want)
+        for text in ('법 정 대 리 인 (인)', '확인함 (인)', '서명 이후 김민수'):
+            with self.subTest(text=text):
+                self.assertEqual(pii_rules.mask_text(text, rules)[1], [])
+        self.assertEqual(pii_rules.mask_text('아차산로 400, 101동 202호', rules, header='주소')[0],
+                         '●●●● ●●●, ●●●● ●●●●')
+        self.assertEqual(pii_rules.mask_text('아차산로 400', rules, header='비고')[1], [])
+
+    def test_redact_tables_line_breaks_and_split_cells(self):
+        doc = self.make_spec_doc([
+            '담당 연락처 010-2345-§6789',                                           # 강제 줄 나눔
+            {'table': {'rows': [[{'text': '직원 명단', 'colspan': 4}], ['부서', '성명', '주민등록번호', '계좌번호'],   # 제목 행 + 세로 병합
+                                [{'text': '총무과', 'rowspan': 2}, '박서준', '9001011234568', '1101234567890'],
+                                ['김민수', '8505051234567', '110-123-456789']]}},
+            {'table': {'rows': [['연락처', '010-2345-\n6789'], ['주민등록번호', '900101-\n1234568'],
+                                ['전자우편', 'gildong@\nexample.kr']]}},              # 좁은 칸에서 문단이 바뀐 번호
+            {'table': {'rows': [['주민등록번호(앞)', '주민등록번호(뒤)'], ['900101', '1234568']]}},
+            {'table': {'rows': [['주민등록번호'] + list('900101-1234568')]}},           # 한 칸에 한 글자씩
+            {'table': {'rows': [['은행', '1월', '2월', '3월'], ['농협은행', '1523', '-', '2045']]}}])  # 통계표는 그대로
+        lb = self.dir / 'lb.hwpx'
+        with zipfile.ZipFile(doc) as zin, zipfile.ZipFile(lb, 'w', zipfile.ZIP_DEFLATED) as zout:
+            for info in zin.infolist():
+                data = zin.read(info.filename)
+                if info.filename.startswith('Contents/section'):
+                    data = data.replace('§'.encode('utf-8'), b'<hp:lineBreak/>')
+                zout.writestr(info, data)
+        out = self.dir / 'masked.hwpx'
+        report = json.loads(self.run_ok('redact_hwpx.py', lb, out, '--names'))
+        self.assertTrue(report['saved'], report)
+        from doc_lines import lines
+        text = '\n'.join(lines(str(out)))
+        for gone in ('2345', '1234568', '1234567', '1101234567', '110-123', 'ildong', '서준', '민수'):
+            self.assertNotIn(gone, text)
+        self.assertIn('농협은행', text)
+        for kept in ('1523', '2045'):
+            self.assertIn(kept, text)
+        with zipfile.ZipFile(out) as z:
+            sections = ''.join(z.read(n).decode('utf-8') for n in z.namelist() if n.startswith('Contents/section'))
+        self.assertIn('<hp:lineBreak', sections)                      # 서식은 그대로
+        qa = json.loads(self.run_ok('qa_hwpx.py', out, '--origin', lb))
+        self.assertTrue(qa['ok'], qa['errors'])
+
+    def test_redact_blanks_jpeg_preview_image(self):
+        import struct
+        doc = self.make_spec_doc(['담당 010-1234-5678'])
+        jpeg = (b'\xff\xd8\xff\xe0' + struct.pack('>H', 16) + b'JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00'
+                + b'\xff\xc0' + struct.pack('>HBHHB', 11, 8, 1024, 724, 1) + b'\x01\x11\x00' + b'\xff\xd9')
+        with_prv = self.dir / 'prv.hwpx'
+        with zipfile.ZipFile(doc) as zin, zipfile.ZipFile(with_prv, 'w', zipfile.ZIP_DEFLATED) as zout:
+            for info in zin.infolist():
+                zout.writestr(info, zin.read(info.filename))
+            zout.writestr('Preview/PrvImage.jpg', jpeg)
+        out = self.dir / 'masked.hwpx'
+        report = json.loads(self.run_ok('redact_hwpx.py', with_prv, out))
+        self.assertTrue(report['saved'], report)
+        with zipfile.ZipFile(out) as z:
+            self.assertEqual(png_size(z.read('Preview/PrvImage.jpg')), (724, 1024))   # 같은 크기의 흰 그림
+        unknown = self.dir / 'unknown.hwpx'
+        with zipfile.ZipFile(doc) as zin, zipfile.ZipFile(unknown, 'w', zipfile.ZIP_DEFLATED) as zout:
+            for info in zin.infolist():
+                zout.writestr(info, zin.read(info.filename))
+            zout.writestr('Preview/PrvImage.tif', b'II*\x00not an image we know')
+        out2 = self.dir / 'masked2.hwpx'
+        result = run('redact_hwpx.py', unknown, out2)
+        self.assertEqual(result.returncode, 2, result.stdout)             # 모르는 형식은 미검사
+        self.assertFalse(out2.exists())
+        self.assertIn('Preview/PrvImage.tif', json.loads(result.stdout)['unchecked'])
+
     def test_redact_masks_stale_preview_text(self):
         doc = self.make_spec_doc(['개인정보 없는 본문'])
         stale = self.dir / 'stale.hwpx'

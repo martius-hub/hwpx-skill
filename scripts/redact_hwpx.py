@@ -18,10 +18,15 @@ crn 법인등록번호("법인(등록)번호" 이름표 옆, 검증 숫자)는 �
   카드는 가운데 8자리, 계좌는 끝 묶음 앞, 사업자번호는 뒤 5자리를 가린다.
 - 본문·표 칸·글상자·머리말·꼬리말·각주·메모의 글, 문단 밖 글(문서 정보 등), 모든 속성값
   (누름틀 안내문, 하이퍼링크 주소 등)을 본다. run이 갈라 놓은 번호도 문단 글을 이어서 찾는다.
+- 표는 병합을 센 실제 열의 머리(제목 행·두 줄 머리·세로 병합을 건너뛴)를 문맥으로 본다. 좁은 칸에서 줄이 바뀐
+  번호(900101-⏎1234568, 010-2345-⏎6789), 칸을 나눠 적은 번호(주민등록번호(앞) | (뒤)), 한 칸에 한 글자씩 적은
+  별지 서식 번호도 칸 글을 이어 찾는다.
 - 저장한 뒤 결과를 다시 읽어 같은 규칙으로 검사한다. 남은 번호가 있으면 결과 파일을 지우고
-  exit 2. 미리보기 글·그림은 새로 만든다.
+  exit 2. 미리보기 글은 새로 만들고, 미리보기 그림(PNG·JPEG·GIF·BMP)은 같은 크기의 흰 그림으로 바꾼다.
+  형식을 모르는 미리보기 그림이 있으면 저장하지 않고 exit 2.
 - 그림 속 글자는 가리지 못한다(결과의 images 수를 보고 사람이 확인한다).
-- 규칙은 kordoc(MIT) src/redact-rules.ts·src/redact-name-address.ts, 동작은 src/redact-hwpx.ts를 간추려 옮겼다.
+- 규칙은 kordoc(MIT) src/redact-rules.ts·src/redact-name-address.ts, 표 문맥은 src/redact-table.ts·
+  src/redact-cells.ts, 동작은 src/redact-hwpx.ts를 간추려 옮겼다(v4.25.88 기준).
 """
 import json
 import os
@@ -29,70 +34,90 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-from hwpx_common import utf8_stdio
+from hwpx_common import PREVIEW_CONTROL_TEXT, blank_preview_image, utf8_stdio
 from hwpx_edit import Package, Q, local, own_ts, text_map
 import pii_rules
+import pii_table
 
 
 def _shown(text, s, e):
     return text[max(0, s - 8):s] + "[" + text[s:e] + "]" + text[e:e + 8]
 
 
-def cell_contexts(root, rules):
-    """표 칸 문단마다 (왼쪽 칸 글, 오른쪽 칸 글, 열 머리칸 글 또는 None(첫 행)). 이름·주소 규칙이 "성명 | 홍길동",
-    머리칸 "성명" 아래 칸, 결재란 "주무관 | 김서준" 같은 칸 문맥을 본다."""
-    if not rules or not set(rules) & set(pii_rules.NAME_IDS):
-        return {}
+def _cell_paras(tc):
+    sub = tc.find(Q("subList"))
+    return [] if sub is None else sub.findall(Q("p"))
 
-    def paras(tc):
-        sub = tc.find(Q("subList"))
-        return [] if sub is None else sub.findall(Q("p"))
 
-    def text(tc):
-        return " ".join(text_map(p, display=False)[0] for p in paras(tc)).replace("|", " ").strip()
+def _para_text(p):
+    """문단 글, 글자마다의 자리(text_map과 같다), 강제 줄 나눔 자리(가상 구분자)."""
+    text, locs = text_map(p, display=False)
+    gaps, k = [], 0
+    for t in own_ts(p):
+        k += len(t.text or "")
+        for child in t:
+            ch = PREVIEW_CONTROL_TEXT.get(local(child.tag), "")
+            if local(child.tag) == "lineBreak":
+                gaps += range(k, k + len(ch))
+            k += len(ch) + len(child.tail or "")
+    return text, locs, gaps
 
-    ctx = {}
+
+def _cell_text(tc):
+    """칸 글(문단 사이는 빈칸 한 글자), 자리, 가상 구분자(문단 사이·강제 줄 나눔) 자리."""
+    text, locs, gaps = "", [], []
+    for i, p in enumerate(_cell_paras(tc)):
+        if i:
+            gaps.append(len(text))
+            text += " "
+            locs.append(None)
+        t, lc, g = _para_text(p)
+        gaps += [len(text) + x for x in g]
+        text += t
+        locs += lc
+    return text, locs, gaps
+
+
+def table_rows(root):
+    """표마다 행마다 [(칸, 열 머리 글 또는 None)]. 머리는 pii_table.heading_tracker가 정한다(병합·제목 행·두 줄 머리)."""
+    out = []
     for tbl in root.iter(Q("tbl")):
-        rows = tbl.findall(Q("tr"))
-        first = {}
-        for tc in rows[0].findall(Q("tc")) if rows else []:
-            a, sp = tc.find(Q("cellAddr")), tc.find(Q("cellSpan"))
-            c0 = int(a.get("colAddr", 0)) if a is not None else 0
-            for dc in range(int(sp.get("colSpan", 1)) if sp is not None else 1):
-                first[c0 + dc] = tc
-        for ri, tr in enumerate(rows):
+        track = pii_table.heading_tracker()
+        for tr in tbl.findall(Q("tr")):
             tcs = tr.findall(Q("tc"))
+            grid = []
             for i, tc in enumerate(tcs):
-                a = tc.find(Q("cellAddr"))
+                a, sp = tc.find(Q("cellAddr")), tc.find(Q("cellSpan"))
                 col = int(a.get("colAddr", i)) if a is not None else i
-                head = first.get(col)
-                header = None if ri == 0 or head is None or head is tc else text(head)
-                left = text(tcs[i - 1]) if i else ""
-                right = text(tcs[i + 1]) if i + 1 < len(tcs) else ""
-                for p in paras(tc):
-                    ctx[p] = (left, right, header)
+                span = int(sp.get("colSpan", 1)) if sp is not None else 1
+                down = int(sp.get("rowSpan", 1)) if sp is not None else 1
+                text = " ".join(text_map(p, display=False)[0] for p in _cell_paras(tc)).replace("|", " ").strip()
+                grid.append((col, span, down, text))
+            heads = track(grid)
+            out.append([(tc, heads[i], grid[i][3]) for i, tc in enumerate(tcs)])
+    return out
+
+
+def cell_contexts(rows):
+    """표 칸 문단마다 (왼쪽 칸 글, 오른쪽 칸 글, 열 머리 글 또는 None). 이름 규칙의 "성명 | 홍길동", 머리칸 "성명" 아래 칸,
+    결재란 "주무관 | 김서준"과, 열 머리로만 걸리는 번호("계좌번호" 열 아래 붙여 쓴 번호)가 칸 문맥을 본다."""
+    ctx = {}
+    for row in rows:
+        for i, (tc, header, _t) in enumerate(row):
+            left = row[i - 1][2] if i else ""
+            right = row[i + 1][2] if i + 1 < len(row) else ""
+            for p in _cell_paras(tc):
+                ctx[p] = (left, right, header)
     return ctx
 
 
-def redact_paragraph(p, rules, mask, found, entry, ctx=None):
-    text, locs = text_map(p, display=False)
-    if ctx:
-        left, right, header = ctx
-        pre, post = (left + " | ") if left else "", (" | " + right) if right else ""
-        joined, joined_hits = pii_rules.mask_text(pre + text + post, rules, mask, header,
-                                                  limit=(len(pre), len(pre) + len(text)))
-        masked = joined[len(pre):len(pre) + len(text)]
-        hits = [(s - len(pre), e - len(pre), rid, label, sp) for s, e, rid, label, sp in joined_hits]
-        hits = [(max(s, 0), min(e, len(text)), rid, label, sp) for s, e, rid, label, sp in hits]
-    else:
-        masked, hits = pii_rules.mask_text(text, rules, mask)
-    if not hits:
-        return False
+def _apply(text, locs, pos, mask):
+    """글자 자리 pos(글 기준)를 가림 글자로 바꾼다. 자리가 없는 글자(인라인 컨트롤·가상 구분자)는 건너뛴다."""
     edits = {}
-    for i, (a, b) in enumerate(zip(text, masked)):
-        if a != b and locs[i] is not None:
+    for i in pos:
+        if locs[i] is not None and text[i] != mask:
             owner, kind, idx = locs[i]
-            edits.setdefault((owner, kind if kind == "text" else id(kind[1])), [owner, kind, {}])[2][idx] = b
+            edits.setdefault((owner, kind if kind == "text" else id(kind[1])), [owner, kind, {}])[2][idx] = mask
     for owner, kind, chars in edits.values():
         target = owner if kind == "text" else kind[1]
         attr = "text" if kind == "text" else "tail"
@@ -100,18 +125,80 @@ def redact_paragraph(p, rules, mask, found, entry, ctx=None):
         for idx, ch in chars.items():
             s[idx] = ch
         setattr(target, attr, "".join(s))
-    for s, e, rid, label, _span in hits:
-        found.append({"rule": rid, "label": label, "entry": entry, "before": _shown(text, s, e),
-                      "after": _shown(masked, s, e)})
-    return True
+    return bool(edits)
+
+
+def _record(found, entry, text, pos, rid, label, mask, where=None):
+    s, e = min(pos), max(pos) + 1
+    masked = "".join(mask if i in set(pos) else ch for i, ch in enumerate(text))
+    item = {"rule": rid, "label": label, "entry": entry, "before": _shown(text, s, e), "after": _shown(masked, s, e)}
+    if where:
+        item["where"] = where
+    found.append(item)
+
+
+def redact_paragraph(p, rules, mask, found, entry, ctx=None):
+    text, locs = text_map(p, display=False)
+    if ctx:
+        left, right, header = ctx
+        pre, post = (left + " | ") if left else "", (" | " + right) if right else ""
+        joined = pre + text + post
+        hits = pii_rules.find(joined, rules, header)
+        hits = [h for h in hits if all(len(pre) <= s and e <= len(pre) + len(text) for s, e in h[4])]
+        hits = [(h[2], h[3], [i - len(pre) for i in pii_rules.positions(joined, h)]) for h in hits]
+    else:
+        hits = [(h[2], h[3], pii_rules.positions(text, h)) for h in pii_rules.find(text, rules)]
+    changed = False
+    for rid, label, pos in hits:
+        if pos and _apply(text, locs, pos, mask):
+            changed = True
+            _record(found, entry, text, pos, rid, label, mask)
+    return changed
 
 
 def redact_tree(root, rules, mask, found, entry):
-    """문단 글, 문단 밖 글, 속성값을 가린다. 바꿨으면 True."""
+    """문단 글, 문단·칸을 넘는 번호, 문단 밖 글, 속성값을 가린다. 바꿨으면 True."""
     changed = False
-    ctx = cell_contexts(root, rules)
+    rules_set = set(rules) if rules is not None else set(pii_rules.NUMBER_IDS)
+    rows = table_rows(root)
+    ctx = cell_contexts(rows)
     for p in root.iter(Q("p")):
         changed |= redact_paragraph(p, rules, mask, found, entry, ctx.get(p))
+    # 줄이 바뀐 번호: 표 칸은 칸 글 전체(문단 사이·강제 줄 나눔), 표 밖 문단은 강제 줄 나눔
+    in_cells = set(ctx)
+    for row in rows:
+        for i, (tc, header, _t) in enumerate(row):
+            text, locs, gaps = _cell_text(tc)
+            left = row[i - 1][2] if i else ""
+            for rid, label, pos in pii_table.broken_hits(text, gaps, left, header, rules_set):
+                if _apply(text, locs, pos, mask):
+                    changed = True
+                    _record(found, entry, text, pos, rid, label, mask, "cell")
+    for p in root.iter(Q("p")):
+        if p in in_cells:
+            continue
+        text, locs, gaps = _para_text(p)
+        for rid, label, pos in pii_table.broken_hits(text, gaps, "", None, rules_set) if gaps else []:
+            if _apply(text, locs, pos, mask):
+                changed = True
+                _record(found, entry, text, pos, rid, label, mask)
+    # 칸을 넘는 번호: 한 행의 칸 글을 이어 본다("주민등록번호 | 900101 | 1234568", 한 칸에 한 글자씩 적은 서식)
+    for row in rows:
+        parts = [_cell_text(tc) for tc, _h, _t in row]
+        texts = [t for t, _l, _g in parts]
+        starts, k = [], 0
+        for t in texts:
+            starts.append(k)
+            k += len(t) + 1
+        joined = " ".join(texts)
+        for rid, label, pos in pii_table.cross_cell_hits(texts, [h for _tc, h, _t in row], rules_set):
+            done = False
+            for ci, (t, locs, _g) in enumerate(parts):
+                mine = [x - starts[ci] for x in pos if starts[ci] <= x < starts[ci] + len(t)]
+                done |= bool(mine) and _apply(t, locs, mine, mask)
+            if done:
+                changed = True
+                _record(found, entry, joined, pos, rid, label, mask, "row")
     in_t = set()
     for t in root.iter(Q("t")):
         in_t.update(t.iter())
@@ -212,14 +299,32 @@ def main():
                 pkg.put(name, new)
                 found += [{"rule": h[2], "label": h[3], "entry": name, "where": "text",
                            "before": _shown(text, h[0], h[1]), "after": _shown(new, h[0], h[1])} for h in hits]
+    # 미리보기 그림(첫 쪽 그림)은 본문을 가려도 이름·번호가 그대로 보인다: 형식(PNG·JPEG·GIF·BMP)과 상관없이
+    # 같은 크기의 흰 그림으로 바꾼다. 형식을 모르면 검사하지 못한 것으로 보고 저장하지 않는다(exit 2).
+    unchecked = []
+    for name in [n for n in pkg.names if n.startswith("Preview/PrvImage")]:
+        data = pkg.read(name)
+        blank = blank_preview_image(data) if data else data
+        if blank is None:
+            unchecked.append(name)
+        elif blank != data:
+            pkg.put(name, blank)
     images = sum(1 for n in pkg.names if n.startswith("BinData/"))
     report = {"input": args[0], "masked": len(found), "found": found, "images": images}
     if images:
         report["note"] = f"그림 {images}개 안의 글자는 가리지 못했습니다. 그림을 눈으로 확인하세요."
+    if unchecked:
+        report["unchecked"] = unchecked
+        report["error"] = ("형식을 모르는 미리보기 그림이 있어 가리지 못했습니다(첫 쪽 그림에 개인정보가 보일 수 있음). "
+                           "한글에서 열어 다시 저장한 뒤 실행하세요.")
     if dry:
         report["dry_run"] = True
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
+    if unchecked:
+        report["saved"] = False
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 2
     out = args[1]
     pkg.text_only = set(pkg.sections())     # 글자만 바꾼다: 저장 뒤 태그 순서가 원본과 같은지 본다
     pkg.text_attrs = False                  # (하이퍼링크 주소 같은 속성값은 가릴 수 있다)

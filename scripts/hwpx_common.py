@@ -305,6 +305,50 @@ def png_size(data):
     return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
 
 
+def image_size(data):
+    """PNG·JPEG·GIF·BMP 머리에서 (너비, 높이). 모르는 형식이면 None."""
+    import struct
+    size = png_size(data)
+    if size:
+        return size
+    if data[:3] == b"\xff\xd8\xff":
+        o = 2
+        while o + 9 <= len(data) and data[o] == 0xFF:
+            m = data[o + 1]
+            if m == 0xFF:
+                o += 1
+                continue
+            if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):       # 프레임 머리(SOF)
+                h, w = struct.unpack(">HH", data[o + 5:o + 9])
+                return w, h
+            if m == 0xDA:
+                break
+            o += 2 + struct.unpack(">H", data[o + 2:o + 4])[0]
+        return None
+    if data[:3] == b"GIF" and len(data) >= 10:
+        return struct.unpack("<HH", data[6:10])
+    if data[:2] == b"BM" and len(data) >= 26:
+        w, h = struct.unpack("<ii", data[18:26])
+        return abs(w), abs(h)
+    return None
+
+
+def blank_preview_image(data):
+    """미리보기 그림(Preview/PrvImage.*)을 같은 크기의 흰 그림으로. PNG·JPEG·GIF는 흰 PNG를 쓰고(한컴은 내용으로
+    형식을 읽는다), BMP는 머리를 두고 화소만 흰색으로 채운다. 형식을 모르면 None."""
+    size = image_size(data)
+    if size is None:
+        return None
+    if data[:2] == b"BM":
+        out = bytearray(data)
+        offset = int.from_bytes(data[10:14], "little")
+        if 0 < offset < len(out):
+            out[offset:] = b"\xff" * (len(out) - offset)
+        return bytes(out)
+    w, h = size
+    return blank_png(w, h) if 0 < w <= 8192 and 0 < h <= 8192 else blank_png(1, 1)
+
+
 def blank_png(width=724, height=1024):
     """흰 바탕 PNG(표준 라이브러리만). 한컴 미리보기 그림 자리에 쓴다."""
     import struct
