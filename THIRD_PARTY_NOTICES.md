@@ -131,7 +131,38 @@ contact details replaced by `○○` placeholders, and the 붙임 value in `gian
 `scripts/rhwp_render.mjs` loads this font in `pages.html` with `@font-face` and adds `RHWP Public Batang` to the
 serif font lists of rhwp's page SVGs, right after the Batang names, so pages are drawn with a Batang-compatible
 face where Batang is not installed. It also adds it at the end of the sans-serif lists, before the emoji fonts,
-for symbols Pretendard lacks. Only the Regular face is bundled; the Gungsuh faces are not.
+for symbols Pretendard lacks. Only the Regular face is bundled; the Gungsuh faces are not. rhwp's own font lists
+for 궁서 also name Batang, so 궁서 text gets the same face (Batang shapes at rhwp's 궁서 positions).
+
+`Batang` is a Reserved Font Name of the original; the renamed `RHWP Public Batang` is kept as rhwp distributes it and
+must not be renamed back.
+
+## RHWP Old Hangul (Adobe Source Han Serif K subset)
+
+- Name: RHWP Old Hangul (Regular) — 옛한글 자모·합자 대체 글꼴
+- License: OFL-1.1, with Reserved Font Name 'Source'
+- Copyright notice: © 2017-2024 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. (the font's name
+  table); the retained license text reads "Copyright 2017-2022 Adobe"
+- Source: Adobe Source Han Serif K (https://github.com/adobe-fonts/source-han-serif), subset and renamed by
+  edwardkim/rhwp: https://github.com/edwardkim/rhwp/blob/c200afa55c4a8f27ba8ea7530d95bb05f072fd68/assets/fonts/RHWPOldHangul-Regular.woff2
+- Retained license text: [`scripts/vendor/fonts/SourceHanSerifK-OFL.txt`](scripts/vendor/fonts/SourceHanSerifK-OFL.txt)
+
+**Copied unmodified**:
+
+- `scripts/vendor/fonts/RHWPOldHangul-Regular.woff2` — byte-identical with rhwp's
+  `assets/fonts/RHWPOldHangul-Regular.woff2` (sha256
+  `1a45a61e9a320c1bc62ca1401f7b23ceffffe8133dc2a9650ad4e12524f8dcab`, the value listed for it in
+  `scripts/vendor/rhwp/notices/assets/fonts/licenses/font-notices.json`, which records it as "Subset renamed; source
+  copyright and OFL retained"). rhwp renamed the family, full, PostScript and CFF face names to `RHWP Old Hangul`
+  because `Source` is reserved; that name is kept. CFF outlines, 2,215 glyphs: conjoining jamo U+1100–11FF,
+  U+A960–A97F and U+D7B0–D7FF with the GSUB/GPOS that compose them, no modern precomposed syllables.
+- `scripts/vendor/fonts/SourceHanSerifK-OFL.txt` — rhwp's `assets/fonts/licenses/SourceHanSerifK-OFL.txt`
+  (identical to the copy under `scripts/vendor/rhwp/notices/`).
+
+rhwp's page SVGs already put `RHWP Old Hangul` first in the font list of every glyph that holds old Hangul jamo;
+`scripts/rhwp_render.mjs` loads this file for that name in `pages.html` with `@font-face`, and `scripts/render_hwpx.py`
+unpacks it to an OTF for the resvg route. Without it those glyphs fell back to whatever font had the jamo
+(Unifont on the test machine) and were drawn as loose letters instead of composed syllables.
 
 ## Pretendard (orioncactus/pretendard)
 
