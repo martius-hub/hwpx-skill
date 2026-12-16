@@ -119,7 +119,7 @@ def _font_cache_dir() -> Path:
 
 
 def _resvg_font_files() -> tuple[list[str], str | None]:
-    """TTF copies of the bundled WOFF2 fonts (resvg cannot read WOFF2), and a warning if unavailable.
+    """TTF/OTF copies of the bundled WOFF2 fonts (resvg cannot read WOFF2), and a warning if unavailable.
 
     The copies are made once with fontTools (`pip install fonttools[woff]`) and kept in the
     font cache, named by the WOFF2's SHA-256 so a changed font is unpacked again.
@@ -130,8 +130,11 @@ def _resvg_font_files() -> tuple[list[str], str | None]:
     cache = _font_cache_dir()
     files = []
     for font in bundled:
-        digest = hashlib.sha256(font.read_bytes()).hexdigest()[:16]
-        target = cache / f"{font.stem}-{digest}.ttf"
+        data = font.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()[:16]
+        # WOFF2 header bytes 4-8 hold the sfnt flavor: "OTTO" means CFF outlines (RHWP Old Hangul).
+        suffix = ".otf" if data[4:8] == b"OTTO" else ".ttf"
+        target = cache / f"{font.stem}-{digest}{suffix}"
         if not target.is_file():
             try:
                 from fontTools.ttLib import TTFont
@@ -225,7 +228,8 @@ VENDOR_HINT = ("scripts/vendor가 없습니다(가벼운 클론). 저장소 폴�
                "`git sparse-checkout add scripts/vendor`로 받으세요")
 BUNDLED_FONTS = tuple(Path(__file__).resolve().parent / "vendor" / "fonts" / name
                       for name in ("RHWPPublicBatang-Regular.woff2", "Pretendard-Regular.woff2",
-                                   "Pretendard-Bold.woff2", "NanumMyeongjo-Bold.woff2"))
+                                   "Pretendard-Bold.woff2", "NanumMyeongjo-Bold.woff2",
+                                   "RHWPOldHangul-Regular.woff2"))
 
 
 def _font_warning() -> str | None:

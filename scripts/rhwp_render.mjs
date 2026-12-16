@@ -17,16 +17,20 @@ const scriptDir = path.dirname(url.fileURLToPath(import.meta.url));
 // Bundled OFL fonts (scripts/vendor/fonts, THIRD_PARTY_NOTICES.md): a 바탕
 // substitute for serif stacks (Regular only; no open 바탕 Bold exists, so bold
 // serif text gets 나눔명조 Bold) and Pretendard (Regular and Bold), already named
-// in rhwp's sans stacks. rhwp lays out and positions every glyph itself, so
-// these change only how glyphs look, never line or page breaks.
+// in rhwp's sans stacks, plus RHWP Old Hangul (옛한글 자모, a renamed Source Han
+// Serif K subset) that rhwp already puts first in the list of every glyph with
+// old Hangul jamo. rhwp lays out and positions every glyph itself, so these
+// change only how glyphs look, never line or page breaks.
 const PUBLIC_BATANG = "RHWP Public Batang";
 const PRETENDARD = "Pretendard";
 const SERIF_BOLD = "NanumMyeongjo";
+const OLD_HANGUL = "RHWP Old Hangul";
 const BUNDLED_FONTS = [
   [PUBLIC_BATANG, path.join(scriptDir, "vendor", "fonts", "RHWPPublicBatang-Regular.woff2")],
   [PRETENDARD, path.join(scriptDir, "vendor", "fonts", "Pretendard-Regular.woff2")],
   [PRETENDARD, path.join(scriptDir, "vendor", "fonts", "Pretendard-Bold.woff2"), 700],
   [SERIF_BOLD, path.join(scriptDir, "vendor", "fonts", "NanumMyeongjo-Bold.woff2"), 700],
+  [OLD_HANGUL, path.join(scriptDir, "vendor", "fonts", "RHWPOldHangul-Regular.woff2")],
 ];
 const BATANG_NAMES = new Set(["Batang", "바탕", "Haansoft Batang", "BatangChe", "바탕체"]);
 const quoted = (family) => `&apos;${family}&apos;`;
@@ -49,14 +53,18 @@ function addToStack(whole, stack, families, bold) {
   const bare = () => names.map((name) => name.trim().replace(/^(&apos;|'|&quot;)|(&apos;|'|&quot;)$/g, ""));
   const generic = bare()[names.length - 1];
   const before = (pattern) => {
-    const index = bare().findIndex((name, at) => at > 0 && pattern.test(name));
+    const first = bare()[0] === OLD_HANGUL ? 1 : 0;
+    const index = bare().findIndex((name, at) => at > first && pattern.test(name));
     return index < 0 ? names.length - 1 : index;
   };
   if (generic === "serif" && families.has(PUBLIC_BATANG) && !bare().includes(PUBLIC_BATANG)) {
-    // Index 0 is the requested face itself (바탕, 함초롬바탕, ...).
+    // The requested face itself (바탕, 함초롬바탕, ...) is first, or second after
+    // the RHWP Old Hangul that rhwp puts before it for old Hangul glyphs.
+    const first = bare()[0] === OLD_HANGUL ? 1 : 0;
     let at = -1;
     for (const [index, name] of bare().entries()) {
-      if (index > 0 && /^(Nanum|Apple|Noto|HCR |함초롬|RHWP|Segoe UI Emoji)/.test(name)) break;
+      if (index <= first) continue;
+      if (/^(Nanum|Apple|Noto|HCR |함초롬|RHWP|Segoe UI Emoji)/.test(name)) break;
       if (BATANG_NAMES.has(name)) at = index;
     }
     const index = at < 0 ? before(/^(Noto|HCR |RHWP|Segoe UI Emoji)/) : at + 1;

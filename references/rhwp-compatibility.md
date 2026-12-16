@@ -20,7 +20,7 @@
 
 - 0.9.2의 SVG는 글꼴 목록 끝(일반 `serif`/`sans-serif` 앞)에 `Segoe UI Emoji`·`Noto Emoji`·`Noto Color Emoji`를 넣고, 숫자에는 `textLength`를 붙인다.
 - 목록의 한국어 글꼴이 하나도 없으면 Chromium이 숫자와 `▶` 같은 기호를 컬러 이모지 글꼴에서 가져와, PNG에서 숫자가 가늘게 찌그러지고 `▶`가 색 아이콘으로 보인다. 문서 오류가 아니다.
-- 이제는 아래 [번들 글꼴](#번들-글꼴-rhwp-public-batangpretendard나눔명조-bold)이 바탕·고딕 계열 목록에 모두 들어가므로 저장소의 `scripts/vendor/fonts/`가 있으면 생기지 않는다.
+- 이제는 아래 [번들 글꼴](#번들-글꼴-rhwp-public-batangpretendard나눔명조-boldrhwp-old-hangul)이 바탕·고딕 계열 목록에 모두 들어가므로 저장소의 `scripts/vendor/fonts/`가 있으면 생기지 않는다.
 - 번들 글꼴을 지운 설치에서 이런 글꼴이 하나도 없으면 `render_hwpx.py` 결과의 `warnings`에 안내가 나온다. 리눅스에서는 `fonts-noto-cjk`(Debian·Ubuntu)를 설치하면 맞게 그려진다. `fonts-nanum`은 설치 이름(`NanumMyeongjo`)이 목록의 이름(`Nanum Myeongjo`)과 달라 도움이 되지 않는다.
 - 쪽 수·쪽 나눔은 rhwp 자체 글꼴 치수로 계산하므로 글꼴 설치와 상관없다.
 
@@ -35,11 +35,11 @@
 - **긴 문단 뒤에 쪽이 나뉘지 않는다.** 0.7.12는 다섯 줄 이상인 문단 뒤에서 쪽을 넘겼다(`page_review.py` 설명 참고). 0.9.2는 같은 입력을 한 쪽에 그린다.
 - **글자 뒤 글자처럼 취급 표가 두 번 그려지던 문제가 없어졌다.** `yoyak.py --sample`의 결재선 표(기관명 글자 뒤에 붙여 배분 정렬로 벌린 표)를 0.7.12는 위아래로 두 번 그렸다. 0.9.2는 한 번만, 기관명 오른쪽 끝에 그린다(yoyak이 의도한 배치).
 
-## 번들 글꼴: RHWP Public Batang·Pretendard·나눔명조 Bold
+## 번들 글꼴: RHWP Public Batang·Pretendard·나눔명조 Bold·RHWP Old Hangul
 
-2026-12-13에 Pretendard Bold·나눔명조 Bold를 더했다.
+2026-12-13에 Pretendard Bold·나눔명조 Bold를, 2026-12-16에 RHWP Old Hangul을 더했다.
 
-공식 npm `@rhwp/core`에는 글꼴 파일이 없다. rhwp 안에는 `RHWP Public Batang`(googlefonts/batang의 바탕 메트릭 호환 OFL 글꼴을 이름만 바꾼 것) 대체 규칙이 있지만 SVG의 글꼴 목록에는 이 이름이 나오지 않고, 고딕 목록에 든 `Pretendard`도 설치돼 있어야 쓰인다. 그래서 저장소가 rhwp 원본의 글꼴 파일 네 개를 `scripts/vendor/fonts/`에 둔다(SHA-256은 `notices/`의 `font-notices.json`과 같다).
+공식 npm `@rhwp/core`에는 글꼴 파일이 없다. rhwp 안에는 `RHWP Public Batang`(googlefonts/batang의 바탕 메트릭 호환 OFL 글꼴을 이름만 바꾼 것) 대체 규칙이 있지만 SVG의 글꼴 목록에는 이 이름이 나오지 않고, 고딕 목록에 든 `Pretendard`도 설치돼 있어야 쓰인다. 그래서 저장소가 rhwp 원본의 글꼴 파일 다섯 개를 `scripts/vendor/fonts/`에 둔다(SHA-256은 `notices/`의 `font-notices.json`과 같다).
 
 | 파일 | 크기 | 쓰이는 곳 |
 |---|---|---|
@@ -47,6 +47,7 @@
 | `Pretendard-Regular.woff2` | 765,892바이트 | 고딕 계열(끝이 `sans-serif`) 목록에 rhwp가 이미 적어 둔 `Pretendard` 자리(맑은 고딕·Noto Sans CJK KR 뒤) |
 | `Pretendard-Bold.woff2` | 791,156바이트 | 같은 `Pretendard` 자리의 굵은 글자(`font-weight="bold"`) |
 | `NanumMyeongjo-Bold.woff2` | 608,768바이트 | 굵은(`font-weight="bold"`) 바탕 계열 목록에서 `RHWP Public Batang` 바로 앞(`NanumMyeongjo`). 보통 굵기 목록에는 넣지 않는다 |
+| `RHWPOldHangul-Regular.woff2` | 239,732바이트 | 옛한글 자모가 든 글자의 목록 맨 앞에 rhwp가 이미 적어 둔 `RHWP Old Hangul` 자리(목록은 고치지 않고 파일만 댄다). Source Han Serif K의 옛한글 부분(첫가끝 자모와 합자 규칙, 현대 완성형 음절은 없음) |
 
 **쓰는 방식**
 
@@ -54,6 +55,8 @@
 - 실제 바탕·맑은 고딕이 설치된 컴퓨터(한국어 Windows 등)에서는 그 글꼴이 먼저 쓰인다. 함초롬바탕·한컴바탕처럼 목록에 바탕이 든 명조 계열도 마찬가지다.
 - 파일 주소는 절대 경로라 `pages.html`을 다른 컴퓨터로 옮기면 목록의 다음 글꼴로 그려진다.
 - `render.json`의 `bundled_fonts`에 쓴 글꼴 이름이 남는다.
+- 궁서: rhwp의 궁서 목록에도 `Batang`·`바탕`이 들어 있어 그 뒤에 `RHWP Public Batang`이 들어간다. 궁서가 설치되지 않은 컴퓨터에서 궁서 글자는 바탕 모양으로 그려진다(위치는 rhwp가 궁서 기준으로 정한다). rhwp 원저장소는 궁서 대체로 고운바탕을 쓰지만 저장소에는 넣지 않았다.
+- 옛한글: `나랏 말ᄊᆞ미`·`ᄒᆞᆫ글`처럼 첫가끝 자모로 적은 글자는 RHWP Old Hangul의 합자 규칙으로 한 음절로 모여 그려진다. 이 글꼴이 없을 때는 자모를 가진 다른 글꼴(시험 컴퓨터에서는 Unifont)로 낱자가 흩어져 그려졌다. Chromium·resvg 두 경로 모두 확인했다. 방점(U+302E·302F)은 이 글꼴에 없어 다음 글꼴로 그린다.
 
 **쪽 배치에 주는 영향**
 
@@ -70,7 +73,7 @@
 **넣지 않은 글꼴**
 
 - rhwp의 Noto Sans KR은 `※`·`「」`이 빠진 부분 글꼴이라 고딕 대체로 쓰지 않았다.
-- 궁서와 영문 메트릭 호환 글꼴(Carlito·Caladea·Arimo·Tinos·Cousine)은 넣지 않았다. 위치가 고정이라 효과가 글자 모양뿐인데 크기가 크기 때문이다.
+- 궁서 대체 글꼴(rhwp의 고운바탕)과 영문 메트릭 호환 글꼴(Carlito·Caladea·Arimo·Tinos·Cousine)은 넣지 않았다. 위치가 고정이라 효과가 글자 모양뿐인데 크기가 크기 때문이다.
 
 ## Chromium 없이 PNG: resvg 경로
 
@@ -78,7 +81,7 @@
 
 - Chrome·Edge가 없거나 그 경로(PDF 출력, `pdftoppm`/PyMuPDF 변환)가 실패하면 `render_hwpx.py`가 rhwp의 쪽 SVG를 resvg-py로 바로 PNG로 바꾼다(긴 변 1600px, `page-001.png`…).
 - `render.json`에는 `image_engine: "resvg"`와 앞 경로가 멈춘 이유 `image_fallback`이 남고, PDF(`document.pdf`·`pdf_sha256`)는 없다.
-- resvg는 WOFF2를 읽지 못하므로 번들 글꼴 네 개를 fonttools(`fonttools[woff]`)로 TTF로 풀어 글꼴 캐시(`HWPX_FONT_CACHE`, 기본 Linux·macOS `~/.cache/hwpx-skill/fonts`, Windows `%LOCALAPPDATA%\hwpx-skill\fonts`)에 둔다. 처음 한 번 약 12초 걸리고 그 뒤에는 보도자료 견본 3쪽이 약 1초다.
+- resvg는 WOFF2를 읽지 못하므로 번들 글꼴 다섯 개를 fonttools(`fonttools[woff]`)로 TTF(CFF 윤곽인 RHWP Old Hangul은 OTF)로 풀어 글꼴 캐시(`HWPX_FONT_CACHE`, 기본 Linux·macOS `~/.cache/hwpx-skill/fonts`, Windows `%LOCALAPPDATA%\hwpx-skill\fonts`)에 둔다. 처음 한 번 약 12초 걸리고 그 뒤에는 보도자료 견본 3쪽이 약 1초다.
 - 풀지 못하면 설치된 글꼴로 그리고 `warnings`에 알린다. 설치된 바탕·맑은 고딕도 그대로 쓴다.
 
 **Chromium 경로와 다른 점**: 보도자료 견본으로 비교하면 글자 위치·표·숫자와 쪽 나눔(SVG 그대로)은 같다. 다른 점은 굵은 글자 일부다. rhwp SVG는 굵은 글자를 두 가지로 적는다.

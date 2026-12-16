@@ -464,7 +464,8 @@ class Regression(unittest.TestCase):
         source = SCRIPTS.parent / 'templates' / 'press-release.hwpx'
         out = self.dir / 'svg'
         report = json.loads(self.run_ok('rhwp_render.mjs', source, out))
-        self.assertEqual(report['bundled_fonts'], ['RHWP Public Batang', 'Pretendard', 'NanumMyeongjo'])
+        self.assertEqual(report['bundled_fonts'],
+                         ['RHWP Public Batang', 'Pretendard', 'NanumMyeongjo', 'RHWP Old Hangul'])
         svg = (out / report['svgs'][0]).read_text(encoding='utf-8')
         stacks = set(re.findall(r'font-family="([^"]*)"', svg))
         serif = [s for s in stacks if s.endswith(',serif')]
@@ -481,9 +482,36 @@ class Regression(unittest.TestCase):
         for family, weight, file in (('RHWP Public Batang', 400, 'RHWPPublicBatang-Regular.woff2'),
                                      ('Pretendard', 400, 'Pretendard-Regular.woff2'),
                                      ('Pretendard', 700, 'Pretendard-Bold.woff2'),
-                                     ('NanumMyeongjo', 700, 'NanumMyeongjo-Bold.woff2')):
+                                     ('NanumMyeongjo', 700, 'NanumMyeongjo-Bold.woff2'),
+                                     ('RHWP Old Hangul', 400, 'RHWPOldHangul-Regular.woff2')):
             face = re.escape(f"@font-face{{font-family:'{family}';font-weight:{weight};src:url(")
             self.assertRegex(html, face + r'"[^"]*' + re.escape(file) + '"')
+
+    @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
+    def test_rhwp_render_old_hangul_and_gungsuh_fonts(self):
+        # 옛한글 자모 글자는 rhwp가 목록 맨 앞에 둔 RHWP Old Hangul로, 궁서는 바탕 대체 글꼴로 그린다
+        md = self.dir / 'old.md'
+        md.write_text('# 옛한글\n\n나랏 말ᄊᆞ미 ᄒᆞᆫ글\n', encoding='utf-8')
+        base = self.dir / 'old.hwpx'
+        self.run_ok('make_hwpx_blocks.py', md, base)
+        out = self.dir / 'svg-old'
+        report = json.loads(self.run_ok('rhwp_render.mjs', base, out))
+        svg = (out / report['svgs'][0]).read_text(encoding='utf-8')
+        old = [t for t in re.findall(r'<text\b[^>]*>[^<]*</text>', svg) if re.search('[\u1100-\u11ff]', t)]
+        self.assertTrue(old)
+        for tag in old:
+            # 목록 맨 앞은 옛한글 글꼴, 바탕 대체 글꼴은 요청 글꼴(함초롬바탕) 다음의 바탕 이름 뒤
+            self.assertIn('font-family="&apos;RHWP Old Hangul&apos;,&apos;함초롬바탕&apos;,', tag)
+            self.assertIn('&apos;바탕&apos;,&apos;RHWP Public Batang&apos;', tag)
+        gungsuh = self.dir / 'gungsuh.hwpx'
+        self.run_ok('replace_font.py', base, gungsuh, '--map', '함초롬바탕=궁서', '--map', '함초롬돋움=궁서')
+        out = self.dir / 'svg-gungsuh'
+        report = json.loads(self.run_ok('rhwp_render.mjs', gungsuh, out))
+        stacks = set(re.findall(r'font-family="([^"]*)"', (out / report['svgs'][0]).read_text(encoding='utf-8')))
+        stacks = {s for s in stacks if s.startswith('&apos;궁서&apos;')}
+        self.assertTrue(stacks)
+        for stack in stacks:
+            self.assertIn('&apos;바탕&apos;,&apos;RHWP Public Batang&apos;', stack)
 
     def test_rhwp_render_adds_serif_bold_substitute(self):
         # 굵은 바탕 계열 글자에만 나눔명조 Bold를 바탕 대체 글꼴 앞에 넣는다
@@ -514,7 +542,10 @@ class Regression(unittest.TestCase):
         for font in fonts:
             self.assertEqual(hashlib.sha256(font.read_bytes()).hexdigest(), expected.get(font.name), font.name)
             self.assertIn(f'scripts/vendor/fonts/{font.name}', notices)
-            self.assertTrue((vendor / 'fonts' / f"{font.name.split('-')[0]}-OFL.txt").is_file(), font.name)
+            # 라이선스 파일 이름은 rhwp의 font-notices.json을 따른다(RHWP Old Hangul → SourceHanSerifK-OFL.txt)
+            licenses = next(f['licenseFiles'] for f in inventory['fonts'] if f['file'] == font.name)
+            for license_file in licenses:
+                self.assertTrue((vendor / 'fonts' / license_file).is_file(), (font.name, license_file))
 
     @unittest.skipUnless(shutil.which('node'), 'requires Node and vendored WASM')
     def test_convert_hwp_with_rhwp(self):

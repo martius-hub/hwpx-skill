@@ -152,7 +152,7 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 | resvg-py, fonttools | Chromium이 없을 때 쪽 SVG → PNG |
 
 - **렌더 경로**: rhwp 렌더는 Chromium과 `pdftoppm`/PyMuPDF가 있으면 PDF를 거쳐 PNG를 만들고, 없거나 실패하면 resvg-py로 SVG를 바로 PNG로 바꾼다(PDF는 없음. `font-weight`만으로 굵게 적힌 바탕 계열 글자는 굵은 바탕 글꼴이 설치돼 있지 않으면 보통 굵기로 그려짐). resvg 경로는 번들 글꼴을 fonttools로 TTF로 풀어 캐시(`HWPX_FONT_CACHE`, 기본 `~/.cache/hwpx-skill/fonts`)에 둔다. 한컴 렌더도 PDF → PNG에 `pdftoppm`, 없으면 PyMuPDF를 쓴다.
-- **글꼴**: 한국어 글꼴이 없는 컴퓨터에서도 바탕 계열은 RHWP Public Batang, 고딕 계열은 Pretendard(둘 다 OFL-1.1, 저장소에 들어 있음)로 그리므로 따로 설치하지 않아도 된다.
+- **글꼴**: 한국어 글꼴이 없는 컴퓨터에서도 바탕·궁서 계열은 RHWP Public Batang, 고딕 계열은 Pretendard, 옛한글 자모(ᄒᆞᆫ글 등)는 RHWP Old Hangul로 그리므로 따로 설치하지 않아도 된다. 모두 OFL-1.1이고 rhwp 원저장소의 파일을 바꾸지 않고 `scripts/vendor/fonts/`에 두었다(출처·라이선스는 [라이선스·출처](#라이선스출처)).
 - **네트워크**: `make_hwpx.py`는 저장소의 `assets/Skeleton.hwpx`(python-hwpx 7.3.1, Apache-2.0)를 뼈대로 쓰므로 네트워크가 필요 없다.
 
 ## 참고 문서
@@ -333,7 +333,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 
 - `hwpx_helpers.py`, `hwpx_common.py`, `glyph_width.py`, `zip_gate.py`, `hwpx_edit.py`, `pii_rules.py`, `pii_names.py`, `pii_table.py`, `pua.py`, `document_model.py`, `doc_lines.py`, `atomic_io.py`, `typeset_checks.py`, `review_text.py`, `package_inspection.py`, `hancom_worker.py`, `hwpx_export_patch.py`
 - `vendor/rhwp/` — rhwp 0.9.2 WASM 렌더러·변환기
-- `vendor/fonts/` — 렌더용 대체 글꼴 RHWP Public Batang·Pretendard·나눔명조 Bold(OFL-1.1)
+- `vendor/fonts/` — 렌더용 대체 글꼴 RHWP Public Batang·Pretendard·나눔명조 Bold·RHWP Old Hangul(OFL-1.1)
 - `gosu/` — hangeul-gosu에서 가져온 도식 엔진·점검 도구(`engine/`, `presets/`, `template/`, `tools/`)
 
 </details>
@@ -368,7 +368,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | [python-hwpx](https://github.com/airmang/python-hwpx) 7.3.1 | Apache-2.0 | `assets/Skeleton.hwpx` |
 | [rhwp](https://github.com/edwardkim/rhwp) | MIT | `scripts/vendor/rhwp/`(0.9.2 WASM), `templates/standard-forms/` |
 | 행정안전부 보도자료 | 공공누리 제1유형 | `templates/press-release.hwpx`(모양만) |
-| RHWP Public Batang · Pretendard · 나눔명조 Bold | OFL-1.1 | `scripts/vendor/fonts/` |
+| RHWP Public Batang · Pretendard · 나눔명조 Bold · RHWP Old Hangul | OFL-1.1 | `scripts/vendor/fonts/` |
 
 <details>
 <summary>항목별 상세</summary>
@@ -381,7 +381,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 - `assets/Skeleton.hwpx`는 [python-hwpx](https://github.com/airmang/python-hwpx) 7.3.1의 뼈대 파일 그대로이며(Apache-2.0, Copyright 2025-2026 airmang), 라이선스와 NOTICE는 `licenses/python-hwpx-LICENSE.txt`, `licenses/python-hwpx-NOTICE.txt`에 있다.
 - `templates/standard-forms/`의 일반기안문·간이기안문 서식과 `examples/forms/gian*-fields.json` 예시 값은 [rhwp](https://github.com/edwardkim/rhwp)(MIT License, Copyright 2025-2026 Edward Kim)의 표준 기안문 자산으로, kordoc 저장소를 거쳐 가져왔다. 일반기안문은 붙임 칸 뒤 고정 글 "1부.  끝."을 빼 붙임 줄 전체를 칸 값으로 받게 고쳤다(`THIRD_PARTY_NOTICES.md`). 라이선스 전문은 `licenses/rhwp-forms-LICENSE.txt`.
 - `scripts/vendor/rhwp/`는 rhwp 0.9.2의 WASM 빌드(npm `@rhwp/core`)로, 라이선스는 `scripts/vendor/rhwp/LICENSE`, WASM에 들어간 서드파티 고지는 `scripts/vendor/rhwp/notices/`를 따른다. 다만 이 WASM과 저장소에 들어 있지 않은 Cafe24 써라운드·슈퍼매직, 해피니스 산스 글꼴의 라이선스 PDF 3개(약 4 MB)는 뺐다. `notices/` 안의 `font-notices.json`·`THIRD_PARTY_LICENSES.md`가 가리키는 이 PDF들은 rhwp 원저장소에서 볼 수 있다.
-- `scripts/vendor/fonts/RHWPPublicBatang-Regular.woff2`는 googlefonts/batang의 바탕 호환 글꼴을 rhwp가 이름만 바꿔 WOFF2로 만든 것으로, OFL-1.1(`scripts/vendor/fonts/RHWPPublicBatang-OFL.txt`)을 따른다. `scripts/vendor/fonts/Pretendard-Regular.woff2`·`Pretendard-Bold.woff2`는 Pretendard 공식 배포 파일 그대로이며 OFL-1.1(`scripts/vendor/fonts/Pretendard-OFL.txt`, 예약 글꼴 이름 Pretendard)을 따른다. `scripts/vendor/fonts/NanumMyeongjo-Bold.woff2`는 굵은 바탕 글자용으로, 나눔명조 Bold 공식 TTF를 rhwp가 바꾸지 않고 WOFF2로만 압축한 것이며 OFL-1.1(`scripts/vendor/fonts/NanumMyeongjo-OFL.txt`, 예약 글꼴 이름 Nanum·NanumMyeongjo 등)을 따른다.
+- `scripts/vendor/fonts/RHWPPublicBatang-Regular.woff2`는 googlefonts/batang의 바탕 호환 글꼴을 rhwp가 이름만 바꿔 WOFF2로 만든 것으로, OFL-1.1(`scripts/vendor/fonts/RHWPPublicBatang-OFL.txt`)을 따른다. `scripts/vendor/fonts/Pretendard-Regular.woff2`·`Pretendard-Bold.woff2`는 Pretendard 공식 배포 파일 그대로이며 OFL-1.1(`scripts/vendor/fonts/Pretendard-OFL.txt`, 예약 글꼴 이름 Pretendard)을 따른다. `scripts/vendor/fonts/NanumMyeongjo-Bold.woff2`는 굵은 바탕 글자용으로, 나눔명조 Bold 공식 TTF를 rhwp가 바꾸지 않고 WOFF2로만 압축한 것이며 OFL-1.1(`scripts/vendor/fonts/NanumMyeongjo-OFL.txt`, 예약 글꼴 이름 Nanum·NanumMyeongjo 등)을 따른다. `scripts/vendor/fonts/RHWPOldHangul-Regular.woff2`는 옛한글 자모·합자용으로, Adobe Source Han Serif K에서 옛한글 부분만 뽑아 rhwp가 이름을 `RHWP Old Hangul`로 바꾼 것이며 OFL-1.1(`scripts/vendor/fonts/SourceHanSerifK-OFL.txt`, 예약 글꼴 이름 Source)을 따른다. 바탕 호환 글꼴 이름의 "Batang", 옛한글 글꼴 원본 이름의 "Source"는 예약 글꼴 이름이라 rhwp가 바꾼 이름(`RHWP Public Batang`·`RHWP Old Hangul`)을 그대로 쓴다.
 - `drift_check.py`, `image_form.py`, `source_check.py`, `typeset.py`의 끝 줄 자간, `make_hwpx_blocks.py`의 표 앞뒤 간격, `page_review.py`의 쪽 맞춤 알림, 예시 미리보기는 [hwpx-docs](https://github.com/BlackBuddle/hwpx-docs)(AGPL-3.0)의 착상만 빌려 새로 썼다. 코드·글은 가져오지 않았다(`THIRD_PARTY_NOTICES.md`).
 - hangeul-gosu에서 가져오지 않은 부분(렌더러·쪽 채움과 그 준비 도구 `setup_renderer`, 그림 생성, MCP 서버, 활동지 설계서, extract.py)과 선별 이유는 커밋 기록과 `scripts/gosu/README.md`에 있다.
 
