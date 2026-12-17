@@ -145,6 +145,62 @@ class FillGuards(Base):
         result, _ = self.fill(doc, {'checkboxes': {b: True}}, ok=False)
         self.assertIn('상자(□) 글자가 없습니다', result.stderr)
 
+    def test_bracket_checkbox_and_base_label_preview(self):
+        doc = self.make([{'table': {'rows': [
+            ['성명(법인명 또는 사업자명)', ''],
+            ['주소(연락처):', ''],
+            ['동의', '[ ] 예    [ ] 아니오'],
+            ['성별', '[ ] 남 / [ ] 여'],
+            ['신고 구분', '[ ] 변경 신고   [ ] 변경 허가'],
+            ['확인', '예 [ ] / 아니오 [ ]'],
+            ['단독', '[ ]'],
+        ]}}])
+        labels = self.dir / 'base-labels.json'
+        labels.write_text(json.dumps([
+            {'label': '성명', 'direction': 'right'},
+            {'label': '주소', 'direction': 'right'},
+        ], ensure_ascii=False), encoding='utf-8')
+        preview = json.loads(self.run_ok('fill_cells_hwpx.py', 'preview', doc, labels))
+        self.assertTrue(preview['ok'], preview)
+        got = {e['label']: e for e in preview['labels']}
+        self.assertEqual(got['성명']['candidates'][0]['address'], 'S0.T0.R0.C1')
+        self.assertEqual(got['성명']['label_match'], 'normalized')
+        self.assertEqual(got['주소']['candidates'][0]['address'], 'S0.T0.R1.C1')
+
+        # 모호한 앞 낱말('변경')은 거부하고 저장하지 않는다
+        res, bad_out = self.fill(doc, {'checkboxes': {'S0.T0.R4.C1': '변경'}}, ok=False)
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertFalse(bad_out.exists())
+
+        _, out = self.fill(doc, {
+            'cells': {'S0.T0.R0.C1': '홍길동', 'S0.T0.R1.C1': '서울시 중구'},
+            'checkboxes': {
+                'S0.T0.R2.C1': '예',
+                'S0.T0.R3.C1': '여',
+                'S0.T0.R4.C1': '변경 허가',
+                'S0.T0.R5.C1': '예',
+                'S0.T0.R6.C1': True,
+            },
+        })
+        after = self.cells(out)
+        self.assertEqual(after['S0.T0.R2.C1'], '[√] 예    [ ] 아니오')
+        self.assertEqual(after['S0.T0.R3.C1'], '[ ] 남 / [√] 여')
+        self.assertEqual(after['S0.T0.R4.C1'], '[ ] 변경 신고   [√] 변경 허가')
+        self.assertEqual(after['S0.T0.R5.C1'], '예 [√] / 아니오 [ ]')
+        self.assertEqual(after['S0.T0.R6.C1'], '[√]')
+        self.run_ok('check_hwpx.py', out, doc)
+
+        # 정확한 라벨('성명')이 있으면 괄호 설명 라벨('성명(법인명)')과 충돌하지 않는다
+        doc2 = self.make([{'table': {'rows': [
+            ['성명', ''],
+            ['성명(법인명)', ''],
+        ]}}])
+        lbl2 = self.dir / 'exact-first.json'
+        lbl2.write_text(json.dumps([{'label': '성명', 'direction': 'right'}], ensure_ascii=False), encoding='utf-8')
+        prev2 = json.loads(self.run_ok('fill_cells_hwpx.py', 'preview', doc2, lbl2))
+        self.assertTrue(prev2['ok'], prev2)
+        self.assertEqual(prev2['labels'][0]['candidates'][0]['address'], 'S0.T0.R0.C1')
+
     def test_overwrite_guard(self):
         doc = self.make([{'table': {'rows': [
             ['성명', '김예시'],

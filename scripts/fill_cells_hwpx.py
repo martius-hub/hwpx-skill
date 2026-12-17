@@ -29,9 +29,9 @@
       안내문 서식: 색 있는 글·기울임으로 쓴 안내문 자리에 값을 쓰면 글꼴·크기·굵기는 그대로 두고 검정·
       바로 선 글자로 바꾼다(header.xml 에 글자 모양을 하나 더한다). 그대로 두려면 "keep_guide_style": true.
       체크박스: "checkboxes": {"S0.T2.R1.C1": "동의함", "S0.T2.R2.C1": ["예", "기타"], "S0.P9": true}
-      칸·문단 안의 □(☐) 글자 하나를 제자리에서 ☑로 바꾼다(옆에 덧붙이지 않아 칸 너비가 그대로다).
-      글을 주면 그 글 바로 앞의 상자(없으면 바로 뒤의 상자, "예 □ 아니요 □" 꼴)를, true면 하나뿐인
-      상자를 고른다. 문단 글머리표로 그린 상자는 글자가 아니라 바꾸지 못한다.
+      칸·문단 안의 □(☐) 글자 하나를 제자리에서 ☑로, 법령 서식의 [ ]를 [√]로 바꾼다(옆에 덧붙이지 않아
+      칸 너비가 그대로다). 글을 주면 그 글 바로 앞의 상자(없으면 바로 뒤의 상자, "예 □ 아니요 □" 꼴)를,
+      true면 하나뿐인 상자를 고른다. 문단 글머리표로 그린 상자는 글자가 아니라 바꾸지 못한다.
       바꾸지 못한 항목(없는 주소, 찾지 못한 replace 키)이 하나라도 있으면 아무것도 저장하지 않고
       exit 2로 끝낸다. 그래도 저장하려면 맨 뒤에 --allow-unmatched 를 붙인다.
       글자의 줄바꿈(\n)은 칸 문단에 한 줄씩 넣고, 문단보다 줄이 많으면 남는 줄을 마지막 문단 안에
@@ -336,15 +336,18 @@ def own_text(paragraph):
 
 
 # ---- 체크박스 제자리 표시 -------------------------------------------------------------
-# 이음오피스(ieumoffice)의 check_boxes 착상을 따랐다(코드는 새로 썼다). □ 옆에 ☑를 덧붙이지 않고
-# 그 글자 하나만 바꿔 칸 너비·줄바꿈이 그대로다.
+# 이음오피스(ieumoffice)의 check_boxes 착상과 kordoc(MIT) src/form/match.ts의 [ ] 고르기 칸 규칙을 따랐다.
+# □ 옆에 ☑를 덧붙이지 않고 제자리에서 바꿔 칸 너비·줄바꿈이 그대로다.
 EMPTY_BOXES = "□☐"
 CHECKED_BOX = "☑"
 ALL_BOXES = EMPTY_BOXES + CHECKED_BOX + "■☒"
+BOX_RE = re.compile(r"[□☐☑■☒]|\[[^\S\n]*(?:[√✓✔vVxXoO][^\S\n]*)?\]")
+BOX_END_RE = re.compile(r"(?:[□☐☑■☒]|\[[^\S\n]*(?:[√✓✔vVxXoO][^\S\n]*)?\])$")
+CHOICE_SEP_RE = re.compile(r"[\s./ㆍ・･\-]+")
 
 
 def _box_hits(ps, styles=None):
-    """칸·문단 ps 안의 상자 글자 위치: [(문단 글 조각 목록, 조각 번호, 조각 안 위치, 문단 글, 글 안 위치)].
+    """칸·문단 ps 안의 상자 위치: [(문단 글 조각 목록, 시작 위치, 끝 위치, 문단 글, 상자 글자)].
     문단 글에서 첨자 run 의 글자는 \x00 으로 바꿔 둔다("□<sup>주</sup>신규"의 주석은 낱말이 아니다)."""
     hits = []
     skip = scripted_ts(ps, styles)
@@ -354,17 +357,31 @@ def _box_hits(ps, styles=None):
         owners = [t for t in ts for _ in range(1 + len(t))]          # 조각마다 그 조각이 든 hp:t
         vals = [getattr(e, a) or "" for e, a in slots]
         full = "".join("\x00" * len(v) if t in skip else v for t, v in zip(owners, vals))
-        pos = 0
-        for i, v in enumerate(vals):
-            for j, ch in enumerate(v):
-                if ch in ALL_BOXES:
-                    hits.append((slots, i, j, full, pos + j))
-            pos += len(v)
+        for m in BOX_RE.finditer(full):
+            hits.append((slots, m.start(), m.end(), full, m.group(0)))
     return hits
 
 
+def _replace_span(slots, start, end, new):
+    """slots 를 이어 붙인 글에서 [start:end] 구간을 new 로 제자리 치환한다."""
+    pos = 0
+    first = True
+    for elem, attr in slots:
+        v = getattr(elem, attr) or ""
+        a, b = pos, pos + len(v)
+        pos = b
+        if b <= start or a >= end:
+            continue
+        ls, le = max(start, a) - a, min(end, b) - a
+        if first:
+            setattr(elem, attr, v[:ls] + new + v[le:])
+            first = False
+        else:
+            setattr(elem, attr, v[:ls] + v[le:])
+
+
 def check_boxes(ps, want, styles=None):
-    """ps 안의 상자 하나를 ☑로 바꾼다. want가 True면 상자가 하나뿐이어야 하고, 글이면 그 글 바로 앞(또는
+    """ps 안의 상자 하나를 ☑([ ]는 [√])로 바꾼다. want가 True면 상자가 하나뿐이어야 하고, 글이면 그 글 바로 앞(또는
     바로 뒤)의 상자를 고른다. 상자와 낱말 사이의 첨자 주석("□<sup>주</sup>신규")은 건너뛴다.
     문제가 있으면 이유(str), 바꿨으면 None."""
     hits = _box_hits(ps, styles)
@@ -379,16 +396,20 @@ def check_boxes(ps, want, styles=None):
         if not key:
             return "고를 상자 옆 글이 비어 있습니다"
         def after(h):
-            rest = h[3][h[4] + 1:]
-            rest = rest[:min((rest.find(b) for b in ALL_BOXES if b in rest), default=len(rest))]
-            return fold(rest.replace("\x00", "")).replace(" ", "").startswith(key)
+            rest = h[3][h[2]:]
+            m = BOX_RE.search(rest)
+            seg = (rest[:m.start()] if m else rest).replace("\x00", "")
+            seg = re.sub(r"^" + CHOICE_SEP_RE.pattern, "", seg)
+            return fold(seg).replace(" ", "").startswith(key)
         def before(h):
-            head = h[3][:h[4]]
-            cut = max(head.rfind(b) for b in ALL_BOXES)
-            return fold(head[cut + 1:].replace("\x00", "")).replace(" ", "").endswith(key)
-        def layout(h):        # 상자로 시작하면 "□ 예" 꼴, 상자로 끝나면 "예 □" 꼴
+            head = h[3][:h[1]]
+            ms = list(BOX_RE.finditer(head))
+            seg = (head[ms[-1].end():] if ms else head).replace("\x00", "")
+            seg = re.sub(CHOICE_SEP_RE.pattern + r"$", "", seg)
+            return fold(seg).replace(" ", "").endswith(key)
+        def layout(h):        # 상자로 시작하면 "□ 예"·"[ ] 예" 꼴, 상자로 끝나면 "예 □"·"예 [ ]" 꼴
             text = h[3].strip()
-            return "after" if text[:1] in ALL_BOXES else "before" if text[-1:] in ALL_BOXES else "either"
+            return "after" if BOX_RE.match(text) else "before" if BOX_END_RE.search(text) else "either"
         chosen = [h for h in hits if layout(h) != "before" and after(h)]
         if not chosen:
             chosen = [h for h in hits if layout(h) != "after" and before(h)]
@@ -396,11 +417,11 @@ def check_boxes(ps, want, styles=None):
             return f"'{want}' 옆의 상자를 찾지 못했습니다"
         if len(chosen) > 1:
             return f"'{want}' 옆의 상자가 {len(chosen)}개입니다. 더 긴 글로 고르세요"
-    slots, i, j, _full, _pos = chosen[0]
-    elem, attr = slots[i]
-    value = getattr(elem, attr) or ""
-    if value[j] in EMPTY_BOXES:
-        setattr(elem, attr, value[:j] + CHECKED_BOX + value[j + 1:])
+    slots, start, end, _full, token = chosen[0]
+    if token in EMPTY_BOXES:
+        _replace_span(slots, start, end, CHECKED_BOX)
+    elif token.startswith("[") and not token[1:-1].strip():
+        _replace_span(slots, start, end, "[√]")
     return None
 
 
@@ -555,6 +576,17 @@ def label_key(text):
     return re.sub(r"</?su[bp]>|[:：\s()（）·ㆍ]", "", t)
 
 
+def label_base(text):
+    """끝의 괄호 설명을 뗀 라벨 비교 키(「성명(법인명 또는 사업자명)」 → 「성명」). 괄호 설명이 없거나 떼면 비면 빈 글자."""
+    t = re.sub(r"</?su[bp]>", "", unicodedata.normalize("NFC", text)).strip()
+    t = re.sub(r"[:：]\s*$", "", t)
+    m = re.match(r"^(.+?)\s*[(（][^()（）]*[)）]$", t)
+    if not m:
+        return ""
+    base = label_key(m.group(1))
+    return base if base and base != label_key(t) else ""
+
+
 def cell_notes(text):
     """채울 칸에 이미 있는 글자 가운데 지우면 안 되는 것. fill 은 칸 글자를 통째로 바꾸므로 값에 함께 적는다."""
     notes = []
@@ -593,10 +625,16 @@ def preview_labels(requests, index, geometry, styles=None):
         label, direction = item["label"], item["direction"]
         matches = [addr for addr in geometry if key(texts[addr]) == key(label)]
         how = "exact"
-        if not matches and label_key(label):
+        lk = label_key(label)
+        if not matches and lk:
             # 띄어 쓴 라벨('성   명')·'주 소 :'·'성별(남·여)' 같은 꼴은 정규화한 키로 한 번 더 찾는다
-            matches = [addr for addr in geometry if label_key(texts[addr]) == label_key(label)
-                       or plain[addr] != texts[addr] and label_key(plain[addr]) == label_key(label)]
+            matches = [addr for addr in geometry if label_key(texts[addr]) == lk
+                       or plain[addr] != texts[addr] and label_key(plain[addr]) == lk]
+            how = "normalized"
+        if not matches and lk:
+            # 끝 괄호 설명을 뗀 이름으로 한 번 더 찾는다('성명(법인명 또는 사업자명)' ← '성명')
+            matches = [addr for addr in geometry if label_base(texts[addr]) == lk
+                       or plain[addr] != texts[addr] and label_base(plain[addr]) == lk]
             how = "normalized"
         candidates = []
         for match in matches:
