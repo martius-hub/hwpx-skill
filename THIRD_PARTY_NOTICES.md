@@ -216,7 +216,8 @@ just before `RHWP Public Batang` in the serif font lists of bold text only, and 
 ## chrisryugj/kordoc
 
 - Source: https://github.com/chrisryugj/kordoc (v4.25.79, commit b3ec2973e5c2; the redaction ports below
-  were updated against v4.25.88, commit 97a46dae)
+  were updated against v4.25.88, commit 97a46dae; `fill_cells_hwpx.py` bracket checkboxes and `label_base`
+  were updated against v4.25.97, commit 10b36b95)
 - License: MIT
 - Copyright notice: Copyright (c) 2026 chrisryugj
 - Retained license text: [`licenses/kordoc-LICENSE.txt`](licenses/kordoc-LICENSE.txt)
@@ -236,7 +237,8 @@ thresholds and word lists:
   from `src/hwpx/gongmun-lint.ts`; `hangul_amount` from `src/shared/numbering.ts`.
 - `scripts/hwpx_common.py` `bind_spaces` — the date/time-range/amount rules of
   `src/hwpx/gongmun-typo.ts` (묶음 빈칸), used by `make_hwpx.py` and `make_hwpx_blocks.py`.
-- `scripts/fill_cells_hwpx.py` `label_key`/`cell_notes` — label normalization and the seal,
+- `scripts/fill_cells_hwpx.py` `label_key`/`label_base`/`cell_notes`/`check_boxes` — label normalization,
+  trailing parenthetical note stripping (`labelBase`), `[ ]` bracket choice matching, and the seal,
   gender and unit tail patterns of `src/form/match.ts`.
 - `references/gongmun.md` 「보고서·계획서 구성」 — summarized from `docs/gongmun-logic.md`.
 - `scripts/fill_fields_hwpx.py` — click-here (누름틀) field reading and filling from `src/form/click-here.ts`.
