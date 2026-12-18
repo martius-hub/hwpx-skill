@@ -1,4 +1,4 @@
-"""문서–CLI 정합성: SKILL.md·README.md·references/*.md 의 명령 예시가 실제 스크립트와 맞는지.
+"""문서–CLI 정합성: SKILL.md·README.md·references/*.md·evals/*.md 의 명령 예시가 실제 스크립트와 맞는지.
 
 코드 블록과 `백틱` 안에 쓴 `이름.py --플래그` 만 본다(산문 속 언급은 다른 도구 이야기일 수 있어 뺀다).
 - 이름.py 가 저장소에 있어야 한다(scripts/, examples/ 아래).
@@ -9,7 +9,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = [ROOT / 'SKILL.md', ROOT / 'README.md', *sorted((ROOT / 'references').glob('*.md'))]
+DOCS = [ROOT / 'SKILL.md', ROOT / 'README.md', *sorted((ROOT / 'references').glob('*.md')),
+        *sorted((ROOT / 'evals').glob('*.md'))]
 # 다른 저장소의 스크립트를 출처로 밝히는 언급(이 저장소에 없는 것이 맞다)
 EXTERNAL = {'bodojaryo.py'}
 CMD = re.compile(r'(?<![\w/.-])(?:\S*/)?([a-z][a-z0-9_]*\.py)\b')

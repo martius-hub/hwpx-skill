@@ -63,6 +63,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 치환 사전검증만 | `map_preflight.py check --map replacements.json 양식.hwpx` |
 | 주소로 칸 채우기 | `fill_cells_hwpx.py inspect 양식.hwpx` → `fill_cells_hwpx.py fill 양식.hwpx 결과.hwpx map.json` |
 | 누름틀 채우기 | `fill_fields_hwpx.py fill templates/standard-forms/gian.hwpx 기안.hwpx examples/forms/gian-fields.json` |
+| 명단으로 여러 부 | `batch_fill.py 양식.hwpx 명단.xlsx 출력폴더 --map 틀.json --merge 인쇄본.hwpx` |
 | 문단 더하기·지우기 | `para_hwpx.py 문서.hwpx 결과.hwpx ops.json` (`--list`로 주소 보기) |
 | 견본 전체 고쳐 쓰기 | `patch_hwpx.py export 문서.hwpx 편집.md` → 고침 → `patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx` |
 | 도장 놓기 | `seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png` |
@@ -160,7 +161,7 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 | 문서 | 내용 |
 |---|---|
 | [tools.md](references/tools.md) | 도구 상세 목차. 본문은 [tools-make.md](references/tools-make.md)(예시 복제·서식 팩·유형별 생성기와 템플릿별 주의) · [tools-edit.md](references/tools-edit.md)(받은 문서 고치기) · [tools-check.md](references/tools-check.md)(점검·린트) · [tools-convert.md](references/tools-convert.md)(변환·렌더) |
-| [fill.md](references/fill.md) | 양식 채우기(`fill_hwpx.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`)와 표준 기안문 서식 상세 동작 |
+| [fill.md](references/fill.md) | 양식 채우기(`fill_hwpx.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`, `batch_fill.py`)와 표준 기안문 서식 상세 동작 |
 | [official-rules.md](references/official-rules.md) | 공문서 작성 규칙 전체, 보도자료 구조 |
 | [gongmun.md](references/gongmun.md) | 기안문·가정통신문·계획서·보고서·회의록 뼈대와 명세 예시 |
 | [forms.md](references/forms.md) | 서식 문서 15종(회의록·이력서·견적서·청구서·재직/경력증명서·품의서·지출결의서·출장 신청서/복명서·위임장·근로계약서·신청서·개인정보 동의서·가정통신문) 명세와 작성 규칙 |
@@ -253,6 +254,7 @@ assets/           Skeleton.hwpx, 문제-답안지 참조 문서
 examples/         활동지·형성평가지 JSON, forms/ 서식 문서 명세 15종·견적 검산·누름틀 예시 값,
                   plan/ 계획서 원고·근거 기록, previews/ 예시마다 첫 쪽 그림(make_previews.py로 다시 만듦)
 tests/            회귀 테스트(python -m unittest discover -s tests)
+evals/            라우팅 평가 세트(대표 요청 → 기대 도구·옵션)
 licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 ```
 
@@ -280,6 +282,8 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `fill_cells_hwpx.py` | 표 칸·문단을 주소(S0.T1.R2.C1)로 채우기(inspect는 묶음 빈칸·탭 뒤 글까지 보여 줌, 실패 시 저장 안 함, 표준 라이브러리만) |
 | `form_review.py` | 채운 양식의 남은 빈칸을 필수(`*` 범례·"필수")·직접 기입(서명·날인)·그 밖으로 나누고, `--origin`이면 서명란에 들어간 글을 알림(`qa_hwpx.py --origin`이 부름) |
 | `fill_fields_hwpx.py` | 누름틀(클릭하여 입력)을 이름으로 채우기(실패 시 저장 안 함, 표준 라이브러리만) |
+| `batch_fill.py` | 명단(엑셀·CSV·JSONL) 한 줄마다 양식 한 부씩 채우기, `--merge`로 인쇄용 한 파일(표준 라이브러리만) |
+| `hwpx_merge.py` | 같은 양식에서 나온 문서 여러 개를 구역으로 이어 붙이기(표준 라이브러리만) |
 | `map_preflight.py` | 치환 맵 사전검증(안 맞을 키·헷갈리는 키·잔여 플레이스홀더 탐지) |
 | `para_hwpx.py` | 같은 기호 문단을 본떠 문단 더하기·지우기(표·그림을 품은 문단은 바깥 글만 비움) |
 | `patch_hwpx.py` | 견본을 주소 표지 단 글로 뽑아 고친 뒤 되돌려 넣기(바뀐 조각만, 표준 라이브러리만) |
@@ -353,7 +357,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 
 </details>
 
-테스트는 `python -m unittest discover -s tests`. Node가 있으면 서식 예시 15종의 렌더 쪽 수도 고정해 본다.
+테스트는 `python -m unittest discover -s tests`. Node가 있으면 서식 예시 15종의 렌더 쪽 수도 고정해 본다. SKILL.md의 라우팅 표를 고쳤으면 [라우팅 평가 세트](evals/routing.md)의 요청 20개로 고른 도구·옵션을 확인한다.
 
 ## 라이선스·출처
 
