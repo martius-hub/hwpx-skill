@@ -39,7 +39,8 @@ The following files are copies or adaptations of that project's files:
 - `scripts/finalize_hwpx.py` and `scripts/munche_lint.py` add a `utf8_stdio()` call at the start of the
   `__main__` block, so Korean output does not stop with UnicodeEncodeError under a Windows code page.
   `scripts/munche_lint.py` also reads `.hwpx` input through `scripts/doc_lines.py` and adds block addresses
-  (`S0.P3`, `S0.T1.R2.C1`) to its findings. The rest of each file is unchanged from upstream.
+  (`S0.P3`, `S0.T1.R2.C1`) to its findings, and takes line kinds, quote stripping, code fences and the
+  summary-box exemption from chrisryugj/kordoc (MIT, below). The rest of each file is unchanged from upstream.
 - `scripts/build_hwpx.py`, `scripts/gonmun.py`, `scripts/yoyak.py` and `scripts/geomto.py` add the same
   `utf8_stdio()` call, plus local changes: 문서요지·키워드 (`--summary`, `--keywords`, and the `요지`·`키워드`
   input keys) written to the document information, sample values for them, and in `build_hwpx.py` the
@@ -259,6 +260,11 @@ thresholds and word lists:
 - `scripts/fill_cells_hwpx.py` `label_key`/`label_base`/`cell_notes`/`check_boxes` — label normalization,
   trailing parenthetical note stripping (`labelBase`), `[ ]` bracket choice matching, and the seal,
   gender and unit tail patterns of `src/form/match.ts`.
+- `scripts/munche_lint.py` — line kinds by 개조식 symbol (□ 소제목 outside the ending and length rules,
+  ○ ❍ ◦ ㅇ items, ➡ → conclusions), quote and parenthesis stripping before the ending, contrast and
+  question-mark rules, code-fence skipping, the bulleted `>` summary-box exemption and the
+  `~보고드림/보고함` lead endings, after `docs/gaejosik-munche.md` and `src/hwpx/munche-lint.ts`.
+  The existing rule codes, thresholds and the EM_DASH rule stay as upstream jkf87/hwpx-skill has them.
 - `references/gongmun.md` 「보고서·계획서 구성」 — summarized from `docs/gongmun-logic.md`.
 - `scripts/fill_fields_hwpx.py` — click-here (누름틀) field reading and filling from `src/form/click-here.ts`.
 - `scripts/redact_hwpx.py`, `scripts/pii_rules.py` — format-preserving masking of number-type PII with a
