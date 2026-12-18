@@ -17,6 +17,7 @@
 | 용지·여백 | `"landscape": true`(A4 가로), `"margins_mm": {"top": 20, "bottom": 15, "left": 20, "right": 20, "header": 10, "footer": 10}` |
 | 구역 | `{"section": {"landscape": true, "header": "붙임 1"}}`부터 새 쪽·새 구역이다. 본문은 세로, 붙임 대형 표만 가로처럼 쓴다. 이 구역에만 용지 방향·`margins_mm`·`header`·`footer`·`page_number`·`hide_first`·`columns`를 따로 주고(`false`면 끔), 안 준 것은 문서 설정을 따른다 |
 | 그림 | `{"image": {"path": "logo.png", "width_mm": 40, "alt": "기관 로고", "caption": "그림 1. …"}}`(PNG·JPG·GIF·BMP, 경로는 명세 파일 기준, 높이는 그림 비율대로, 본문 폭을 넘으면 줄인다). Markdown에서는 그림만 있는 줄 `![설명](그림.png)` |
+| 흐름도·담당 띠·어골도 | `{"mermaid": {"source": ["flowchart TD", "  A[접수] --> B{검토}"], "caption": "그림 2. …", "lanes": false, "width_mm": 150, "size": 9, "alt": "…"}}`. 고칠 수 있는 한글 도형 묶음(흐름도는 Node.js 20+, 어골도는 `ishikawa` 원문). Markdown에서는 ` ```mermaid ` 펜스(` ```mermaid lanes `는 담당 띠, 바로 뒤 `그림 n. …` 줄은 캡션). [Mermaid 흐름도](diagrams.md#mermaid-흐름도) |
 | 문서 정보 | 문서요지 `"summary"`, 키워드 `"keywords"`(한글 키 `"요지"`·`"키워드"`, 또는 `--summary`, `--keywords 가,나`), 제목 `"title"` |
 | 글꼴·크기 | `"font"`(본문), `"title_font"`(`"font": 1`로 고르는 글꼴), `"size"`(pt), `"line_spacing"`(%) |
 

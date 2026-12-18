@@ -15,6 +15,9 @@
 | 5 | "본문은 세로, 붙임 1 예산표만 가로로" | `make_hwpx_blocks.py spec.json 결과.hwpx` | 붙임 앞에 `{"section": {"landscape": true}}` | 문서 전체를 가로로 |
 | 6 | "추진 체계를 조직도로 그려서 넣어 줘" | `hwpx_diagrams.py spec.json` | 출력 JSON `lint` 확인 + `qa_hwpx.py 결과.hwpx --render out/` | 조직도를 그림(PNG)으로 넣기 |
 | 6-1 | "민원 접수→검토→(적합)결재/(부적합)반려→통지 절차도 그려 줘" | `hwpx_diagrams.py spec.json`의 `mermaid` 블록 | 출력 JSON `mermaid`의 `warning` 확인 + `qa_hwpx.py 결과.hwpx --render out/` | Mermaid SVG·PNG를 그림으로 붙이기, 갈라지는 흐름을 `flow` 블록(한 줄 단계)으로 뭉개기 |
+| 6-2 | "민원인·담당 부서·민원실이 각각 뭘 하는지 칸 나눠서 절차도로" | `hwpx_diagrams.py spec.json`의 `mermaid` 블록 + `"lanes": true`(맨 바깥 `subgraph`마다 담당 하나) | 출력 JSON `mermaid`의 `kind: swimlane`·`warning` | 표로 칸만 나눠 화살표 없이 적기, `subgraph` 없이 `lanes` 주기 |
+| 6-3 | "민원 처리 지연 원인을 사람·방법·설비·환경으로 나눠 어골도로" | `mermaid` 블록에 `ishikawa 민원 처리 지연` 원문(들여쓰기로 갈래·세부 원인) | 출력 JSON `mermaid`의 `kind: ishikawa`·`warning` | 그림(PNG) 붙이기, `cards`·`bullets`로 원인 나열 |
+| 6-4 | "보고서 원고(Markdown)에 mermaid 코드 블록으로 흐름도 넣었는데 한글로" | `make_hwpx_blocks.py 원고.md 결과.hwpx`(펜스가 한글 도형, 바로 뒤 `그림 n. …`은 캡션) | 표준 오류의 `mermaid n번째(…)` 경고 + `qa_hwpx.py 결과.hwpx --render out/` | 펜스를 코드 문단으로 둔 채 넘기기, 따로 그림 만들어 붙이기 |
 | 7 | "작년 문서(예시.hwpx) 모양 그대로 올해 내용으로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | 먼저 `like_hwpx.py 예시.hwpx --show` | 새 명세로 처음부터 만들기 |
 | 8 | "회의록 서식 만들어 줘" | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py` | `qa_hwpx.py 결과.hwpx --render out/` | 서식 견본 없이 표를 새로 짜기 |
 

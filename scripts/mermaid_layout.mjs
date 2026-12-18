@@ -5,10 +5,10 @@
 //   node mermaid_layout.mjs -              # 표준 입력
 //
 // 출력(px, 노드·묶음 좌표는 중심): {"direction", "width", "height",
-//   "nodes":  [{"id", "shape", "label", "x", "y", "w", "h"}],
+//   "nodes":  [{"id", "shape", "label", "group", "x", "y", "w", "h"}],   group: 처음 적힌 묶음(없으면 null)
 //   "edges":  [{"id", "from", "to", "label", "points": [[x, y], ...], "label_at": [x, y] | null,
 //               "start": "arrow"|"circle"|"cross"|null, "end": ..., "pattern": "solid"|"dotted", "thick": bool}],
-//   "groups": [{"id", "title", "x", "y", "w", "h", "title_at": [x, y]}], "warnings": [...]}
+//   "groups": [{"id", "title", "x", "y", "w", "h", "title_at": [x, y], "parent"}], "warnings": [...]}
 // 배치는 Mermaid 13.0.0(MIT, scripts/vendor/mermaid)이 하고, 이 스크립트는 그 결과(postLayout)와
 // 문법 트리(postParse)를 모아 옮기기만 한다. 흐름도가 아니면 exit 2.
 import { readFileSync } from 'node:fs';
@@ -55,21 +55,30 @@ if (!ast || !laid || laid.kind !== 'graph') fail('배치 결과를 받지 못했
 const nodes = new Map();
 const edges = new Map();
 const groups = new Map();
+const member = new Map();      // 노드 -> 처음 적힌 묶음(subgraph) 안쪽
+const parentOf = new Map();    // 묶음 -> 바깥 묶음
 const labelText = (l) => (l && typeof l.text === 'string' ? l.text : null);
-(function walk(n) {
+const see = (name, sg) => { if (sg && name && !member.has(name)) member.set(name, sg); };
+(function walk(n, sg) {
   if (n.type === 'Node') {
     const prev = nodes.get(n.name);
     if (!prev || (!prev.shape && n.shape)) {
       nodes.set(n.name, { shape: n.shape || (prev && prev.shape) || null, label: labelText(n.label) ?? (prev && prev.label) ?? null });
     }
+    see(n.name, sg);
   } else if (n.type === 'Edge' && n.edgeId) {
     const link = n.linkRange ? src.slice(n.linkRange.start, n.linkRange.end) : '-->';
     edges.set(n.edgeId, { from: n.from, to: n.to, label: labelText(n.label), link });
+    see(n.from, sg);
+    see(n.to, sg);
   } else if (n.type === 'Subgraph') {
     groups.set(n.name, labelText(n.title) ?? n.name);
+    if (sg) parentOf.set(n.name, sg);
+    for (const c of n.children || []) walk(c, n.name);
+    return;
   }
-  for (const c of n.children || []) walk(c);
-})(ast);
+  for (const c of n.children || []) walk(c, sg);
+})(ast, null);
 
 // 연결 기호: <-- 앞쪽 화살표, --> 뒤쪽, o·x 는 원·가위표 끝, . 은 점선, = 는 굵은 선. |글| 과 -- 글 -- 은 뺀다.
 function linkStyle(link) {
@@ -89,11 +98,11 @@ const out = { ok: true, direction: L.direction, width: r2(L.width), height: r2(L
   warnings: (result.warnings || []).map((w) => (w && w.message) || String(w)) };
 for (const [id, g] of L.groups) {
   out.groups.push({ id, title: groups.get(id) ?? id, x: r2(g.x), y: r2(g.y), w: r2(g.width), h: r2(g.height),
-    title_at: g.title ? [r2(g.title.x), r2(g.title.y)] : null });
+    title_at: g.title ? [r2(g.title.x), r2(g.title.y)] : null, parent: parentOf.get(id) ?? null });
 }
 for (const [id, v] of L.nodes) {
   const info = nodes.get(id) || {};
-  out.nodes.push({ id, shape: info.shape || 'square', label: info.label ?? id, x: r2(v.x), y: r2(v.y), w: r2(v.width), h: r2(v.height) });
+  out.nodes.push({ id, shape: info.shape || 'square', label: info.label ?? id, group: member.get(id) ?? null, x: r2(v.x), y: r2(v.y), w: r2(v.width), h: r2(v.height) });
 }
 for (const [id, v] of L.edges) {
   const info = edges.get(id) || { link: '-->' };

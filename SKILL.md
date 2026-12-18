@@ -38,7 +38,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 받은 자료가 여럿인 계획서·보고서(숫자마다 출처가 필요) | 근거 기록(REF·D 번호)을 먼저 쓰고 원고에 번호로 근거 → `source_check.py strip` 한 원고로 `make_hwpx_blocks.py` ([근거 번호](references/tools-check.md#계획서-근거-번호-scriptssource_checkpy)) | `source_check.py check 원고.md 근거기록.md` + `qa_hwpx.py 결과.hwpx --writing` |
 | 서식 문서(회의록·이력서·견적서 등 15종) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py` ([서식 문서](references/forms.md)) | `qa_hwpx.py 결과.hwpx --render out/` |
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |
-| 갈라지고 합쳐지는 흐름도·업무 처리 절차도를 **명시적으로** 요청 | `hwpx_diagrams.py`의 `{"type": "mermaid", "source": [...]}` 블록(Node.js 20+, [Mermaid 흐름도](references/diagrams.md#mermaid-흐름도)) | 출력 JSON의 `mermaid` 경고 + `qa_hwpx.py 결과.hwpx --render out/` |
+| 갈라지고 합쳐지는 흐름도·업무 처리 절차도·담당별(스윔레인) 절차도·원인 어골도를 **명시적으로** 요청 | `hwpx_diagrams.py`의 `{"type": "mermaid", "source": [...]}` 블록(담당 띠는 `"lanes": true`, 어골도는 `ishikawa` 원문, 흐름도는 Node.js 20+, [Mermaid 흐름도](references/diagrams.md#mermaid-흐름도)) | 출력 JSON의 `mermaid` 경고 + `qa_hwpx.py 결과.hwpx --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 양식을 사진·스캔 그림으로만 받고 "이 양식 그대로" | `image_form.py measure 양식.png` → `make_hwpx_blocks.py` → `image_form.py overlay`로 겹쳐 고치기 ([그림 양식 재현](references/image-form.md)) | `image_form.py overlay`의 `max_offset_mm` 0.5 이하 + `qa_hwpx.py 결과.hwpx --render out/` |
 | "우리 기관 문서는 늘 이 모양"(같은 기관 문서 여러 편) | `pack_hwpx.py build 팩.kpack 문서1.hwpx 문서2.hwpx …` → `pack_hwpx.py write 팩.kpack 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
@@ -103,7 +103,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 - 블록: 문자열(본문 한 문단), `{"text":..., "level":1}`, `{"table": {...}}`, `{"image": {...}}`, `{"blank": 1}`, `{"page_break": true}`, `{"section": {...}}`(새 구역: 붙임만 가로 용지 등).
 - 문서 키: `page_number`, `header`·`footer`, `landscape`, `margins_mm`, `hide_first`(표지에 머리말·쪽 번호 숨김), `columns`(다단), `summary`·`keywords`(문서요지·키워드). 키마다 뜻과 예는 [블록 명세 키](references/tools-make.md#블록-명세-키-scriptsmake_hwpx_blockspy).
 
-**Markdown 원고**: `make_hwpx_blocks.py 원고.md 결과.hwpx [--title 제목]`.
+**Markdown 원고**: `make_hwpx_blocks.py 원고.md 결과.hwpx [--title 제목]`. ` ```mermaid ` 펜스(흐름도·어골도)는 고칠 수 있는 한글 도형이 된다.
 
 - `#` 제목, `##`·`###` 굵은 문단, `1.` `가.` `1)` `가)` `(1)` `(가)` `①`로 깊이, `- 항목`(공백 2칸마다 한 단계), `**굵게**`, 파이프 표(칸 안 `\|`·`<br>`), `<!-- pagebreak -->`.
 - `` ``` ``·`~~~` 코드 블록 안 줄은 그대로 본문 문단이 된다.

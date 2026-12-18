@@ -78,7 +78,7 @@ Block types (one JSON object each; extra keys are passed as options):
    "caption": "[그림 1] ...", "source": "자료 출처"}
    - kind "bar"(기본, 세로 막대, 0부터) / "line"(꺾은선, ymin 가능)
 
-  Flowchart from Mermaid text (needs Node.js 20+; scripts/mermaid_layout.mjs, Mermaid 13.0.0)
+  Flowchart / swimlane / fishbone from Mermaid text (flowchart needs Node.js 20+; Mermaid 13.0.0)
   {"type": "mermaid", "source": ["flowchart TD", "  A[신청 접수] --> B{요건 검토}",
                                  "  B -->|적합| C(결재)", "  B -.->|부적합| D[반려]"],
    "caption": "[그림 2] 처리 절차", "width_mm": 120, "size": 10, "alt": "설명"}  # 뒤 셋은 선택
@@ -86,6 +86,10 @@ Block types (one JSON object each; extra keys are passed as options):
      shapes, links --> -.-> ==> <--> --o become lines, subgraph becomes a dashed box.
    - Laid out by Mermaid, then scaled to the body width (never above 0.9x); the report's
      "mermaid" entry gives the size and font, and a warning when the text gets below 7.5pt.
+   - "lanes": true = swimlanes: each top-level subgraph is one lane (LR: rows, TD: columns),
+     steps follow the links, loops go round inside the source lane.
+   - "ishikawa" source (fishbone, no Node needed): first line "ishikawa 결과", then indented
+     causes and deeper-indented sub-causes, as in Mermaid 13.
 
 "caption" works on every diagram/chart block: it is printed below the block as
 "[그림 n] ..." (for table and gantt it is a table caption in the engine's own place).
@@ -316,8 +320,7 @@ def build(spec):
         elif t == "mermaid":
             import mermaid_hwpx
             try:
-                data = raw.get("layout") or mermaid_hwpx.layout(raw.get("source"))
-                info = mermaid_hwpx.draw(b, data, **_kw(raw, "width_mm", "size", "alt"))
+                info = mermaid_hwpx.render(b, raw)
             except mermaid_hwpx.MermaidError as e:
                 raise SystemExit(f"block {i} \"mermaid\": {e}") from None
             MERMAID_NOTES.append({"block": i, **info})
