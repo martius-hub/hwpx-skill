@@ -101,6 +101,9 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 - 문단: 문자열은 본문 한 문단. 제목은 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`, 항목 깊이는 `"level"`, 빈 줄 `{"blank": 1}`, 쪽 나눔 `{"page_break": true}`.
 - 표: `{"table": {"widths": [...], "header_row": true, "rows": [[...]]}}`. 칸 합치기 `colspan`·`rowspan`, 표 너비·자리·행 높이 `width_mm`·`position`·`heights_mm`, 칸 글자색·바탕색·세로 정렬 `color`·`fill`·`valign`, 별표 서식 선 `"lines": "form"`([표 선택 키](references/forms.md#표-선택-키)). 긴 표는 쪽마다 나뉜다.
 - 쪽: 쪽 번호 `"page_number": true`(아래 가운데 `1`, 보고서 꼴 `- 1 -`은 `"page_number_style": "dash"`). 제목·짧은 굵은 줄은 다음 문단과 같은 쪽에 놓인다(`"keep_with_next": false`로 끈다).
+- 머리말·꼬리말: `"header": "기관 · 문서 제목"`, `"footer": "대외비"`(또는 `{"text":..., "align":"left", "size":9}`). 가로 용지는 `"landscape": true`.
+- 구역: `{"section": {"landscape": true, "header": "붙임 1"}}`부터 새 쪽·새 구역이다. 본문은 세로, 붙임 대형 표만 가로처럼 쓴다. 이 구역에만 용지 방향·`margins_mm`·`header`·`footer`·`page_number`를 따로 주고(`false`면 끔), 안 준 것은 문서 설정을 따른다.
+- 그림: `{"image": {"path": "logo.png", "width_mm": 40, "alt": "기관 로고", "caption": "그림 1. …"}}`(PNG·JPG·GIF·BMP, 경로는 명세 파일 기준, 높이는 그림 비율대로, 본문 폭을 넘으면 줄인다). Markdown에서는 그림만 있는 줄 `![설명](그림.png)`.
 - 문서요지·키워드: `"summary"`, `"keywords"`(한글 키 `"요지"`, `"키워드"`도 받는다. 또는 `--summary`, `--keywords 가,나`).
 
 **Markdown 원고**: `make_hwpx_blocks.py 원고.md 결과.hwpx [--title 제목]`.

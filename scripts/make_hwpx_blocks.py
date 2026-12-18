@@ -15,6 +15,7 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
   | 표 | 머리 |      파이프 표. 둘째 줄이 |---| 이면 첫 줄은 머리 행, :---: 은 가운데, ---: 은 오른쪽
                     칸 안의 | 는 \| 로, 칸 안 줄바꿈은 <br> 로 쓴다(칸 전체를 **…** 로 감싸면 굵게)
   <!-- pagebreak --> 또는 \newpage    쪽 나누기
+  ![설명](그림.png)  줄 하나에 그림만 있으면 가운데 그림 블록(설명은 대체텍스트, 경로는 원고 파일 기준)
   빈 줄은 문단 구분일 뿐이고, 빈 줄을 두 번 이상 연달아 두면 빈 문단 하나가 들어간다.
   ``` 코드 ```(또는 ~~~) 안의 줄은 그대로 본문 문단. 수평선(---)은 무시한다.
 
@@ -30,6 +31,10 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
   "line_spacing": 160,            # 줄 간격(%)
   "page_number": true,             # 쪽 번호(아래 가운데 1, 2, 3). "bottom_right"·"top_right" 등, "page_number_style": "dash"(- 1 -)
   "margins_mm": {"top": 20, "bottom": 15, "left": 20, "right": 20, "header": 10, "footer": 10},
+  "landscape": false,              # true 면 A4 가로
+  "header": "기관명 · 문서 제목",   # 머리말(모든 쪽 위). {"text": ..., "align": "left", "size": 9} 처럼 글자 모양도 준다
+  "footer": "대외비",               # 꼬리말(모든 쪽 아래). 기본은 머리말 오른쪽, 꼬리말 가운데(쪽 번호가 아래
+                                   #   가운데면 왼쪽). 글자는 본문보다 3pt 작게
   "blocks": [
     "그냥 문자열은 본문 한 문단",
     {"text": "제목", "align": "center", "size": 18, "bold": true, "font": 1, "space_after": 6},
@@ -37,6 +42,10 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
     {"text": [{"text": "굵게 ", "bold": true}, {"text": "보통"}]},
     {"blank": 1},                          # 빈 줄 n개
     {"page_break": true},
+    {"image": {"path": "logo.png", "width_mm": 40, "align": "center",   # 그림(PNG·JPG·GIF·BMP). 경로는 명세 파일 기준
+               "alt": "기관 로고", "caption": "그림 1. 기관 로고"}},     # height_mm 를 빼면 그림 비율대로
+    {"section": {"landscape": true, "header": "붙임 1"}},   # 여기서 새 구역(새 쪽). 이 구역에만 다른 용지 방향·여백
+                                                           #   ·머리말·꼬리말·쪽 번호를 준다(안 준 것은 문서 설정을 따름)
     {"table": {
         "widths": [25, 75],                # 비율(합이 100일 필요 없음)
         "header_row": true,                # 첫 줄 회색 바탕·굵게·가운데, 쪽이 넘어가면 다음 쪽에 되풀이
@@ -57,6 +66,8 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
 import json
 import re
 import sys
+
+import os
 
 from hwpx_common import NS_DECL, XML_DECL, doc_info_from, esc, t_xml, write_package
 
@@ -215,6 +226,13 @@ def markdown_to_spec(md, title=None):
         if stripped in ("<!-- pagebreak -->", "<!-- page break -->", "\\newpage", "\\pagebreak"):
             blocks.append({"page_break": True})
             continue
+        pic = re.fullmatch(r'!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)', stripped)
+        if pic and not re.match(r"[a-z][a-z0-9+.-]*://", pic.group(2), re.I):   # 웹 주소 그림은 넣지 않는다
+            img = {"path": pic.group(2)}
+            if pic.group(1).strip():
+                img["alt"] = pic.group(1).strip()
+            blocks.append({"image": img})
+            continue
         if re.fullmatch(r"(-{3,}|\*{3,}|_{3,})", stripped):
             continue
         if stripped.startswith("|") and i < len(lines) and MD_TABLE_SEP.match(lines[i]):
@@ -281,7 +299,10 @@ def markdown_to_spec(md, title=None):
 # 생성기가 읽는 키. 모르는 키(오타)는 조용히 무시되어 서식이 빠진 문서가 나오므로 만들기 전에 막는다.
 # "_" 또는 "$"로 시작하는 키는 메모용으로 보고 넘어간다.
 TOP_KEYS = {"title", "summary", "keywords", "요지", "키워드", "font", "title_font", "size",
-            "line_spacing", "page_number", "page_number_style", "margins_mm", "blocks"}
+            "line_spacing", "page_number", "page_number_style", "margins_mm", "blocks",
+            "landscape", "header", "footer"}
+SECTION_KEYS = {"landscape", "margins_mm", "header", "footer", "page_number", "page_number_style"}
+IMAGE_KEYS = {"path", "width_mm", "height_mm", "align", "alt", "caption", "space_before", "space_after"}
 MARGIN_KEYS = {"top", "bottom", "left", "right", "header", "footer"}
 RUN_KEYS = {"text", "bold", "size", "font", "underline", "color"}
 PARA_KEYS = RUN_KEYS | {"align", "level", "hang", "indent", "keep_with_next", "space_before",
@@ -289,6 +310,21 @@ PARA_KEYS = RUN_KEYS | {"align", "level", "hang", "indent", "keep_with_next", "s
 TABLE_KEYS = {"rows", "widths", "header_row", "size", "align", "width_mm", "position", "heights_mm",
               "lines", "space_before", "space_after"}
 CELL_KEYS = RUN_KEYS | {"align", "colspan", "rowspan", "fill", "valign", "border"}
+HF_KEYS = RUN_KEYS | {"align"}
+
+
+def _check_layout(obj, where, problems):
+    """문서 맨 위나 section 블록의 margins_mm·header·footer."""
+    if isinstance(obj.get("margins_mm"), dict):
+        _unknown(obj["margins_mm"], MARGIN_KEYS, "margins_mm" if where == "명세" else f"{where}.margins_mm",
+                 problems)
+    for kind in ("header", "footer"):
+        v = obj.get(kind)
+        if isinstance(v, dict):
+            _unknown(v, HF_KEYS, f"{where}.{kind}", problems)
+            _check_text(v.get("text"), f"{where}.{kind}", problems)
+        elif v not in (None, False) and not isinstance(v, str):
+            problems.append(f"{where}.{kind}: 문자열이나 {{\"text\": ...}} 객체여야 합니다")
 
 
 def _unknown(obj, allowed, where, problems):
@@ -317,8 +353,7 @@ def validate_spec(spec):
     if not isinstance(spec, dict):
         return ["명세 맨 바깥은 JSON 객체({...})여야 합니다"]
     _unknown(spec, TOP_KEYS, "명세", problems)
-    if isinstance(spec.get("margins_mm"), dict):
-        _unknown(spec["margins_mm"], MARGIN_KEYS, "margins_mm", problems)
+    _check_layout(spec, "명세", problems)
     blocks = spec.get("blocks")
     if not isinstance(blocks, list):
         return problems + ["\"blocks\" 목록이 없습니다(필수)"]
@@ -349,6 +384,21 @@ def validate_spec(spec):
                         cw = f"{where}.table.rows[{ri}][{ci}]"
                         _unknown(c, CELL_KEYS, cw, problems)
                         _check_text(c.get("text"), cw, problems)
+        elif "section" in b:
+            _unknown(b, {"section"}, where, problems)
+            sec = b["section"]
+            if sec is not None and not isinstance(sec, dict):
+                problems.append(f"{where}.section: 객체여야 합니다")
+            elif sec:
+                _unknown(sec, SECTION_KEYS, f"{where}.section", problems)
+                _check_layout(sec, f"{where}.section", problems)
+        elif "image" in b:
+            _unknown(b, {"image"}, where, problems)
+            img = b["image"]
+            if not isinstance(img, dict) or not isinstance(img.get("path"), str) or not img.get("path"):
+                problems.append(f"{where}.image: \"path\"(그림 파일 경로)가 필요합니다")
+            else:
+                _unknown(img, IMAGE_KEYS, f"{where}.image", problems)
         elif "blank" in b:
             _unknown(b, {"blank"}, where, problems)
         elif "page_break" in b:
@@ -375,16 +425,17 @@ def _grow_out_margin(table_para, extra):
 
 
 class Doc:
-    def __init__(self, spec):
+    def __init__(self, spec, base_dir="."):
         self.spec = spec
+        self.base_dir = base_dir          # 그림 경로의 기준(명세·원고 파일이 있는 폴더)
         self.size = float(spec.get("size", 12))
         self.fonts = [spec.get("font", "함초롬바탕"), spec.get("title_font", "함초롬돋움")]
         self.line = int(spec.get("line_spacing", 160))
-        m = {"top": 20, "bottom": 15, "left": 20, "right": 20, "header": 10, "footer": 10}
-        m.update(spec.get("margins_mm", {}))
-        self.m = {k: int(round(v * MM)) for k, v in m.items()}
-        self.page_w, self.page_h = 59528, 84186  # A4
-        self.body_w = self.page_w - self.m["left"] - self.m["right"]
+        self.page_w, self.page_h = 59528, 84186  # A4 세로 크기. 가로 쪽도 이 값에 landscape="NARROWLY"
+        self.images = []     # (zip 안 이름, 항목 id, MIME, 바이트)
+        self.hf_id = 0
+        self.shown = set()   # 앞 구역에서 켠 header·footer·page_number. 한글은 다음 구역에도 이어 쓴다
+        self.set_section()
         self.char_prs = []   # (size, bold, font, underline, color)
         self.para_prs = []   # (align, left, intent, prev, next, line, keep_with_next)
         self.char_pr(self.size, False, 0)
@@ -585,6 +636,110 @@ class Doc:
         return (f'<hp:p id="0" paraPrIDRef="{pid}" styleIDRef="0" pageBreak="0" columnBreak="0" '
                 f'merged="0"><hp:run charPrIDRef="0">{tbl}<hp:t/></hp:run></hp:p>')
 
+    # ---------- 구역(용지 방향·여백·머리말·꼬리말·쪽 번호) ----------
+    def set_section(self, over=None):
+        """문서 설정에 section 블록의 설정(over)을 덮어 이번 구역 값을 정한다."""
+        over, spec = over or {}, self.spec
+        m = {"top": 20, "bottom": 15, "left": 20, "right": 20, "header": 10, "footer": 10}
+        m.update(spec.get("margins_mm") or {})
+        m.update(over.get("margins_mm") or {})
+        self.m = {k: int(round(float(v) * MM)) for k, v in m.items()}
+        self.landscape = bool(over.get("landscape", spec.get("landscape", False)))
+        self.header_spec = over.get("header", spec.get("header"))
+        self.footer_spec = over.get("footer", spec.get("footer"))
+        self.page_number = over.get("page_number", spec.get("page_number"))
+        self.page_number_style = over.get("page_number_style", spec.get("page_number_style", "plain"))
+        paper_w = self.page_h if self.landscape else self.page_w
+        self.body_w = paper_w - self.m["left"] - self.m["right"]
+        if self.body_w <= 0:
+            raise SystemExit("좌우 여백(margins_mm left·right)이 용지 너비보다 큽니다")
+
+    def header_footer_ctrl(self):
+        """머리말·꼬리말 조판 부호(모든 쪽)."""
+        out = ""
+        # 꼬리말 기본 자리: 쪽 번호가 아래 가운데면 겹치지 않게 왼쪽, 아니면 가운데
+        foot = "left" if self.page_number in (True, "bottom_center") else "center"
+        for kind, value, valign, align in (("header", self.header_spec, "TOP", "right"),
+                                           ("footer", self.footer_spec, "BOTTOM", foot)):
+            if not value:
+                if kind not in self.shown:
+                    continue
+                value = {"text": ""}      # 앞 구역의 것이 이어지지 않게 빈 머리말·꼬리말로 덮는다
+            self.shown.add(kind)
+            b = {"text": value} if isinstance(value, str) else dict(value)
+            b.setdefault("size", max(self.size - 3, 8))
+            b.setdefault("align", align)
+            b["hang"] = False
+            p = self.para(b, in_cell=True)
+            self.hf_id += 1
+            out += (f'<hp:ctrl><hp:{kind} id="{self.hf_id}" applyPageType="BOTH">'
+                    f'<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="{valign}" '
+                    f'linkListIDRef="0" linkListNextIDRef="0" textWidth="{self.body_w}" '
+                    f'textHeight="{max(self.m[kind], 1)}" hasTextRef="0" hasNumRef="0">{p}</hp:subList>'
+                    f'</hp:{kind}></hp:ctrl>')
+        return out
+
+    # ---------- 그림 ----------
+    def image(self, img):
+        """그림 한 문단(글자처럼 취급, 문단 정렬로 자리)과 캡션 문단."""
+        from hwpx_edit import image_kind
+        path = img["path"]
+        full = path if os.path.isabs(path) else os.path.join(self.base_dir, path)
+        try:
+            with open(full, "rb") as f:
+                data = f.read()
+        except OSError as e:
+            raise SystemExit(f"그림 파일을 열 수 없습니다: {path} ({e.strerror})")
+        ext, mime, px = image_kind(data)
+        if ext is None:
+            raise SystemExit(f"그림 형식을 알 수 없습니다(PNG·JPG·GIF·BMP만): {path}")
+        ratio = (px[1] / px[0]) if px and px[0] else 0.75
+        w_mm, h_mm = img.get("width_mm"), img.get("height_mm")
+        if w_mm is None and h_mm is None:            # 96dpi 원래 크기, 본문 폭을 넘지 않게
+            w_mm = (px[0] * 25.4 / 96) if px else 80
+        if w_mm is None:
+            w_mm = float(h_mm) / ratio
+        if h_mm is None:
+            h_mm = float(w_mm) * ratio
+        w, h = int(float(w_mm) * MM), int(float(h_mm) * MM)
+        if w > self.body_w:                          # 본문 폭에 맞춰 줄인다(비율 유지)
+            h, w = int(h * self.body_w / w), self.body_w
+        item = f"image{len(self.images) + 1}"
+        self.images.append((f"BinData/{item}.{ext}", item, mime, data))
+        self.tbl_id += 2
+        pic_id, inst = self.tbl_id - 1, self.tbl_id
+        alt = esc(img.get("alt") or img.get("caption") or "")
+        pic = (f'<hp:pic id="{pic_id}" zOrder="0" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" '
+               f'textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="{inst}" '
+               f'reverse="0"><hp:offset x="0" y="0"/><hp:orgSz width="{w}" height="{h}"/>'
+               f'<hp:curSz width="{w}" height="{h}"/><hp:flip horizontal="0" vertical="0"/>'
+               f'<hp:rotationInfo angle="0" centerX="{w // 2}" centerY="{h // 2}" rotateimage="1"/>'
+               '<hp:renderingInfo><hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>'
+               '<hc:scaMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>'
+               '<hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/></hp:renderingInfo>'
+               f'<hp:imgRect><hc:pt0 x="0" y="0"/><hc:pt1 x="{w}" y="0"/><hc:pt2 x="{w}" y="{h}"/>'
+               f'<hc:pt3 x="0" y="{h}"/></hp:imgRect><hp:imgClip left="0" right="{w}" top="0" bottom="{h}"/>'
+               '<hp:inMargin left="0" right="0" top="0" bottom="0"/>'
+               f'<hp:imgDim dimwidth="{w}" dimheight="{h}"/>'
+               f'<hc:img binaryItemIDRef="{item}" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/>'
+               '<hp:effects/>'
+               f'<hp:sz width="{w}" widthRelTo="ABSOLUTE" height="{h}" heightRelTo="ABSOLUTE" protect="0"/>'
+               '<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" '
+               'holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" '
+               'vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/>'
+               f'<hp:shapeComment>{alt}</hp:shapeComment></hp:pic>')
+        align = img.get("align", "center")
+        caption = img.get("caption")
+        pid = self.para_pr(align, 0, 0, float(img.get("space_before", 0)) * 100,
+                           float(img.get("space_after", 2 if caption else 6)) * 100, 100, bool(caption))
+        cid = self.char_pr(self.size, False, 0)
+        out = [f'<hp:p id="0" paraPrIDRef="{pid}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">'
+               f'<hp:run charPrIDRef="{cid}">{pic}<hp:t/></hp:run></hp:p>']
+        if caption:
+            out.append(self.para({"text": caption, "align": align, "size": max(self.size - 1, 8),
+                                  "space_after": 6, "hang": False, "keep_with_next": False}))
+        return out
+
     def sec_pr_run(self, char_pr="0"):
         m = self.m
         note = ('<hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/>'
@@ -605,7 +760,8 @@ class Doc:
                 'border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" '
                 'showLineNumber="0"/>'
                 '<hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/>'
-                f'<hp:pagePr landscape="WIDELY" width="{self.page_w}" height="{self.page_h}" '
+                f'<hp:pagePr landscape="{"NARROWLY" if self.landscape else "WIDELY"}" '
+                f'width="{self.page_w}" height="{self.page_h}" '
                 f'gutterType="LEFT_ONLY"><hp:margin header="{m["header"]}" footer="{m["footer"]}" '
                 f'gutter="0" left="{m["left"]}" right="{m["right"]}" top="{m["top"]}" '
                 f'bottom="{m["bottom"]}"/></hp:pagePr>'
@@ -613,22 +769,40 @@ class Doc:
                 f'<hp:endNotePr>{note}<hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr>'
                 f'{pbf}</hp:secPr>'
                 '<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" '
-                f'sameGap="0"/></hp:ctrl>{self.page_num_ctrl()}</hp:run>')
+                f'sameGap="0"/></hp:ctrl>{self.header_footer_ctrl()}{self.page_num_ctrl()}</hp:run>')
 
     def page_num_ctrl(self):
         """명세 "page_number": 쪽 번호 자리(true 는 아래 가운데). "page_number_style": "plain"(1, 기안문 관행) | "dash"(- 1 -, 보고서)."""
-        pos = self.spec.get("page_number")
+        pos = self.page_number
         if not pos:
-            return ""
+            # 앞 구역에서 켠 쪽 번호는 이어지므로, 끄려면 자리 없음으로 덮는다
+            return '<hp:ctrl><hp:pageNum pos="NONE" formatType="DIGIT" sideChar=""/></hp:ctrl>' \
+                if "page_number" in self.shown else ""
+        self.shown.add("page_number")
         pos = "bottom_center" if pos is True else str(pos)
         if pos not in PAGE_NUM_POS:
             raise SystemExit(f"page_number 는 true 또는 {', '.join(PAGE_NUM_POS)} 가운데 하나입니다")
-        side = "-" if self.spec.get("page_number_style", "plain") == "dash" else ""
+        side = "-" if self.page_number_style == "dash" else ""
         return (f'<hp:ctrl><hp:pageNum pos="{PAGE_NUM_POS[pos]}" formatType="DIGIT" '
                 f'sideChar="{side}"/></hp:ctrl>')
 
-    def section(self):
-        blocks = self.spec["blocks"]
+    def sections(self):
+        """section 블록마다 구역을 나눠 구역 XML 목록을 만든다(구역 하나가 sectionN.xml 하나)."""
+        groups = [(None, [])]
+        for b in self.spec["blocks"]:
+            if isinstance(b, dict) and "section" in b:
+                groups.append((b["section"] or {}, []))
+            else:
+                groups[-1][1].append(b)
+        if len(groups) > 1 and not groups[0][1]:     # 맨 앞 section 블록은 첫 구역의 설정
+            groups = groups[1:]
+        out = []
+        for over, blocks in groups:
+            self.set_section(over)
+            out.append(self.section(blocks))
+        return out
+
+    def section(self, blocks):
         out, first, pending_break, after_table = [], True, False, False
         for b in blocks:
             if isinstance(b, dict) and b.get("page_break"):
@@ -646,6 +820,17 @@ class Doc:
                     pending_break = False
                 out.append(x)
                 after_table = True
+                continue
+            elif isinstance(b, dict) and "image" in b:
+                if first:
+                    out.append(self.para({"text": ""}, first=True))
+                    first = False
+                x = self.image(b["image"])
+                if pending_break:
+                    x[0] = x[0].replace('pageBreak="0"', 'pageBreak="1"', 1)
+                    pending_break = False
+                out.extend(x)
+                after_table = False
                 continue
             else:
                 items = [b]
@@ -722,7 +907,7 @@ class Doc:
             f'widthAdjust="0" textOffsetType="PERCENT" textOffset="50" numFormat="{fmts[i]}" '
             f'charPrIDRef="4294967295" checkable="0">{esc(texts[i])}</hh:paraHead>' for i in range(7))
 
-        return (f'{XML_DECL}<hh:head {NS_DECL} version="1.4" secCnt="1">'
+        return (f'{XML_DECL}<hh:head {NS_DECL} version="1.4" secCnt="{self.sec_count}">'
                 '<hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>'
                 '<hh:refList>'
                 f'<hh:fontfaces itemCnt="7">{fonts}</hh:fontfaces>'
@@ -742,7 +927,8 @@ class Doc:
                 '<hh:trackchageConfig flags="56"/></hh:head>')
 
     def build(self, out):
-        section = self.section()          # 먼저 만들어야 스타일 목록이 채워진다
+        sections = self.sections()        # 먼저 만들어야 스타일 목록이 채워진다
+        self.sec_count = len(sections)
         header = self.header()
         title = esc(self.spec.get("title", ""))
         summary, keywords = doc_info_from(self.spec)      # 한글 키(요지·키워드)도 받는다
@@ -755,7 +941,8 @@ class Doc:
              'tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" '
              'xmlVersion="1.4" application="Hancom Office Hangul" appVersion="12, 0, 0, 0"/>'),
             ("Contents/header.xml", header),
-            ("Contents/section0.xml", section),
+            *((f"Contents/section{i}.xml", x) for i, x in enumerate(sections)),
+            *((name, data) for name, _, _, data in self.images),
             ("Preview/PrvText.txt", "\r\n".join(self.preview)[:1024]),
             ("settings.xml",
              f'{XML_DECL}<ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" '
@@ -777,10 +964,15 @@ class Doc:
              f'<opf:meta name="keyword" content="text">{esc(keywords)}</opf:meta></opf:metadata>'
              '<opf:manifest>'
              '<opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>'
-             '<opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>'
+             '' +
+             "".join(f'<opf:item id="section{i}" href="Contents/section{i}.xml" media-type="application/xml"/>'
+                     for i in range(len(sections))) +
+             "".join(f'<opf:item id="{item}" href="{name}" media-type="{mime}" isEmbeded="1"/>'
+                     for name, item, mime, _ in self.images) +
              '<opf:item id="settings" href="settings.xml" media-type="application/xml"/>'
-             '</opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/>'
-             '<opf:itemref idref="section0" linear="yes"/></opf:spine></opf:package>'),
+             '</opf:manifest><opf:spine><opf:itemref idref="header" linear="yes"/>' +
+             "".join(f'<opf:itemref idref="section{i}" linear="yes"/>' for i in range(len(sections))) +
+             '</opf:spine></opf:package>'),
         ]
         write_package(out, files)
 
@@ -828,7 +1020,7 @@ def main():
         if len(problems) > 30:
             print(f"  … 외 {len(problems) - 30}건", file=sys.stderr)
         sys.exit(2)
-    Doc(spec).build(args[1])
+    Doc(spec, os.path.dirname(os.path.abspath(args[0]))).build(args[1])
     print(f"만들었습니다: {args[1]}")
 
 
