@@ -3,11 +3,15 @@
 템플릿의 {{…}} 자리가 남아 있으면 채우다 만 문서이므로 오류로 본다(○○는 일부러 비운 자리라 목록만).
 대체텍스트(개체 설명)가 비었거나 "그림입니다." 같은 기본값인 그림·도형도 알려 준다(오류는 아님).
 
-사용: python3 check_hwpx.py 파일.hwpx [원본.hwpx]
+사용: python3 check_hwpx.py 파일.hwpx [원본.hwpx] [--json]
   원본을 함께 주면 글자 말고 바뀐 것(서식·표 구조)이 없는지도 비교한다.
   fill_cells_hwpx.py 가 안내문 자리(색·기울임 글자)를 채우며 더한 검정·바로 선 글자 모양만은 허용한다.
 끝에 '확인 통과' 가 나오면 정상. 문제가 있으면 '오류:' 줄과 함께 종료 코드 1.
+  --json  사람용 글 대신 JSON 하나를 낸다(종료 코드는 같다):
+          {"file", "ok", "errors": [...], "placeholders": [○○ 문단 앞 60자 ...],
+           "alt_text": [{"kind", "why", "text"}], "notes": [참고 줄 ...], "paragraphs", "chars"}
 """
+import json
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -19,12 +23,32 @@ from hwpx_common import MIMETYPE, alt_text_issues, section_names, t_preview_text
 HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 HH = "{http://www.hancom.co.kr/hwpml/2011/head}"
 errors = []
+notes = []
+report = {"placeholders": [], "alt_text": [], "paragraphs": 0, "chars": 0}
+JSON = False
 TEMPLATE_SLOT = re.compile(r"\{\{[^{}]{1,40}\}\}")
 
 
 def err(msg):
     errors.append(msg)
-    print("오류:", msg)
+    if not JSON:
+        print("오류:", msg)
+
+
+def note(msg):
+    notes.append(msg)
+    if not JSON:
+        print(msg)
+
+
+def finish(path):
+    """결과를 내고 끝낸다. 오류가 있으면 종료 코드 1."""
+    if JSON:
+        out = {"file": path, "ok": not errors, "errors": errors, **report, "notes": notes}
+        print(json.dumps(out, ensure_ascii=False, indent=2))
+    elif not errors:
+        print("확인 통과")
+    sys.exit(1 if errors else 0)
 
 
 def text_of(root):
@@ -110,25 +134,32 @@ def same_structure(a_root, b_root, twins, old_keys):
 
 
 def main():
+    global JSON
     if sys.argv[1:] in (["-h"], ["--help"]):
         print(__doc__.strip())
         return
-    if len(sys.argv) not in (2, 3):
+    args = [a for a in sys.argv[1:] if a != "--json"]
+    JSON = len(args) != len(sys.argv) - 1
+    unknown = [a for a in args if a.startswith("--")]
+    if unknown:
+        sys.exit(f"알 수 없는 옵션: {unknown[0]}\n\n" + __doc__)
+    if len(args) not in (1, 2):
         sys.exit(__doc__)
-    path = sys.argv[1]
+    path = args[0]
+    origin = args[1] if len(args) == 2 else None
     try:
         z = zip_gate.open_zip(path)
     except zip_gate.UnsafeArchive as e:
         for problem in e.problems:
             err(problem)
-        sys.exit(1)
+        finish(path)
     except zipfile.BadZipFile:
         err("zip 파일이 아닙니다")
-        sys.exit(1)
+        finish(path)
     infos = z.infolist()
     if not infos:
         err("zip 안에 파일이 없습니다")
-        sys.exit(1)
+        finish(path)
     if infos[0].filename != "mimetype":
         err("mimetype 이 맨 앞에 없습니다")
     elif infos[0].compress_type != zipfile.ZIP_STORED:
@@ -213,10 +244,10 @@ def main():
         all_text += text_of(root)
         alt_issues += alt_text_issues(root)
 
-    if len(sys.argv) == 3:
-        zo = zip_gate.open_zip(sys.argv[2])
+    if origin:
+        zo = zip_gate.open_zip(origin)
         from integrity import changed_entries
-        diff, added, removed = changed_entries(sys.argv[2], path)
+        diff, added, removed = changed_entries(origin, path)
         stem = lambda n: n.rsplit(".", 1)[0]               # 그림 바꾸기는 확장자만 바꿔 다시 넣는다
         renamed = {stem(n) for n in added} & {stem(n) for n in removed}
         removed = [n for n in removed if stem(n) not in renamed]
@@ -224,7 +255,7 @@ def main():
             err(f"원본에 있던 파일이 없어졌습니다: {', '.join(removed)}")
         others = [n for n in diff + added if n not in secs and n != "Contents/header.xml"]
         if others:
-            print("원본과 달라진 파일(본문·서식 밖):", ", ".join(others))
+            note("원본과 달라진 파일(본문·서식 밖): " + ", ".join(others))
         twins, old_keys = None, {}
         if "Contents/header.xml" in zo.namelist() and zo.read("Contents/header.xml") != z.read("Contents/header.xml"):
             twins = plain_twins(zo.read("Contents/header.xml"), z.read("Contents/header.xml"))
@@ -233,7 +264,7 @@ def main():
             else:
                 old_keys = {cp.get("id"): _style_key(cp)
                             for cp in ET.fromstring(zo.read("Contents/header.xml")).iter(HH + "charPr")}
-                print(f"안내문 자리를 검정·바로 선 글자로 바꾼 글자 모양 {len(twins)}개가 더해졌습니다(서식 정규화)")
+                note(f"안내문 자리를 검정·바로 선 글자로 바꾼 글자 모양 {len(twins)}개가 더해졌습니다(서식 정규화)")
         for s in secs:
             if s in zo.namelist():
                 if not same_structure(ET.fromstring(zo.read(s)), ET.fromstring(z.read(s)), twins, old_keys):
@@ -245,20 +276,21 @@ def main():
     if stubs:
         shown = ", ".join(dict.fromkeys(stubs))
         err(f"채우지 않은 템플릿 자리 {len(stubs)}군데: {shown[:200]} (fill_hwpx.py로 모두 바꾸고, 모르는 값은 ○○)")
-    holes = [(i, l) for i, l in enumerate(all_text) if "○○" in l]
-    print(f"문단 {len(all_text)}개, 글자 {sum(len(l) for l in all_text)}자")
-    if holes:
-        print(f"채울 곳(○○) {len(holes)}군데:")
-        for i, l in holes:
-            print(f"  - {l.strip()[:60]}")
-    if alt_issues:
-        print(f"대체텍스트를 확인할 그림·도형 {len(alt_issues)}개(화면낭독기가 읽는 설명. 한글에서 개체 속성의 개체 설명문):")
-        for kind, text, why in alt_issues:
-            shown = text.splitlines()[0][:40] if text else ""
-            print(f"  * {kind}: {why}" + (f" ('{shown}')" if shown else ""))
-    if errors:
-        sys.exit(1)
-    print("확인 통과")
+    holes = [l.strip()[:60] for l in all_text if "○○" in l]
+    report.update(paragraphs=len(all_text), chars=sum(len(l) for l in all_text), placeholders=holes,
+                  alt_text=[{"kind": k, "why": why, "text": (t.splitlines()[0][:40] if t else "")}
+                            for k, t, why in alt_issues])
+    if not JSON:
+        print(f"문단 {len(all_text)}개, 글자 {report['chars']}자")
+        if holes:
+            print(f"채울 곳(○○) {len(holes)}군데:")
+            for l in holes:
+                print(f"  - {l}")
+        if alt_issues:
+            print(f"대체텍스트를 확인할 그림·도형 {len(alt_issues)}개(화면낭독기가 읽는 설명. 한글에서 개체 속성의 개체 설명문):")
+            for a in report["alt_text"]:
+                print(f"  * {a['kind']}: {a['why']}" + (f" ('{a['text']}')" if a["text"] else ""))
+    finish(path)
 
 
 if __name__ == "__main__":

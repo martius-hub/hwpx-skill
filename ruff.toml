@@ -1,0 +1,6 @@
+# 정적 검사: 처음에는 pyflakes(F) 규칙만 켠다(쓰지 않는 import·변수, 정의 안 된 이름 등).
+# scripts/vendor(rhwp 번들), scripts/gosu(yoorrard/hangeul-gosu 벤더 코드)는 원본 그대로 두므로 뺀다.
+extend-exclude = ["scripts/vendor", "scripts/gosu"]
+
+[lint]
+select = ["F"]

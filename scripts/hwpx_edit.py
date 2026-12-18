@@ -8,7 +8,6 @@ import os
 import re
 import sys
 import xml.etree.ElementTree as ET
-import zipfile
 import zip_gate
 
 from hwpx_common import (PREVIEW_CONTROL_TEXT, XML_DECL, blank_preview_image, png_size, preview_text,

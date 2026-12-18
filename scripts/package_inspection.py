@@ -3,7 +3,6 @@
 from __future__ import annotations
 import hashlib
 import re
-import zipfile
 import zip_gate
 from pathlib import Path
 from lxml import etree

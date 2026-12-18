@@ -19,7 +19,12 @@ def _tx(t):
     return s
 
 z = zipfile.ZipFile(sys.argv[1])
-x = etree.fromstring(z.read('Contents/section0.xml'))
+# 본문 구역(section0, section1 …)을 모두 한 뿌리 아래 모아 본다(hwpx-skill: 가로 구역 등 여러 구역 문서).
+_secs = sorted((n for n in z.namelist() if re.fullmatch(r'Contents/section\d+\.xml', n)),
+               key=lambda n: int(re.search(r'\d+', n).group()))
+x = etree.Element('sections')
+for _n in _secs:
+    x.append(etree.fromstring(z.read(_n)))
 ns = {'hp': 'http://www.hancom.co.kr/hwpml/2011/paragraph'}
 hdr = z.read('Contents/header.xml').decode('utf-8')
 shade = {m.group(1) for m in re.finditer(r'<hh:charPr id="(\d+)"[^>]*shadeColor="(?!none)[^"]*"', hdr)}

@@ -18,7 +18,6 @@ import json
 import os
 import sys
 import xml.etree.ElementTree as ET
-import zipfile
 import zip_gate
 
 PREVIEW = ("Preview/",)

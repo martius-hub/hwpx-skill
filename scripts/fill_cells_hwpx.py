@@ -3,6 +3,8 @@
 
   python3 fill_cells_hwpx.py inspect 양식.hwpx
       문단과 표 칸마다 주소(S0.P3, S0.T1.R2.C1 …)와 글자를 보여 준다.
+      표 안의 표도 문서 차례대로 번호(S0.T2 …)를 받는다. 어느 칸 안에 있는지 "(표: S0.T1.R2.C1 칸 안의 표)"로,
+      바깥 칸 글 끝에 "[표 S0.T2]"로 알려 준다(바깥 칸 글에는 안쪽 표 글을 섞지 않는다).
 
   python3 fill_cells_hwpx.py preview 양식.hwpx labels.json
       labels.json은 [{"label": "이름", "direction": "right"}] 형식.
@@ -49,7 +51,6 @@ import unicodedata
 import re
 import sys
 import xml.etree.ElementTree as ET
-import zipfile
 import zip_gate
 
 import integrity
@@ -122,9 +123,10 @@ def walk(container, prefix, out, geometry=None, tables=None):
 
 
 def para_text(p):
-    """inspect에 보일 칸 문단 글. 묶음 빈칸·고정폭 빈칸은 빈칸 하나로(본문 문단의 own_text와 같게)."""
+    """inspect에 보일 칸 문단 글. 묶음 빈칸·고정폭 빈칸은 빈칸 하나로(본문 문단의 own_text와 같게).
+    칸 안에 든 표의 글은 뺀다(그 표는 따로 주소를 받는다)."""
     out = []
-    for t in p.iter(Q("t")):
+    for t in own_paras(p):
         out.append(t.text or "")
         for ch in t:
             if ch.tag == Q("tab"):
@@ -709,9 +711,27 @@ def main():
         walk(root, f"S{si}", index, geometry, tables)
 
     if cmd == "inspect":
+        # 표 안의 표: 어느 칸 안에 있는지(가장 안쪽 칸). 칸은 바깥 표부터 차례로 나오므로 나중 것이 안쪽이다.
+        addr_of = {id(t): a for a, t in tables.items()}
+        parent, holds = {}, {}
         for addr, obj in index:
             if isinstance(obj, list):
+                for p in obj:
+                    for t in p.iter(Q("tbl")):
+                        if id(t) in addr_of:
+                            parent[addr_of[id(t)]] = addr
+        for t_addr, cell in parent.items():
+            holds.setdefault(cell, []).append(t_addr)
+        seen_tbl = set()
+        for addr, obj in index:
+            t_addr = addr.rsplit(".R", 1)[0] if isinstance(obj, list) else None
+            if t_addr in parent and t_addr not in seen_tbl:
+                seen_tbl.add(t_addr)
+                print(f"{t_addr:<18} (표: {parent[t_addr]} 칸 안의 표)")
+            if isinstance(obj, list):
                 txt = " / ".join(para_text(p) for p in obj)
+                if holds.get(addr):
+                    txt += "".join(f" [표 {a}]" for a in holds[addr])
                 print(f"{addr:<18} [칸] {txt}")
             else:
                 txt = own_text(obj)

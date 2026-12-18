@@ -15,7 +15,6 @@ page_review.py의 SVG 글자 읽기를 쓴다(머리말·쪽 번호처럼 본문
 from __future__ import annotations
 
 import json
-import os
 import re
 import subprocess
 import sys

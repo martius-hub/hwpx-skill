@@ -22,7 +22,7 @@
 
 종료코드: 0=전부 매칭, 2=문제 있음(=replace 돌리지 말 것)
 """
-import argparse, json, re, sys, zipfile
+import argparse, json, re, sys
 import zip_gate
 
 from hwpx_common import fold, utf8_stdio

@@ -3,7 +3,7 @@
 기본 번들은 **0.9.2**다(2026-12-11, 공식 npm `@rhwp/core@0.9.2`의 `rhwp.js`·`rhwp_bg.wasm`·`LICENSE`·`notices/`를 그대로 넣었다). `rhwp`는 페이지 확인을 돕는 근사 렌더러이며, 최종 판정은 한컴에서 한다.
 
 - 버전 확인: Node로 렌더했을 때 `render.json`의 `rhwp_version`. `scripts/vendor/rhwp/package.json`의 `version`과 같아야 한다.
-- 렌더 경로와 결과 파일은 [도구 상세](tools.md#페이지-렌더링-검증-scriptsrender_hwpxpy).
+- 렌더 경로와 결과 파일은 [도구 상세](tools-convert.md#페이지-렌더링-검증-scriptsrender_hwpxpy).
 
 ## 렌더가 이상해 보일 때
 
