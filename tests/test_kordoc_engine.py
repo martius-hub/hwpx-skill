@@ -92,10 +92,10 @@ class KordocEngine(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertFalse(out.exists())
 
-    def test_auto_tries_kordoc_last(self):
+    def test_auto_tries_kordoc_after_python_hwpx_and_before_rhwp(self):
         import convert_hwp
-        self.assertEqual(convert_hwp.ENGINES[-1], 'kordoc')
-        others = {name: (lambda name=name: f'test: no {name}') for name in ('hancom', 'rhwp', 'python-hwpx')}
+        self.assertEqual(convert_hwp.ENGINES, ('hancom', 'python-hwpx', 'kordoc', 'rhwp'))
+        others = {name: (lambda name=name: f'test: no {name}') for name in ('hancom', 'python-hwpx')}
         out = self.dir / 'auto.hwpx'
         with patch.dict(os.environ, self.env), patch.dict(convert_hwp.UNAVAILABLE, others):
             import kordoc_bridge
@@ -103,7 +103,7 @@ class KordocEngine(unittest.TestCase):
             self.addCleanup(kordoc_bridge.find_kordoc.cache_clear)
             report = convert_hwp.convert_report(HWP, out)
         self.assertEqual(report['engine'], 'kordoc')
-        self.assertEqual([name for name, _ in report['skipped']], ['hancom', 'rhwp', 'python-hwpx'])
+        self.assertEqual([name for name, _ in report['skipped']], ['hancom', 'python-hwpx'])   # rhwp까지 가지 않는다
 
     def test_missing_kordoc_is_skipped_with_reason(self):
         import kordoc_bridge
