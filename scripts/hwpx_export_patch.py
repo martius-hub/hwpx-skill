@@ -6,7 +6,8 @@ import tempfile
 import zipfile
 import zip_gate
 from pathlib import Path
-from typing import BinaryIO, Mapping, Sequence
+from typing import BinaryIO
+from collections.abc import Mapping, Sequence
 from xml.etree import ElementTree
 from atomic_io import replace_file
 

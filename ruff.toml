@@ -1,6 +1,12 @@
-# 정적 검사: 처음에는 pyflakes(F) 규칙만 켠다(쓰지 않는 import·변수, 정의 안 된 이름 등).
+# 정적 검사: pyflakes(F), flake8-bugbear(B), pyupgrade(UP).
 # scripts/vendor(rhwp 번들), scripts/gosu(yoorrard/hangeul-gosu 벤더 코드)는 원본 그대로 두므로 뺀다.
+# 줄 길이(E501)는 보지 않는다. 한글 안내문·정규식이 긴 줄이 많다.
+target-version = "py39"
 extend-exclude = ["scripts/vendor", "scripts/gosu"]
 
 [lint]
-select = ["F"]
+select = ["F", "B", "UP"]
+ignore = [
+    "B023",   # 반복문 안 lambda·내부 함수: 이 저장소에서는 모두 그 자리에서 바로 부른다(늦은 바인딩 문제 없음)
+    "UP031",  # % 서식: 정규식 틀({n} 반복 기호와 겹침)에 일부러 쓴다
+]

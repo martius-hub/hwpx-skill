@@ -73,7 +73,7 @@ def load(path):
 
 def parse(data):
     nsmap = {}
-    for ev, (prefix, uri) in ET.iterparse(io.BytesIO(data), events=["start-ns"]):
+    for _ev, (prefix, uri) in ET.iterparse(io.BytesIO(data), events=["start-ns"]):
         nsmap.setdefault(prefix, uri)
     for p, u in nsmap.items():
         ET.register_namespace(p, u)
@@ -776,7 +776,7 @@ def main():
     unscripted = []
     for old, new in mp.get("replace", {}).items():
         cnt = 0
-        for addr, obj in index:
+        for _addr, obj in index:
             ps = obj if isinstance(obj, list) else [obj]
             for p in ps:
                 ts = own_paras(p)

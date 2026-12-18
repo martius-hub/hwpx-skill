@@ -69,7 +69,7 @@ def _read(path):
     try:
         z = zip_gate.open_zip(path)
     except Exception as e:      # noqa: BLE001 - zip 이 아니거나 위험한 압축
-        raise MergeError(f"{path}: 열 수 없습니다 ({e})")
+        raise MergeError(f"{path}: 열 수 없습니다 ({e})") from e
     with z:
         return {n: z.read(n) for n in z.namelist()}, [i.filename for i in z.infolist()]
 
@@ -110,7 +110,7 @@ def merge_same_form(paths, out):
             raise MergeError(f"{doc}: 첫 문서와 양식이 다릅니다(글꼴·스타일 등 서식 정의가 다름). 같은 양식에서 "
                              "만든 문서만 합칩니다")
         maps = {}
-        for group, item, attr in GROUPS:
+        for group, item, _ in GROUPS:
             _, items = _group(h2, group, item)
             g, mapping = groups[item], {}
             for i, block in items:

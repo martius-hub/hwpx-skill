@@ -170,7 +170,7 @@ def cmd_check(a):
 
     print(f"총 {len(mapping)}개 키 — 정상 {len(ok)} / 교정필요 {len(fixable)} / "
           f"문단합침 {len(multi)} / 미발견 {len(missing)}")
-    for key, val, para, split in fixable:
+    for key, _val, para, split in fixable:
         why = "인라인 컨트롤이 문구를 쪼갬" if split else "혼동문자(·/‧, 따옴표, 물결 등) 불일치"
         print(f"\n[교정필요] {why}")
         print(f"  준 키   : {key}")
@@ -178,7 +178,7 @@ def cmd_check(a):
         if split:
             print("   ※ 이 문단은 <hp:t> 사이에 컨트롤이 끼어 있어, 매처가 보는 텍스트는")
             print("     위 '실제 원문' 그대로다. 반드시 이 문자열을 키로 써라.")
-    for key, val, span in multi:
+    for key, _val, span in multi:
         print(f"\n[문단합침] 이 키는 문서에서 {len(span)}개의 '별개 문단'이다.")
         print(f"  준 키   : {key[:70]}...")
         print( "  => 아래처럼 문단별로 쪼개서 각각 키로 등록해라:")

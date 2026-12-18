@@ -82,8 +82,8 @@ def para_starts(header_xml):
             margin = next(pp.iter(HH + "margin"), None)
         if margin is None:
             continue
-        val = lambda name: int(float((margin.find(HC + name).get("value", "0")
-                                      if margin.find(HC + name) is not None else "0")))
+        val = lambda name: int(float(margin.find(HC + name).get("value", "0")
+                                      if margin.find(HC + name) is not None else "0"))
         starts[pp.get("id")] = val("left") + min(val("intent"), 0)
     return starts
 

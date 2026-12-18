@@ -133,7 +133,7 @@ def measure(path, page_mm=210.0, min_mm=8.0):
     for y, a, b, t in h:
         for yy in range(max(0, int(y - t / 2 - 1)), min(gray.height, int(y + t / 2 + 2))):
             line_px[yy] += b - a
-    for x, a, b, t in v:
+    for _x, a, b, t in v:
         for yy in range(a, min(b, gray.height)):
             line_px[yy] += int(t) + 2
     ink = [row.count(49) - line_px[y] > max(2, px * 0.3) for y, row in enumerate(rows)]
