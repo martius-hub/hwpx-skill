@@ -733,7 +733,7 @@ class Regression(unittest.TestCase):
                                       f'<hp:t>빈칸</hp:t></hp:run>{seg}</hp:p>')
                     data = xml.encode('utf-8')
                 elif item.filename == 'Preview/PrvText.txt':
-                    data = '비밀 원본 글'.encode('utf-8')
+                    data = '비밀 원본 글'.encode()
                 zout.writestr(item, data)
             zout.writestr('Preview/PrvImage.png', old_png)
         return doc, old_png
@@ -889,7 +889,7 @@ class Regression(unittest.TestCase):
         self.assertEqual(len(before), len(after))
         changed = 0
         contacts = ('{{책임자 성명}}', '({{책임자 전화}})', '{{담당자 성명}}', '({{담당자 전화}})')
-        for (old, nested, old_ls), (new, _, new_ls) in zip(before, after):
+        for (old, _nested, old_ls), (new, _, new_ls) in zip(before, after):
             if old in (long_text, cell_text) + contacts:
                 self.assertIsNotNone(old_ls)
                 self.assertIsNone(new_ls, new)               # 바꾼 문단(본문·칸)은 캐시가 없다
@@ -1858,7 +1858,7 @@ class Regression(unittest.TestCase):
             for info in zin.infolist():
                 data = zin.read(info.filename)
                 if info.filename.startswith('Contents/section'):
-                    data = data.replace('§'.encode('utf-8'), b'<hp:lineBreak/>')
+                    data = data.replace('§'.encode(), b'<hp:lineBreak/>')
                 zout.writestr(info, data)
         out = self.dir / 'masked.hwpx'
         report = json.loads(self.run_ok('redact_hwpx.py', lb, out, '--names'))
@@ -1909,7 +1909,7 @@ class Regression(unittest.TestCase):
             for info in zin.infolist():
                 data = zin.read(info.filename)
                 if info.filename == 'Preview/PrvText.txt':
-                    data = '예전 담당 010-1234-5678\r\n'.encode('utf-8')
+                    data = '예전 담당 010-1234-5678\r\n'.encode()
                 zout.writestr(info, data)
         out = self.dir / 'masked.hwpx'
         report = json.loads(self.run_ok('redact_hwpx.py', stale, out))

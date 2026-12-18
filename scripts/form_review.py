@@ -82,20 +82,20 @@ def review(path, origin=None):
         return bool(text) and (is_required(text) or bool(PERSONAL.search(text)) or bool(NAMED.search(text)))
 
     left, top = {}, {}
-    for addr, (table, row, col, h, w, text, _ps, _tc) in tcs.items():
+    for addr, (table, row, col, h, w, _text, _ps, _tc) in tcs.items():
         for k in range(h):
             left[(table, row + k, col + w)] = addr
         if row == 0:
             for k in range(w):
                 top[(table, col + k)] = addr
     # 첫 행에 이름표가 둘째 열부터(또는 여러 열에 걸쳐) 있는 표만 머리 행이 있는 표로 본다
-    header_tables = {t for a, (t, r, c, h, w, text, _p, _e) in tcs.items() if r == 0 and (c > 0 or w > 1)
+    header_tables = {t for _a, (t, r, c, _h, w, text, _p, _e) in tcs.items() if r == 0 and (c > 0 or w > 1)
                      and is_label(_label(text))}
     cols = {}
-    for t, r, c, h, w, _x, _p, _e in tcs.values():
+    for t, _r, c, _h, w, _x, _p, _e in tcs.values():
         cols[t] = max(cols.get(t, 0), c + w)
     out = {"required": [], "personal": [], "blank": []}
-    for addr, (table, row, col, h, w, text, ps, tc) in tcs.items():
+    for addr, (table, row, col, _h, _w, text, ps, tc) in tcs.items():
         if not blank_like(text) or CHOICE.search(text) or _skip(ps, tc):
             continue
         side_addr = left.get((table, row, col))

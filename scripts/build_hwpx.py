@@ -68,7 +68,7 @@ def validate_xml(filepath: Path) -> None:
     try:
         etree.parse(str(filepath))
     except etree.XMLSyntaxError as e:
-        raise SystemExit(f"Malformed XML in {filepath.name}: {e}")
+        raise SystemExit(f"Malformed XML in {filepath.name}: {e}") from e
 
 
 def update_metadata(content_hpf: Path, title: str | None, creator: str | None, metadata_date: str | None = None) -> None:

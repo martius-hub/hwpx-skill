@@ -35,6 +35,10 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
   "header": "기관명 · 문서 제목",   # 머리말(모든 쪽 위). {"text": ..., "align": "left", "size": 9} 처럼 글자 모양도 준다
   "footer": "대외비",               # 꼬리말(모든 쪽 아래). 기본은 머리말 오른쪽, 꼬리말 가운데(쪽 번호가 아래
                                    #   가운데면 왼쪽). 글자는 본문보다 3pt 작게
+  "hide_first": true,              # 첫 쪽(표지)에는 머리말·꼬리말·쪽 번호를 숨긴다. 일부만: ["page_number"]
+                                   #   ("header"·"footer"·"page_number" 가운데). section 블록에 주면 그 구역 첫 쪽
+  "columns": 2,                    # 다단(1~6). {"count": 2, "gap_mm": 8, "line": true} 로 단 간격·구분선.
+                                   #   표·그림 너비는 한 단 폭에 맞춘다
   "blocks": [
     "그냥 문자열은 본문 한 문단",
     {"text": "제목", "align": "center", "size": 18, "bold": true, "font": 1, "space_after": 6},
@@ -45,7 +49,7 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
     {"image": {"path": "logo.png", "width_mm": 40, "align": "center",   # 그림(PNG·JPG·GIF·BMP). 경로는 명세 파일 기준
                "alt": "기관 로고", "caption": "그림 1. 기관 로고"}},     # height_mm 를 빼면 그림 비율대로
     {"section": {"landscape": true, "header": "붙임 1"}},   # 여기서 새 구역(새 쪽). 이 구역에만 다른 용지 방향·여백
-                                                           #   ·머리말·꼬리말·쪽 번호를 준다(안 준 것은 문서 설정을 따름)
+                                                           #   ·머리말·꼬리말·쪽 번호·hide_first·columns 를 준다(안 준 것은 문서 설정을 따름)
     {"table": {
         "widths": [25, 75],                # 비율(합이 100일 필요 없음)
         "header_row": true,                # 첫 줄 회색 바탕·굵게·가운데, 쪽이 넘어가면 다음 쪽에 되풀이
@@ -300,8 +304,11 @@ def markdown_to_spec(md, title=None):
 # "_" 또는 "$"로 시작하는 키는 메모용으로 보고 넘어간다.
 TOP_KEYS = {"title", "summary", "keywords", "요지", "키워드", "font", "title_font", "size",
             "line_spacing", "page_number", "page_number_style", "margins_mm", "blocks",
-            "landscape", "header", "footer"}
-SECTION_KEYS = {"landscape", "margins_mm", "header", "footer", "page_number", "page_number_style"}
+            "landscape", "header", "footer", "hide_first", "columns"}
+SECTION_KEYS = {"landscape", "margins_mm", "header", "footer", "page_number", "page_number_style",
+                "hide_first", "columns"}
+HIDE_FIRST = ("header", "footer", "page_number")
+COLUMN_KEYS = {"count", "gap_mm", "line"}
 IMAGE_KEYS = {"path", "width_mm", "height_mm", "align", "alt", "caption", "space_before", "space_after"}
 MARGIN_KEYS = {"top", "bottom", "left", "right", "header", "footer"}
 RUN_KEYS = {"text", "bold", "size", "font", "underline", "color"}
@@ -325,6 +332,16 @@ def _check_layout(obj, where, problems):
             _check_text(v.get("text"), f"{where}.{kind}", problems)
         elif v not in (None, False) and not isinstance(v, str):
             problems.append(f"{where}.{kind}: 문자열이나 {{\"text\": ...}} 객체여야 합니다")
+    hide = obj.get("hide_first")
+    if hide is not None and not isinstance(hide, bool) and not (
+            isinstance(hide, list) and all(x in HIDE_FIRST for x in hide)):
+        problems.append(f"{where}.hide_first: true/false 또는 {list(HIDE_FIRST)} 가운데 고른 목록이어야 합니다")
+    cols = obj.get("columns")
+    if isinstance(cols, dict):
+        _unknown(cols, COLUMN_KEYS, f"{where}.columns", problems)
+        cols = cols.get("count", 1)
+    if cols is not None and (isinstance(cols, bool) or not isinstance(cols, int) or not 1 <= cols <= 6):
+        problems.append(f"{where}.columns: 단 수는 1~6 정수(또는 {{\"count\": 2, \"gap_mm\": 8, \"line\": true}})입니다")
 
 
 def _unknown(obj, allowed, where, problems):
@@ -637,7 +654,7 @@ class Doc:
                 f'merged="0"><hp:run charPrIDRef="0">{tbl}<hp:t/></hp:run></hp:p>')
 
     # ---------- 구역(용지 방향·여백·머리말·꼬리말·쪽 번호) ----------
-    def set_section(self, over=None):
+    def set_section(self, over=None, first=True):
         """문서 설정에 section 블록의 설정(over)을 덮어 이번 구역 값을 정한다."""
         over, spec = over or {}, self.spec
         m = {"top": 20, "bottom": 15, "left": 20, "right": 20, "header": 10, "footer": 10}
@@ -649,10 +666,20 @@ class Doc:
         self.footer_spec = over.get("footer", spec.get("footer"))
         self.page_number = over.get("page_number", spec.get("page_number"))
         self.page_number_style = over.get("page_number_style", spec.get("page_number_style", "plain"))
+        # 문서 맨 위 hide_first 는 첫 구역(표지)에만. 뒤 구역은 그 section 블록에 적은 것만 따른다
+        hide = over.get("hide_first", spec.get("hide_first", False) if first else False)
+        self.hide_first = set(HIDE_FIRST) if hide is True else set(hide or ())
+        cols = over.get("columns", spec.get("columns", 1))
+        cols = cols if isinstance(cols, dict) else {"count": cols}
+        self.col_count = int(cols.get("count", 1) or 1)
+        self.col_gap = int(round(float(cols.get("gap_mm", 8)) * MM)) if self.col_count > 1 else 0
+        self.col_line = bool(cols.get("line")) and self.col_count > 1
         paper_w = self.page_h if self.landscape else self.page_w
-        self.body_w = paper_w - self.m["left"] - self.m["right"]
+        self.text_w = paper_w - self.m["left"] - self.m["right"]          # 머리말·꼬리말 폭
+        # 표·그림이 쓰는 폭: 다단이면 한 단의 폭
+        self.body_w = (self.text_w - self.col_gap * (self.col_count - 1)) // self.col_count
         if self.body_w <= 0:
-            raise SystemExit("좌우 여백(margins_mm left·right)이 용지 너비보다 큽니다")
+            raise SystemExit("좌우 여백(margins_mm left·right)이나 단 간격이 용지 너비보다 큽니다")
 
     def header_footer_ctrl(self):
         """머리말·꼬리말 조판 부호(모든 쪽)."""
@@ -674,7 +701,7 @@ class Doc:
             self.hf_id += 1
             out += (f'<hp:ctrl><hp:{kind} id="{self.hf_id}" applyPageType="BOTH">'
                     f'<hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="{valign}" '
-                    f'linkListIDRef="0" linkListNextIDRef="0" textWidth="{self.body_w}" '
+                    f'linkListIDRef="0" linkListNextIDRef="0" textWidth="{self.text_w}" '
                     f'textHeight="{max(self.m[kind], 1)}" hasTextRef="0" hasNumRef="0">{p}</hp:subList>'
                     f'</hp:{kind}></hp:ctrl>')
         return out
@@ -689,7 +716,7 @@ class Doc:
             with open(full, "rb") as f:
                 data = f.read()
         except OSError as e:
-            raise SystemExit(f"그림 파일을 열 수 없습니다: {path} ({e.strerror})")
+            raise SystemExit(f"그림 파일을 열 수 없습니다: {path} ({e.strerror})") from e
         ext, mime, px = image_kind(data)
         if ext is None:
             raise SystemExit(f"그림 형식을 알 수 없습니다(PNG·JPG·GIF·BMP만): {path}")
@@ -742,6 +769,9 @@ class Doc:
 
     def sec_pr_run(self, char_pr="0"):
         m = self.m
+
+        def hide(kind):
+            return "1" if kind in self.hide_first else "0"
         note = ('<hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/>'
                 '<hp:noteLine length="-1" type="SOLID" width="0.12 mm" color="#000000"/>'
                 '<hp:noteSpacing betweenNotes="283" belowLine="567" aboveLine="850"/>'
@@ -756,9 +786,9 @@ class Doc:
                 'textVerticalWidthHead="0" masterPageCnt="0">'
                 '<hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/>'
                 '<hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/>'
-                '<hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" '
-                'border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" '
-                'showLineNumber="0"/>'
+                f'<hp:visibility hideFirstHeader="{hide("header")}" hideFirstFooter="{hide("footer")}" '
+                'hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" '
+                f'hideFirstPageNum="{hide("page_number")}" hideFirstEmptyLine="0" showLineNumber="0"/>'
                 '<hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/>'
                 f'<hp:pagePr landscape="{"NARROWLY" if self.landscape else "WIDELY"}" '
                 f'width="{self.page_w}" height="{self.page_h}" '
@@ -768,8 +798,15 @@ class Doc:
                 f'<hp:footNotePr>{note}<hp:placement place="EACH_COLUMN" beneathText="0"/></hp:footNotePr>'
                 f'<hp:endNotePr>{note}<hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr>'
                 f'{pbf}</hp:secPr>'
-                '<hp:ctrl><hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" '
-                f'sameGap="0"/></hp:ctrl>{self.header_footer_ctrl()}{self.page_num_ctrl()}</hp:run>')
+                f'<hp:ctrl>{self.col_pr()}</hp:ctrl>{self.header_footer_ctrl()}{self.page_num_ctrl()}</hp:run>')
+
+    def col_pr(self):
+        """명세 "columns": 단 수(같은 너비), gap_mm(단 간격, 기본 8), line(단 사이 구분선)."""
+        head = (f'<hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="{self.col_count}" sameSz="1" '
+                f'sameGap="{self.col_gap}"')
+        if not self.col_line:
+            return head + "/>"
+        return head + '><hp:colLine type="SOLID" width="0.12 mm" color="#000000"/></hp:colPr>'
 
     def page_num_ctrl(self):
         """명세 "page_number": 쪽 번호 자리(true 는 아래 가운데). "page_number_style": "plain"(1, 기안문 관행) | "dash"(- 1 -, 보고서)."""
@@ -797,8 +834,8 @@ class Doc:
         if len(groups) > 1 and not groups[0][1]:     # 맨 앞 section 블록은 첫 구역의 설정
             groups = groups[1:]
         out = []
-        for over, blocks in groups:
-            self.set_section(over)
+        for i, (over, blocks) in enumerate(groups):
+            self.set_section(over, first=i == 0)
             out.append(self.section(blocks))
         return out
 

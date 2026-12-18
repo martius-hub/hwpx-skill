@@ -57,12 +57,9 @@ class NormalizeFunction(Protocol):
 
 NORMALIZE_EXPORTED_HWPX = cast(
     NormalizeFunction,
-    getattr(
-        import_module(
-            "scripts.hwpx_export_patch" if __package__ else "hwpx_export_patch"
-        ),
-        "normalize_exported_hwpx",
-    ),
+    import_module(
+        "scripts.hwpx_export_patch" if __package__ else "hwpx_export_patch"
+    ).normalize_exported_hwpx,
 )
 
 

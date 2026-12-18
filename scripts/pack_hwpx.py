@@ -306,7 +306,7 @@ def render_guide(info, extra=""):
     title = f'{info["name"]} 작성 요령' if info["name"] else "기관 서식 작성 요령"
     out = [f"# {title}", "", f"문서 {n}편을 견주어 가장 많이 쓴 모양을 골랐습니다. 견본은 {info['base']}을(를) 바탕으로 했습니다.", "",
            "## 문단 모양", "", "| 문단 | 모양 | 쓴 문서 | 같은 모양 |", "|---|---|---|---|"]
-    for k, r in info["roles"].items():
+    for _k, r in info["roles"].items():
         shape = r.get("text", "첫 표의 모양(머리 줄·선·바탕)")
         out.append(f'| {r["name"]} | {shape} | {r["docs"]}/{n} | {r["agree"]}/{r["docs"]} |')
     if info["order"]:

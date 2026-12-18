@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """본문 인용과 참고문헌 목록 맞추기. 틀렸다고 단정하지 않고 다시 볼 곳을 알려 준다.
 python3 scripts/check_refs.py file.hwpx|file.txt
 
@@ -72,7 +71,7 @@ def main():
             n3 += 1; print(f'  {item[:70]}')
     print('== 확인 표시가 남은 참고문헌 ==')
     n4 = 0
-    for a, y, item in refs:
+    for _a, _y, item in refs:
         if re.search(r'\[[^\]]{0,14}확인\]|○○', item):
             n4 += 1; print(f'  {item[:80]}')
     print(f'\n참고문헌에 없는 인용 {n} · 연도 다름 {n2} · 부르지 않은 문헌 {n3} · 확인 표시 {n4}')

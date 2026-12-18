@@ -148,6 +148,39 @@ class BlocksLayout(unittest.TestCase):
         with zipfile.ZipFile(out) as z:
             self.assertIn('BinData/image1.png', z.namelist())
 
+    def test_hide_first_only_on_cover_section_unless_given(self):
+        _, out = self.build({
+            'header': '기관', 'page_number': True, 'hide_first': True,
+            'blocks': ['표지', {'page_break': True}, '본문',
+                       {'section': {}}, '붙임',
+                       {'section': {'hide_first': ['page_number']}}, '붙임 2']})
+        with zipfile.ZipFile(out) as z:
+            vis = [re.search(r'<hp:visibility[^>]*>', z.read(f'Contents/section{i}.xml').decode()).group(0)
+                   for i in range(3)]
+        for attr, want in (('hideFirstHeader', '100'), ('hideFirstFooter', '100'), ('hideFirstPageNum', '101')):
+            self.assertEqual(''.join(re.search(rf'{attr}="(\d)"', v).group(1) for v in vis), want, attr)
+
+    def test_columns_with_line_shrink_tables_to_column(self):
+        _, out = self.build({'columns': {'count': 2, 'gap_mm': 10, 'line': True}, 'header': '머리',
+                             'blocks': ['본문', {'table': {'rows': [['가', '나']]}}]})
+        with zipfile.ZipFile(out) as z:
+            sec = z.read('Contents/section0.xml').decode('utf-8')
+        self.assertRegex(sec, r'<hp:colPr [^>]*colCount="2"[^>]*sameGap="2835"><hp:colLine ')
+        text_w = 59528 - 2 * int(round(20 * MM))
+        col_w = (text_w - int(round(10 * MM))) // 2
+        self.assertIn(f'textWidth="{text_w}"', sec)                  # 머리말은 쪽 폭 그대로
+        tbl_w = int(re.search(r'<hp:tbl\b.*?<hp:sz width="(\d+)"', sec, re.S).group(1))
+        self.assertLessEqual(tbl_w, col_w)
+        self.assertGreater(tbl_w, col_w - 300)
+
+    def test_bad_columns_and_hide_first_are_rejected(self):
+        r, _ = self.build({'columns': 9, 'hide_first': ['머리말'], 'blocks': ['a']}, ok=False)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn('columns: 단 수는 1~6', r.stderr + r.stdout)
+        self.assertIn('hide_first', r.stderr + r.stdout)
+        r, _ = self.build({'blocks': [{'section': {'columns': {'count': 2, 'gap': 5}}}, 'a']}, ok=False)
+        self.assertIn('혹시 "gap_mm"', r.stderr + r.stdout)
+
 
 if __name__ == '__main__':
     unittest.main()

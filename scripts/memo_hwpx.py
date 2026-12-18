@@ -105,7 +105,7 @@ class Document:
         hits = self.locate(anchor)
         if occurrence is None and len(hits) > 1:
             places = []
-            for k, (name, _r, _pa, _p, at, full) in enumerate(hits):
+            for k, (_name, _r, _pa, _p, at, full) in enumerate(hits):
                 places.append(f"{k}: {full[max(0, at - 15):at].lstrip()}[{anchor}]"
                               f"{full[at + len(anchor):at + len(anchor) + 15].rstrip()}")
             return (f"'{anchor}' 문구가 문서에 {len(hits)}번 있어 어느 자리인지 정할 수 없음. "

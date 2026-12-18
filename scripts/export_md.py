@@ -221,7 +221,7 @@ class Exporter:
             out += ["| " + " | ".join(row) + " |" for row in grid[1:]]
             return "\n".join(out)
         rows = [[] for _ in range(nrow)]
-        for r, c, rs, cs, lines in sorted(cells):
+        for r, _c, rs, cs, lines in sorted(cells):
             span = (f' rowspan="{rs}"' if rs > 1 else "") + (f' colspan="{cs}"' if cs > 1 else "")
             body = "<br>".join(html_inline(x) for x in lines)
             rows[r].append(f"<td{span}>{body}</td>")

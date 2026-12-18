@@ -49,7 +49,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 양식의 `○○` 같은 자리 표시 글자 바꾸기 | `fill_hwpx.py 양식.hwpx pairs.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 양식의 빈 표 칸(라벨 옆 칸) 채우기 | `fill_cells_hwpx.py inspect` → `fill` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 누름틀(클릭하여 입력)이 있는 양식, 표준 기안문 서식 | `fill_fields_hwpx.py inspect` → `fill` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
-| 명단(CSV·JSONL)으로 같은 양식을 사람마다 여러 부 | 한 부를 채우는 틀 JSON에 `${열이름}`을 넣고 `batch_fill.py 양식.hwpx 명단.csv 출력폴더 --map 틀.json` ([일괄 채우기](references/fill.md#명단으로-여러-부-채우기-scriptsbatch_fillpy)) | `--qa`(부마다 `qa_hwpx.py --origin`) |
+| 명단(엑셀·CSV·JSONL)으로 같은 양식을 사람마다 여러 부 | 한 부를 채우는 틀 JSON에 `${열이름}`을 넣고 `batch_fill.py 양식.hwpx 명단.xlsx 출력폴더 --map 틀.json` ([일괄 채우기](references/fill.md#명단으로-여러-부-채우기-scriptsbatch_fillpy)) | `--qa`(부마다 `qa_hwpx.py --origin`), 한 파일로 인쇄하려면 `--merge 인쇄본.hwpx` |
 | 구형 `.hwp` 양식 | `convert_hwp.py 양식.hwp` 후 위 채우기 | `qa_hwpx.py 양식.hwpx` |
 | 있는 문서에 항목 줄 더하기·지우기("○ 하나 더 넣어 줘") | `para_hwpx.py 문서.hwpx --list` → `para_hwpx.py 문서.hwpx 결과.hwpx ops.json` | `qa_hwpx.py 결과.hwpx` |
 | 견본 문서 전체를 고쳐 쓰기(문구·표 칸·문단을 한 번에) | `patch_hwpx.py export 문서.hwpx 편집.md` → 글만 고침 → `patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
@@ -99,13 +99,8 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 **`make_hwpx_blocks.py spec.json 결과.hwpx`**: `{"blocks": [...]}`. 전체 형식은 `--help`, 문서 유형별 예시는 [gongmun.md](references/gongmun.md). 모르는 키(`"txet"`·`"rowz"` 같은 오타)가 있으면 만들지 않고 비슷한 키를 알려 준 뒤 exit 2로 끝난다(`_`·`$`로 시작하는 키는 메모로 보고 넘어간다).
 
-- 문단: 문자열은 본문 한 문단. 제목은 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`, 항목 깊이는 `"level"`, 빈 줄 `{"blank": 1}`, 쪽 나눔 `{"page_break": true}`.
-- 표: `{"table": {"widths": [...], "header_row": true, "rows": [[...]]}}`. 칸 합치기 `colspan`·`rowspan`, 표 너비·자리·행 높이 `width_mm`·`position`·`heights_mm`, 칸 글자색·바탕색·세로 정렬 `color`·`fill`·`valign`, 별표 서식 선 `"lines": "form"`([표 선택 키](references/forms.md#표-선택-키)). 긴 표는 쪽마다 나뉜다.
-- 쪽: 쪽 번호 `"page_number": true`(아래 가운데 `1`, 보고서 꼴 `- 1 -`은 `"page_number_style": "dash"`). 제목·짧은 굵은 줄은 다음 문단과 같은 쪽에 놓인다(`"keep_with_next": false`로 끈다).
-- 머리말·꼬리말: `"header": "기관 · 문서 제목"`, `"footer": "대외비"`(또는 `{"text":..., "align":"left", "size":9}`). 가로 용지는 `"landscape": true`.
-- 구역: `{"section": {"landscape": true, "header": "붙임 1"}}`부터 새 쪽·새 구역이다. 본문은 세로, 붙임 대형 표만 가로처럼 쓴다. 이 구역에만 용지 방향·`margins_mm`·`header`·`footer`·`page_number`를 따로 주고(`false`면 끔), 안 준 것은 문서 설정을 따른다.
-- 그림: `{"image": {"path": "logo.png", "width_mm": 40, "alt": "기관 로고", "caption": "그림 1. …"}}`(PNG·JPG·GIF·BMP, 경로는 명세 파일 기준, 높이는 그림 비율대로, 본문 폭을 넘으면 줄인다). Markdown에서는 그림만 있는 줄 `![설명](그림.png)`.
-- 문서요지·키워드: `"summary"`, `"keywords"`(한글 키 `"요지"`, `"키워드"`도 받는다. 또는 `--summary`, `--keywords 가,나`).
+- 블록: 문자열(본문 한 문단), `{"text":..., "level":1}`, `{"table": {...}}`, `{"image": {...}}`, `{"blank": 1}`, `{"page_break": true}`, `{"section": {...}}`(새 구역: 붙임만 가로 용지 등).
+- 문서 키: `page_number`, `header`·`footer`, `landscape`, `margins_mm`, `hide_first`(표지에 머리말·쪽 번호 숨김), `columns`(다단), `summary`·`keywords`(문서요지·키워드). 키마다 뜻과 예는 [블록 명세 키](references/tools-make.md#블록-명세-키-scriptsmake_hwpx_blockspy).
 
 **Markdown 원고**: `make_hwpx_blocks.py 원고.md 결과.hwpx [--title 제목]`.
 
@@ -139,17 +134,15 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 - map은 `{"cells": {"S0.T0.R1.C1": "3학년 2반"}, "replace": {"○○○": "홍길동"}}`. 줄바꿈은 `\n`.
 - 라벨 칸이 아니라 그 옆 빈칸 주소에 넣는다(후보는 `preview`, [양식 사전점검](references/form-preflight.md)).
 - 없는 주소·키가 있으면 아무것도 저장하지 않고 exit 2. `inspect`와 찾지 못한 키의 비슷한 문단 제안은 묶음 빈칸·탭 뒤 글까지 본다.
-- 명단·목록이 양식 표의 행보다 많으면 map에 `"rows": {"S0.T1": {"after": 2, "values": [["2", "김철수"], ...]}}`를 넣는다. R2 행을 본떠 아래에 행을 더한다(세로 합친 칸이 걸치면 exit 2).
-- **이미 글자가 있는 표 칸은 덮어쓰지 않는다**(라벨·예시 값·작년 값 보호, exit 2). `○○`·밑줄·`   년   월   일`·단위·`(인)`만 있는 칸과 `예)`로 시작하거나 색·기울임으로 쓴 안내문은 그대로 채운다. 일부러 바꾸면 `"overwrite": ["S0.T0.R1.C1"]`(또는 `true`).
-- 색·기울임 안내문 자리에 쓴 값은 글꼴·크기·굵기는 두고 검정·바로 선 글자로 바뀐다(`"keep_guide_style": true`면 그대로).
-- 동의서·신청서의 `□`는 `"checkboxes": {"S0.T2.R1.C1": "동의함"}`으로 그 글 앞(없으면 뒤)의 상자 하나를 제자리에서 `☑`로 바꾼다. 상자가 하나뿐이면 `true`.
+- **이미 글자가 있는 표 칸은 덮어쓰지 않는다**(라벨·예시 값·작년 값 보호, exit 2). `○○`·밑줄·`   년   월   일`·안내문 자리는 채운다. 일부러 바꾸면 `"overwrite": ["S0.T0.R1.C1"]`.
+- 표 행이 모자라면 `"rows"`, 동의서의 `□`는 `"checkboxes"`([행 더하기·체크박스·안내문 서식](references/fill.md#표-칸문단을-주소로-채우기-scriptsfill_cells_hwpxpy)).
 
 **`fill_fields_hwpx.py inspect 양식.hwpx` → `fill 양식.hwpx 결과.hwpx values.json`**
 
 - 한글의 누름틀(클릭하여 입력)을 이름으로 채운다. values는 `{"제목": "...", "본문": "1. ...\n2. ..."}`. 없는 이름이 있으면 저장하지 않고 exit 2.
 - 「행정업무의 운영 및 혁신에 관한 규정 시행규칙」(옛 「행정 효율과 협업 촉진에 관한 규정 시행규칙」) 별지 서식인 일반기안문·간이기안문이 `templates/standard-forms/`에, 예시 값이 `examples/forms/gian*-fields.json`에 있다.
 
-**`batch_fill.py 양식.hwpx 명단.csv 출력폴더 --map 틀.json [--name "${성명}_신청서"] [--qa]`**: 위 세 도구 가운데 하나의 입력(틀)에 `${열이름}`을 넣으면 명단 한 줄마다 한 부씩 만든다. 없는 열이나 이미 있는 파일이 있으면 하나도 만들지 않는다(exit 2). 개인정보 명단이면 `--mask-values`.
+**`batch_fill.py 양식.hwpx 명단.xlsx 출력폴더 --map 틀.json [--name "${성명}_신청서"] [--qa] [--merge 인쇄본.hwpx]`**: 위 세 도구 가운데 하나의 입력(틀)에 `${열이름}`을 넣으면 명단(엑셀·CSV·JSONL) 한 줄마다 한 부씩 만든다. `--merge`는 같은 양식 부를 한 파일로 이어 붙인다(부마다 새 쪽, 쪽 번호 1부터). 없는 열이나 이미 있는 파일이 있으면 하나도 만들지 않는다(exit 2). 개인정보 명단이면 `--mask-values`.
 
 **공통**: 세 도구 모두 바꾼 문단의 줄 배치 캐시를 스스로 지우고 미리보기를 새로 만든다(원본 썸네일이 남지 않음). `--allow-unmatched`, 서식이 따라가는 규칙 등은 [채우기 상세](references/fill.md).
 
@@ -167,18 +160,18 @@ python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--let
 ```
 
 - **`"ok": true`여야 전달한다.** 실패 이유는 `errors`, 남은 `○○`는 `placeholders`. 템플릿의 `{{…}}`가 남아 있으면 실패한다.
-- 설명(대체텍스트)이 비었거나 "그림입니다."뿐인 그림·도형은 `alt_text`에 나온다(실패는 아님). 한글의 개체 설명문에 무엇을 보여 주는 그림인지 적는다.
+- 설명(대체텍스트)이 비었거나 "그림입니다."뿐인 그림·도형은 `alt_text`에 나온다(실패는 아님).
 - 양식을 채웠으면 `--origin`으로 서식·표 구조가 바뀌지 않았는지 꼭 비교한다. 이때 advisory 의 `form` 항목(`form_review.py`)이 남은 필수 칸(`*` 범례·"필수")과 서명·날인 칸을 알린다. 서명·날인 칸은 본인이 직접 쓰는 자리라 채우지 않고 빈칸으로 남겨 사용자에게 알린다(`personal_filled`가 있으면 되돌린다).
-- 작년 문서를 복제해 고쳤으면 남으면 안 되는 글을 `--forbid 2025년 --forbid 김전임`(또는 `--forbid-file 목록.json`)으로 준다. 본문·표·머리말·꼬리말·문서 정보·미리보기 글 어디든 남아 있으면 `ok`가 false이고 `forbidden`에 자리가 나온다. `□□`·`OOO`·`(예시)`·`YYYY` 같은 잔존 예시는 늘 `residue`에 참고로 나온다.
+- 작년 문서를 복제해 고쳤으면 남으면 안 되는 글을 `--forbid 2025년 --forbid 김전임`으로 준다. 문서 어디든 남으면 `ok`가 false다([잔존 예시·금지어](references/tools-check.md#잔존-예시금지어-scriptsresidue_checkpy)).
 - 다음은 참고(`advisory`)이며 `ok`를 바꾸지 않는다.
   - `--official`: 공문 표기·요일·금액 한글 병기·맞춤법
   - `--review`: 구조·수치·개인정보·예산 식과 표 합계, 표 병합 과다·빈 줄 연속·한컴 전용 글꼴·제목 줄 반복 누락(`layout_lint.py`)
-  - `--ai-friendly`: 행정안전부 「인공지능(AI) 친화적 문서 작성」 핵심 원칙(2026. 8. 24. 보도자료)으로 본 보고서·계획서. 표 안의 표, 3행 이상 표의 제목 누락, 번호·제목을 꾸민 1행 표와 머리정보 표, `'25하)` 같은 기간 줄임말([AI 친화 보고서](references/tools-check.md#ai-친화-보고서-행정안전부-2026-8))
+  - `--ai-friendly`: 행정안전부 「인공지능(AI) 친화적 문서 작성」 원칙으로 본 보고서·계획서(표 안의 표, 표 제목 누락, 꾸밈용 1행 표 등, [AI 친화 보고서](references/tools-check.md#ai-친화-보고서-행정안전부-2026-8))
   - `--writing`: 보고서·계획서의 AI 문체 상투어와 왜→무엇→어떻게 구성. 새로 쓴 보고서·계획서는 이 error를 고쳐서 전달한다([보고서 검수](references/tools-check.md#보고서-검수-윤문구성예산수치), [구성 뼈대](references/gongmun.md#보고서계획서-구성-왜--무엇을--어떻게)).
   - `--render`: 쪽별 그림과 모든 쪽을 한 장에 모은 `pages-grid.png`(먼저 이 한 장으로 훑는다)
 - 사용자가 준 문장이나 양식 원래 표기에서 나온 지적은 고치지 말고 알리기만 한다.
 - 표·도식이 있거나 쪽 수가 중요하면 `--render`로 쪽별 PNG를 직접 본다. rhwp 렌더는 근사치이며 최종 확인은 한컴에서 한다.
-- 양식을 채웠거나 `patch_hwpx.py`로 고쳤으면 `--render out/ --highlight 홍길동 --highlight "2026. 12. 10."`처럼 넣은 값을 형광펜으로 칠해 자리를 확인한다. 결과의 `highlights.missing`(찾지 못한 차례 번호)이 비어 있어야 한다.
+- 양식을 채웠거나 `patch_hwpx.py`로 고쳤으면 `--render out/ --highlight 홍길동`처럼 넣은 값을 형광펜으로 칠해 자리를 확인한다(`highlights.missing`이 비어 있어야 한다).
 - XML을 직접 고쳤거나 python-hwpx로 만든 파일은 `fix_namespaces.py`, `finalize_hwpx.py --strip-linesegarray`를 먼저 거친다.
 - 확정 문구·전후 비교·참고문헌·예산 검산·자동 조판처럼 필요할 때만 쓰는 도구는 [도구 상세](references/tools-check.md#필요할-때만-쓰는-도구).
 
