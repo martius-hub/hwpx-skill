@@ -116,7 +116,7 @@ def main():
         sys.exit(f"원본 파일이 없습니다: {o['origin']}")
 
     required = [run_tool("verify", "verify_hwpx.py", path),
-                run_tool("check", "check_hwpx.py", path, *([o["origin"]] if o["origin"] else []))]
+                run_tool("check", "check_hwpx.py", path, *([o["origin"]] if o["origin"] else []), "--json")]
     forbid = [x for w in o["forbid"] for x in ("--forbid", w)]
     if o["forbid_file"]:
         forbid += ["--forbid-file", o["forbid_file"]]
@@ -148,11 +148,13 @@ def main():
         extra += ["--no-png"] if o["no_png"] else ["--grid"]
         advisory.append(run_tool("render", "render_hwpx.py", path, "--output-dir", o["render"], *extra))
 
-    lines = required[1].get("output", "").splitlines()
-    start = next((i + 1 for i, line in enumerate(lines) if line.startswith("채울 곳(○○)")), len(lines))
-    placeholders = [line.strip()[2:] for line in lines[start:] if line.startswith("  - ")]
-    alt_text = [line.strip()[2:] for line in lines if line.startswith("  * ")]
-    errors = [line[len("오류:"):].strip() for line in lines if line.startswith("오류:")]
+    checked = required[1].get("report", {})
+    placeholders = checked.get("placeholders", [])
+    alt_text = [f"{a['kind']}: {a['why']}" + (f" ('{a['text']}')" if a.get("text") else "")
+                for a in checked.get("alt_text", [])]
+    errors = list(checked.get("errors", []))
+    if not checked and not required[1]["ok"]:       # JSON을 못 냈다(도구 오류 등): 받은 글을 그대로 오류로
+        errors.append(required[1].get("error") or required[1].get("output", "check_hwpx 실행 실패"))
     ok = all(e["ok"] for e in required)
     found = residue.get("report", {})
     report = {"file": path, "ok": ok, "errors": errors, "placeholders": placeholders,
