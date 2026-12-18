@@ -2,6 +2,24 @@
 
 [도구 상세 목차](tools.md) · 가져온 코드의 출처는 `THIRD_PARTY_NOTICES.md`.
 
+## 블록 명세 키: scripts/make_hwpx_blocks.py
+
+전체 형식과 주석 달린 예는 `python3 scripts/make_hwpx_blocks.py --help`. 모르는 키(오타)는 비슷한 키를 알려 주고 exit 2로 끝난다(`_`·`$`로 시작하는 키는 메모).
+
+| 무엇 | 쓰는 법 |
+|---|---|
+| 문단 | 문자열은 본문 한 문단. 제목 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`, 항목 깊이 `"level"`, 빈 줄 `{"blank": 1}`, 쪽 나눔 `{"page_break": true}`. 제목·짧은 굵은 줄은 다음 문단과 같은 쪽에 놓인다(`"keep_with_next": false`로 끈다) |
+| 표 | `{"table": {"widths": [...], "header_row": true, "rows": [[...]]}}`. 칸 합치기 `colspan`·`rowspan`, 표 너비·자리·행 높이 `width_mm`·`position`·`heights_mm`, 칸 글자색·바탕색·세로 정렬 `color`·`fill`·`valign`, 별표 서식 선 `"lines": "form"`([표 선택 키](forms.md#표-선택-키)). 긴 표는 쪽마다 나뉘고 머리 행이 되풀이된다 |
+| 쪽 번호 | `"page_number": true`(아래 가운데 `1`), 자리는 `"bottom_right"`·`"top_right"` 등, 보고서 꼴 `- 1 -`은 `"page_number_style": "dash"` |
+| 머리말·꼬리말 | `"header": "기관 · 문서 제목"`, `"footer": "대외비"`(또는 `{"text":..., "align":"left", "size":9}`). 쪽 번호가 아래 가운데면 꼬리말은 왼쪽에 놓인다 |
+| 표지 | `"hide_first": true`면 첫 쪽에 머리말·꼬리말·쪽 번호를 숨긴다. 일부만이면 `["page_number"]`(`"header"`·`"footer"`·`"page_number"`). 문서 맨 위에 주면 첫 구역에만, `section` 블록에 주면 그 구역의 첫 쪽에 적용된다. rhwp 미리보기는 숨긴 쪽 번호를 그대로 그리므로 한컴에서 확인한다 |
+| 다단 | `"columns": 2` 또는 `{"count": 2, "gap_mm": 8, "line": true}`(1~6단, 단 간격 기본 8mm, `line`은 단 사이 구분선). 표·그림 너비는 한 단 폭에 맞춘다. 소식지처럼 일부만 다단이면 `section` 블록에 준다 |
+| 용지·여백 | `"landscape": true`(A4 가로), `"margins_mm": {"top": 20, "bottom": 15, "left": 20, "right": 20, "header": 10, "footer": 10}` |
+| 구역 | `{"section": {"landscape": true, "header": "붙임 1"}}`부터 새 쪽·새 구역이다. 본문은 세로, 붙임 대형 표만 가로처럼 쓴다. 이 구역에만 용지 방향·`margins_mm`·`header`·`footer`·`page_number`·`hide_first`·`columns`를 따로 주고(`false`면 끔), 안 준 것은 문서 설정을 따른다 |
+| 그림 | `{"image": {"path": "logo.png", "width_mm": 40, "alt": "기관 로고", "caption": "그림 1. …"}}`(PNG·JPG·GIF·BMP, 경로는 명세 파일 기준, 높이는 그림 비율대로, 본문 폭을 넘으면 줄인다). Markdown에서는 그림만 있는 줄 `![설명](그림.png)` |
+| 문서 정보 | 문서요지 `"summary"`, 키워드 `"keywords"`(한글 키 `"요지"`·`"키워드"`, 또는 `--summary`, `--keywords 가,나`), 제목 `"title"` |
+| 글꼴·크기 | `"font"`(본문), `"title_font"`(`"font": 1`로 고르는 글꼴), `"size"`(pt), `"line_spacing"`(%) |
+
 ## 예시 문서 모양 그대로: scripts/like_hwpx.py
 
 ```bash
