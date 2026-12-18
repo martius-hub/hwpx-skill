@@ -1,4 +1,4 @@
-# 양식 채우기 상세: fill_hwpx.py, fill_cells_hwpx.py, fill_fields_hwpx.py, seal_hwpx.py, image_hwpx.py
+# 양식 채우기 상세: fill_hwpx.py, fill_cells_hwpx.py, fill_fields_hwpx.py, batch_fill.py, seal_hwpx.py, image_hwpx.py
 
 SKILL.md의 요약을 넘는 동작·옵션을 정리한다.
 

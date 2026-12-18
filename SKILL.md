@@ -49,6 +49,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 양식의 `○○` 같은 자리 표시 글자 바꾸기 | `fill_hwpx.py 양식.hwpx pairs.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 양식의 빈 표 칸(라벨 옆 칸) 채우기 | `fill_cells_hwpx.py inspect` → `fill` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
 | 누름틀(클릭하여 입력)이 있는 양식, 표준 기안문 서식 | `fill_fields_hwpx.py inspect` → `fill` | `qa_hwpx.py 결과.hwpx --origin 양식.hwpx` |
+| 명단(CSV·JSONL)으로 같은 양식을 사람마다 여러 부 | 한 부를 채우는 틀 JSON에 `${열이름}`을 넣고 `batch_fill.py 양식.hwpx 명단.csv 출력폴더 --map 틀.json` ([일괄 채우기](references/fill.md#명단으로-여러-부-채우기-scriptsbatch_fillpy)) | `--qa`(부마다 `qa_hwpx.py --origin`) |
 | 구형 `.hwp` 양식 | `convert_hwp.py 양식.hwp` 후 위 채우기 | `qa_hwpx.py 양식.hwpx` |
 | 있는 문서에 항목 줄 더하기·지우기("○ 하나 더 넣어 줘") | `para_hwpx.py 문서.hwpx --list` → `para_hwpx.py 문서.hwpx 결과.hwpx ops.json` | `qa_hwpx.py 결과.hwpx` |
 | 견본 문서 전체를 고쳐 쓰기(문구·표 칸·문단을 한 번에) | `patch_hwpx.py export 문서.hwpx 편집.md` → 글만 고침 → `patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
@@ -147,6 +148,8 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 
 - 한글의 누름틀(클릭하여 입력)을 이름으로 채운다. values는 `{"제목": "...", "본문": "1. ...\n2. ..."}`. 없는 이름이 있으면 저장하지 않고 exit 2.
 - 「행정업무의 운영 및 혁신에 관한 규정 시행규칙」(옛 「행정 효율과 협업 촉진에 관한 규정 시행규칙」) 별지 서식인 일반기안문·간이기안문이 `templates/standard-forms/`에, 예시 값이 `examples/forms/gian*-fields.json`에 있다.
+
+**`batch_fill.py 양식.hwpx 명단.csv 출력폴더 --map 틀.json [--name "${성명}_신청서"] [--qa]`**: 위 세 도구 가운데 하나의 입력(틀)에 `${열이름}`을 넣으면 명단 한 줄마다 한 부씩 만든다. 없는 열이나 이미 있는 파일이 있으면 하나도 만들지 않는다(exit 2). 개인정보 명단이면 `--mask-values`.
 
 **공통**: 세 도구 모두 바꾼 문단의 줄 배치 캐시를 스스로 지우고 미리보기를 새로 만든다(원본 썸네일이 남지 않음). `--allow-unmatched`, 서식이 따라가는 규칙 등은 [채우기 상세](references/fill.md).
 
