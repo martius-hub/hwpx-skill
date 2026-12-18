@@ -84,6 +84,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 점검 스위트 | `hwpx_check.py 결과.hwpx [--letter] [--only structure,numbers,privacy,official]` |
 | 공문서 검수 | `gonmun_lint.py --hwpx 결과.hwpx` |
 | 보고서 문체·윤문·구성 | `munche_lint.py 원고.md` / `slop_lint.py 원고.md` / `logic_lint.py 원고.md` (`.hwpx`도 받음) |
+| 지적을 그 자리에서 고치기 | 검수기에 `.hwpx`를 주면 `--json` 지적마다 `address`(`S0.P3`·`S0.T1.R2.C1`)가 붙는다 → 그 주소로 `fill_cells_hwpx.py fill` ([tools-check.md](references/tools-check.md#보고서-검수-윤문구성예산수치)) |
 | 예산 식·표 합계, 본문↔표 수치 | `budget_lint.py 문서.hwpx` / `number_lint.py 문서.hwpx` |
 | 예산·견적 검산 | `budget_basis.py budget.json` (형식: [form-preflight.md](references/form-preflight.md)) |
 | 계획서 근거 번호 | `source_check.py check 원고.md 근거기록.md` → 보낼 원고는 `source_check.py strip 원고.md 보낼원고.md` (예시: [examples/plan](examples/plan)) |
@@ -341,7 +342,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 
 **내부 라이브러리·번들**
 
-- `hwpx_helpers.py`, `hwpx_common.py`, `glyph_width.py`, `zip_gate.py`, `hwpx_edit.py`, `pii_rules.py`, `pii_names.py`, `pii_table.py`, `pua.py`, `document_model.py`, `doc_lines.py`, `atomic_io.py`, `typeset_checks.py`, `review_text.py`, `package_inspection.py`, `hancom_worker.py`, `hwpx_export_patch.py`
+- `hwpx_helpers.py`, `hwpx_common.py`, `glyph_width.py`, `zip_gate.py`, `hwpx_edit.py`, `pii_rules.py`, `pii_names.py`, `pii_table.py`, `pua.py`, `photo_meta.py`(사진 EXIF·GPS 떼기, `redact_hwpx.py --strip-exif`), `toc_pages.py`(차례 쪽 번호, `hwpx_diagrams.py --toc-pages`), `document_model.py`, `doc_lines.py`(문서 줄 읽기와 지적의 블록 주소), `atomic_io.py`, `typeset_checks.py`, `review_text.py`, `package_inspection.py`, `hancom_worker.py`, `hwpx_export_patch.py`
 - `vendor/rhwp/` — rhwp 0.9.2 WASM 렌더러·변환기
 - `vendor/fonts/` — 렌더용 대체 글꼴 RHWP Public Batang·Pretendard·나눔명조 Bold·RHWP Old Hangul(OFL-1.1)
 - `gosu/` — hangeul-gosu에서 가져온 도식 엔진·점검 도구(`engine/`, `presets/`, `template/`, `tools/`)

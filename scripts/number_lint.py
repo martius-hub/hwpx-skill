@@ -11,6 +11,7 @@ kordoc(MIT, chrisryugj/kordoc) src/hwpx/number-lint.ts 를 옮겼다. 오류 판
     python3 scripts/number_lint.py 원고.md|문서.hwpx [--json]
 
 출력: {"checked": 대조한 수치 수, "review": [{"line", "match", "context"}]}. 늘 종료 코드 0.
+.hwpx 면 항목마다 "address"(S0.P3·S0.T1.R2.C1)와 "block"(para·cell·row)도 싣는다.
 """
 import argparse
 import json
@@ -107,13 +108,15 @@ def main():
     ap.add_argument("input", help=".md/.txt 원고 또는 .hwpx")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    r = check(doc_lines.blocks(doc_lines.lines(a.input)))
+    text_lines, addrs = doc_lines.lines_with_addresses(a.input)
+    r = check(doc_lines.blocks(text_lines))
+    doc_lines.add_addresses(r["review"], addrs)       # .hwpx: 문단·표 칸 주소
     if a.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
         print(f"수치 대조: 표 근처 본문 수치 {r['checked']}개 대조, 표에서 못 찾은 것 {len(r['review'])}개")
         for x in r["review"]:
-            print(f"  L{x['line']:<3} {x['match']} — {x['context']}")
+            print(f"  L{x['line']:<3} {x['match']} — {x['context']}" + doc_lines.address_suffix(x))
     return 0
 
 

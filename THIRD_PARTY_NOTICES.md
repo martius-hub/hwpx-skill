@@ -30,14 +30,16 @@ The following files are copies or adaptations of that project's files:
 
 - `scripts/gonmun_lint.py` — 공문서 작성법 검수 (2025 행정업무운영 편람). Local changes: a
   `utf8_stdio()` call, `.hwpx` text is read per paragraph (tables as `| cell |` rows, spaces kept)
-  through `scripts/doc_lines.py`, and rules/word lists adapted from chrisryugj/kordoc (MIT, below).
+  through `scripts/doc_lines.py` with a block address on each finding and a `--json` alias, and rules/word
+  lists adapted from chrisryugj/kordoc (MIT, below).
 
 - `scripts/render_hwpx.py`, `scripts/page_review.py`, `scripts/rhwp_render.mjs`
   include local changes to page rendering, diagnostics, or version guidance.
 - `scripts/fix_namespaces.py` and `scripts/rhwp_convert.mjs` include local CLI help.
-- `scripts/finalize_hwpx.py` and `scripts/munche_lint.py` add only a `utf8_stdio()` call at the start of the
+- `scripts/finalize_hwpx.py` and `scripts/munche_lint.py` add a `utf8_stdio()` call at the start of the
   `__main__` block, so Korean output does not stop with UnicodeEncodeError under a Windows code page.
-  The rest of each file is unchanged from upstream.
+  `scripts/munche_lint.py` also reads `.hwpx` input through `scripts/doc_lines.py` and adds block addresses
+  (`S0.P3`, `S0.T1.R2.C1`) to its findings. The rest of each file is unchanged from upstream.
 - `scripts/build_hwpx.py`, `scripts/gonmun.py`, `scripts/yoyak.py` and `scripts/geomto.py` add the same
   `utf8_stdio()` call, plus local changes: 문서요지·키워드 (`--summary`, `--keywords`, and the `요지`·`키워드`
   input keys) written to the document information, sample values for them, and in `build_hwpx.py` the

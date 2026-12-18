@@ -6,6 +6,8 @@ kordoc(MIT, chrisryugj/kordoc) src/hwpx/logic-lint.ts 를 옮겼다. 장 이름�
 장 이름은 `##` 이하 헤딩, `□` 줄, `Ⅰ.`·맨 앞 `1.` 로 시작하는 짧은 줄이다(`#` 은 문서 제목).
 
     python3 scripts/logic_lint.py 원고.md|문서.hwpx [--json]
+    .hwpx 면 지적마다 address(S0.P3 문단·S0.T1.R2.C1 표 칸)와 block(para·cell·row)을 싣는다
+    (para_hwpx.py --list·fill_cells_hwpx.py inspect 와 같은 주소, 사람용 출력은 줄 끝 @주소).
 
 규칙:
   LOGIC_ESSAY_HEADING      error    장 이름이 서론·본론·결론·맺음말
@@ -233,7 +235,9 @@ def main():
     ap.add_argument("input", help=".md/.txt 원고 또는 .hwpx")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    r = lint(doc_lines.lines(a.input))
+    text_lines, addrs = doc_lines.lines_with_addresses(a.input)
+    r = lint(text_lines)
+    doc_lines.add_addresses(r["findings"], addrs)     # .hwpx: 문단·표 칸 주소(para_hwpx·fill_cells_hwpx 와 같은 꼴)
     doc_lines.print_report("구성 검수", r, a.json)
     return 0 if r["summary"]["ok"] else 2
 

@@ -64,6 +64,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 요청 | 쓸 스크립트 | 검증 |
 |---|---|---|
 | 받은 문서 점검·공문 표기 검수 | `qa_hwpx.py 문서.hwpx --official --review [--writing]` | (점검 결과 자체가 산출물) |
+| 점검 지적을 그 자리에서 고치기 | 검수기(`gonmun_lint.py --hwpx`·`munche`·`slop`·`logic`·`number`·`budget_lint.py`)의 `--json` 지적마다 붙는 `address`(`S0.P3` 문단, `S0.T1.R2.C1` 표 칸)를 `fill_cells_hwpx.py fill`의 `"cells"`(+`"overwrite"`)에 그대로 넣는다 ([블록 주소](references/tools-check.md#보고서-검수-윤문구성예산수치)) | 같은 검수기로 다시 돌려 그 지적이 없어졌는지 + `qa_hwpx.py 결과.hwpx --origin 문서.hwpx` |
 | 점검 지적을 한글 메모로 단 검토본 | `memo_hwpx.py 문서.hwpx 검토본.hwpx --lint [--writing]` | `qa_hwpx.py 검토본.hwpx` |
 | 개인정보를 가린 사본(밖으로 보내기 전) | `redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--strip-exif]` (먼저 `--dry-run`) | 결과 JSON `saved`·`remaining`, `qa_hwpx.py 가린본.hwpx --origin 문서.hwpx` |
 | `.hwpx`를 Markdown으로, 돌려받은 검토본의 메모 읽기 | `export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta] [--memos]` | 결과 `.md`를 열어 표·항목 확인 |

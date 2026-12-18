@@ -6,6 +6,7 @@
 
     python3 scripts/munche_lint.py 원고.md            # 사람용 출력
     python3 scripts/munche_lint.py 원고.md --json     # 기계용
+    python3 scripts/munche_lint.py 문서.hwpx --json   # .hwpx: 지적마다 블록 주소(address: S0.P3·S0.T1.R2.C1)
 종료 코드: 위반(error) 있으면 2, 경고만 있으면 0.
 """
 import argparse
@@ -126,7 +127,14 @@ def main() -> int:
     ap.add_argument("input")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    r = lint(Path(a.input).read_text(encoding="utf-8"))
+    if a.input.lower().endswith(".hwpx"):
+        # martius-hub/hwpx-skill: .hwpx 는 doc_lines 로 문단·표 줄을 읽고 지적마다 블록 주소를 붙인다
+        import doc_lines
+        text_lines, addrs = doc_lines.lines_with_addresses(a.input)
+        r = lint("\n".join(text_lines))
+        doc_lines.add_addresses(r["findings"], addrs, match_key="text")
+    else:
+        r = lint(Path(a.input).read_text(encoding="utf-8"))
     if a.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
@@ -134,7 +142,8 @@ def main() -> int:
         print(f"문체 검문: 위반 {s.get('error', 0)}건, 경고 {s.get('warning', 0)}건, 참고 {s.get('info', 0)}건")
         for f in r["findings"]:
             print(f"  L{f['line']:<3} [{f['severity']}] {f['rule']}: \"{f['text']}\" — {f['message']}"
-                  + (f" → {f['suggest']}" if f["suggest"] else ""))
+                  + (f" → {f['suggest']}" if f["suggest"] else "")
+                  + (f"  @{f['address']}" if f.get("address") else ""))
     return 0 if r["summary"]["ok"] else 2
 
 

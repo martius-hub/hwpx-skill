@@ -10,7 +10,9 @@
     python3 scripts/gonmun_lint.py --file 본문.txt
     echo "2025.1.6 회의" | python3 scripts/gonmun_lint.py
 
-출력: JSON {findings:[{line, match, rule, severity, message, suggest}], summary:{...}}
+출력: JSON {findings:[{line, match, rule, severity, message, suggest}], summary:{...}} (--json 은 --format json 과 같다)
+      --hwpx 면 지적마다 address(S0.P3 문단·S0.T1.R2.C1 표 칸, 칸을 못 정하면 S0.T1.R2 행)와 block(para·cell·row).
+      주소는 para_hwpx.py --list·fill_cells_hwpx.py inspect 와 같은 꼴이라 그 주소로 바로 고칠 수 있다.
 검사 규칙(고정밀 위주, 오탐 최소화):
     DATE_NO_SPACE   날짜 온점 뒤 공백 누락        2025.1.6  → 2025. 1. 6.
     DATE_NO_END_DOT 날짜 끝 마침표 누락           2025. 1. 6 → 2025. 1. 6.
@@ -449,16 +451,23 @@ def main():
     ap.add_argument("--hwpx", help=".hwpx 파일에서 본문 추출 후 검수")
     ap.add_argument("--file", help="텍스트 파일 검수")
     ap.add_argument("--format", choices=["json", "text"], default="json")
+    ap.add_argument("--json", action="store_true", help="--format json 과 같다(다른 검수기와 맞춤)")
     args = ap.parse_args()
+    if args.json:
+        args.format = "json"
 
+    addrs = None
     if args.hwpx:
-        text = extract_text(args.hwpx)
+        lines, addrs = doc_lines.hwpx_lines_with_addresses(args.hwpx, keep_spaces=True)
+        text = "\n".join(lines)
     elif args.file:
         text = open(args.file, encoding="utf-8").read()
     else:
         text = sys.stdin.read()
 
     result = lint_text(text)
+    if addrs is not None:   # .hwpx: 지적마다 문단·표 칸 주소(para_hwpx.py --list·fill_cells_hwpx.py inspect 와 같은 꼴)
+        doc_lines.add_addresses([f for f in result["findings"] if f.get("scope") != "document"], addrs)
     if args.hwpx:
         extra = doc_info_findings(args.hwpx)
         result["findings"] = extra + result["findings"]
@@ -470,7 +479,7 @@ def main():
         print(f"검수 결과: 위반 {s['total']}건 (error {s.get('error',0)}, warning {s.get('warning',0)})")
         for f in result["findings"]:
             print(f"  L{f['line']} [{f['severity']}] {f['rule']}: \"{f['match']}\" — {f['message']}"
-                  + (f" → {f['suggest']}" if f['suggest'] else ""))
+                  + (f" → {f['suggest']}" if f['suggest'] else "") + doc_lines.address_suffix(f))
     else:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     sys.exit(0 if result["summary"]["ok"] else 1)
