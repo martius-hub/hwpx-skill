@@ -17,7 +17,7 @@ Usage:
 import argparse
 import sys
 from pathlib import Path
-from zipfile import ZIP_STORED, BadZipFile, ZipFile
+from zipfile import ZIP_STORED, BadZipFile
 import zip_gate
 
 from lxml import etree
@@ -136,7 +136,7 @@ def main() -> None:
         sys.exit(1)
     else:
         print(f"VALID: {args.input}")
-        print(f"  All structural checks passed.")
+        print("  All structural checks passed.")
         if warnings:
             print(f"  Layout/text warnings: {len(warnings)}")
             for warning in warnings[:30]:

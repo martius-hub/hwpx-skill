@@ -488,7 +488,7 @@ NAME_VARIANTS = [
     (rf"{SPEAKER_MARK}(?<n>" + hangul_name(ALL_SURNAMES, lambda p: rf"\s(?:{SPEAKER_TITLE_AFTER})(?![가-힣])") + ")",
      NAME_MASK, lambda m, c: name_ok(m, 0)),
     # 속기록·회의록 이름표 바로 뒤 발언자 + 의회 직함
-    (rf"(?<![가-힣])(?:속기록|회의록)[ \t]{{0,2}}[:：][ \t]{{0,2}}(?<n>"
+    (r"(?<![가-힣])(?:속기록|회의록)[ \t]{0,2}[:：][ \t]{0,2}(?<n>"
      + hangul_name(ALL_SURNAMES, lambda p: rf"[ \t](?:{SPEAKER_TITLE_AFTER})(?:{P_ALL})?(?![가-힣])") + ")",
      NAME_MASK, lambda m, c: name_ok(m, 2)),
     # 나열 — 앞에서 찾은 이름에 쉼표·와/과로 이어진 이름 ("문가윤, 방시우, 엄다인 등")

@@ -73,9 +73,8 @@ from hwpx_helpers import NS_DECL, next_id, reset_id, xml_escape  # noqa: E402
 from document_model import split_table_row  # noqa: E402
 import yoyak  # noqa: E402
 from yoyak import (cell, table, para, text_para, runs, pic, image_px, text_width,  # noqa: E402
-                   content_table, write_hwpx, parse_front_matter, parse_approvers,
-                   CP_BODY, CP_BODY_B, CP_CONCL, CP_NOTE, CP_TBL, BF_NONE, BF_TBL,
-                   PP_PLAIN, PP_CELL)
+                   content_table, write_hwpx, parse_front_matter, CP_BODY, CP_CONCL, BF_NONE, BF_TBL,
+                   PP_PLAIN)
 
 HEADER = SKILL_DIR / "templates" / "geomto" / "header.xml"
 

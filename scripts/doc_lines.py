@@ -13,7 +13,6 @@ blocks(lines) -> [{"type": "text", "text", "line"} | {"type": "table", "rows", "
 from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
-import zipfile
 import zip_gate
 from pua import map_pua
 

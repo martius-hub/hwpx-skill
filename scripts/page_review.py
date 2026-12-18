@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import html
 import re
-import zipfile
 import zip_gate
 from pathlib import Path
 

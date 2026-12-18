@@ -234,7 +234,6 @@ class FillGuards(Base):
 
     def italicize(self, doc, color_id_text):
         """테스트용: 안내문 칸의 글자 모양에 기울임을 더한다."""
-        import xml.etree.ElementTree as ET
         props, header, section = self.char_prs(doc)
         ref = next(r.get('charPrIDRef') for r in section.iter(HP + 'run')
                    if ''.join(t.text or '' for t in r.iter(HP + 't')) == color_id_text)

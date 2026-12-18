@@ -24,5 +24,8 @@ jobs:
           node-version: '22'
       - run: python -m pip install -r requirements.txt
       - run: python -m compileall -q scripts tests
+      # 정적 검사(pyflakes 규칙). 설정은 ruff.toml. OS와 무관하므로 Ubuntu에서만 돈다.
+      - if: runner.os == 'Linux'
+        run: python -m pip install ruff && ruff check .
       # Windows: PYTHONUTF8를 켜지 않는다. 지역 코드 페이지(cp1252/cp949) 출력 회귀를 여기서 잡는다.
       - run: python -m unittest discover -s tests -v

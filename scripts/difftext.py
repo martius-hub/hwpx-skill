@@ -68,7 +68,7 @@ def main():
             else:
                 used.add(best); changed.append(mark(x, ys[best], args.full))
         added += [y for k, y in enumerate(ys) if k not in used]
-    L = [f'# 고친 곳 전후 목록', '', f'- 전: {esc(args.old.name)}', f'- 후: {esc(args.new.name)}',
+    L = ['# 고친 곳 전후 목록', '', f'- 전: {esc(args.old.name)}', f'- 후: {esc(args.new.name)}',
          f'- 바뀐 문단 {len(changed)} · 새 문단 {len(added)} · 없어진 문단 {len(removed)}', '']
     if changed:
         L += ['## 바뀐 문단', '', '| 번호 | 전 | 후 |', '|---|---|---|'] + [f'| {i} | {a} | {b} |' for i, (a, b) in enumerate(changed, 1)] + ['']

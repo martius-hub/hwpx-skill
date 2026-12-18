@@ -35,7 +35,6 @@ crn 법인등록번호("법인(등록)번호" 이름표 옆, 검증 숫자)는 �
 """
 import json
 import os
-import re
 import sys
 import xml.etree.ElementTree as ET
 
