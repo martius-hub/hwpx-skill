@@ -5,6 +5,8 @@ kordoc(MIT, chrisryugj/kordoc) src/hwpx/budget-lint.ts 를 옮겼다. budget_bas
 정리한 항목을 검산한다면, 이 도구는 완성 원고(.md/.txt)나 .hwpx 를 그대로 읽어 식을 찾는다.
 
     python3 scripts/budget_lint.py 원고.md|문서.hwpx [--json]
+    .hwpx 면 지적마다 address(S0.P3 문단·S0.T1.R2.C1 표 칸)와 block(para·cell·row)을 싣는다
+    (para_hwpx.py --list·fill_cells_hwpx.py inspect 와 같은 주소, 사람용 출력은 줄 끝 @주소).
 
 규칙:
   BUDGET_CALC_MISMATCH   error    "21,400원 × 12명 × 3월 = 770,400원" 곱이 적은 금액과 다름
@@ -210,7 +212,9 @@ def main():
     ap.add_argument("input", help=".md/.txt 원고 또는 .hwpx")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
-    r = lint(doc_lines.lines(a.input))
+    text_lines, addrs = doc_lines.lines_with_addresses(a.input)
+    r = lint(text_lines)
+    doc_lines.add_addresses(r["findings"], addrs)     # .hwpx: 문단·표 칸 주소(para_hwpx·fill_cells_hwpx 와 같은 꼴)
     doc_lines.print_report("예산 검수", r, a.json)
     return 0 if r["summary"]["ok"] else 1
 

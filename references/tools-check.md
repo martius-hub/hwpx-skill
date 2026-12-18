@@ -123,7 +123,7 @@ python3 scripts/gonmun_lint.py --hwpx 문서.hwpx     # 날짜·시간·금액·
                                                     # + 옛 규정 이름(OLD_LAW_NAME), 개인정보 동의서 고지 4항목
                                                     #   (CONSENT_NOTICE_MISSING), 문서 정보의 문서요지·키워드
                                                     #   (DOC_SUMMARY_MISSING·DOC_KEYWORD_MISSING, --hwpx 일 때만)
-python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·피동 등) 검문
+python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·피동 등) 검문 (.hwpx 도 받는다)
 ```
 
 공문서를 만들거나 채운 뒤 돌려서 표기법 오류를 잡는다. 문서 전체에 대한 지적(문서 정보·동의서 고지)은 `"scope": "document"`가 붙고, `memo_hwpx.py --lint`는 이것을 메모로 달지 않는다.
@@ -150,6 +150,20 @@ python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·
 - 문제점과 방안의 짝은 낱말 대조라 같은 뜻 다른 낱말은 놓친다. 방안 첫머리에 `(○○ 공백 해소)`처럼 어느 문제에 답하는지 적으면 검수기와 결재권자 모두에게 짝이 보인다.
 - 사용자가 준 문장에서 나온 지적은 고치지 말고 알리기만 한다(SKILL.md 검증 절).
 - 수치·이름·일자는 지어내지 않는다. 배경·기대효과에 사실이 없다는 지적은 `○○` 자리표시로 두고 채울 곳으로 안내해도 통과한다.
+
+**지적의 블록 주소 (.hwpx)**
+
+`gonmun_lint.py --hwpx`, `munche_lint.py`, `slop_lint.py`, `logic_lint.py`, `number_lint.py`, `budget_lint.py`에 `.hwpx`를 주면 지적마다 `"address"`와 `"block"`이 붙는다(`--json`, `gonmun_lint.py`는 기본 JSON 또는 `--json`). 사람용 출력은 줄 끝에 `@S0.P3`을 덧붙이기만 하고 앞부분은 그대로다.
+
+| block | address | 고치는 도구 |
+|---|---|---|
+| `para` | `S0.P3`(구역 0의 4번째 본문 문단) | `fill_cells_hwpx.py fill`의 `"cells": {"S0.P3": "고친 문단"}`, `para_hwpx.py`의 `after`·`before`·`delete` |
+| `cell` | `S0.T1.R2.C1`(구역 0의 2번째 표, 3행 2열 칸) | `fill_cells_hwpx.py fill`의 `"cells"`(글이 있는 칸이라 `"overwrite": ["S0.T1.R2.C1"]`도 준다) |
+| `row` | `S0.T1.R2`(지적 글이 여러 칸에 걸쳐 칸을 하나로 못 정함) | `fill_cells_hwpx.py inspect`로 그 행의 칸을 보고 고른다 |
+
+- 주소 꼴과 번호 매김(표 안의 표 포함)은 `para_hwpx.py --list`, `fill_cells_hwpx.py inspect`와 같다. 글상자 안 글은 그 글상자를 품은 본문 문단 주소를 받는다. 표 안의 표에 든 글은 바깥 칸 주소를 받는다.
+- 문서 전체 지적(`"scope": "document"`, 문서 정보·동의서 고지)과 `.md`/`.txt` 원고에는 주소가 없다.
+- kordoc `lint-blocks`(블록 id로 지적 자리를 돌려줌)의 착상을 따랐고, 주소는 이 저장소 편집 도구의 주소를 쓴다.
 
 ## 계획서 근거 번호: scripts/source_check.py
 
