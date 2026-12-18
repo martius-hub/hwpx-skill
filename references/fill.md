@@ -112,15 +112,27 @@ python3 scripts/fill_fields_hwpx.py fill 양식.hwpx 양식_작성.hwpx values.j
 | 목록 | `fill_hwpx.py` | `[["○○기관", "${기관}"], {"find": "○○○", "replace": "${성명}", "occurrence": 0}]` |
 
 ```
-python3 scripts/batch_fill.py 양식.hwpx 명단.csv out/ --map 틀.json --name "${번호}_${성명}" --qa
+python3 scripts/batch_fill.py 양식.hwpx 명단.xlsx out/ --map 틀.json --name "${번호}_${성명}" --qa
+python3 scripts/batch_fill.py 양식.hwpx 명단.csv out/ --map 틀.json --merge 인쇄본.hwpx
 ```
 
-- 명단: `.csv`(첫 줄이 열 이름. UTF-8이나 엑셀이 저장한 CP949), `.tsv`, `.jsonl`, `.json`(객체 목록).
+- 명단: `.xlsx`(첫 시트, 다른 시트는 `--sheet 시트이름`), `.csv`(첫 줄이 열 이름. UTF-8이나 엑셀이 저장한 CP949), `.tsv`, `.jsonl`, `.json`(객체 목록). `.xls`는 엑셀에서 `.xlsx`로 저장한 뒤 쓴다.
+- 엑셀 칸: 날짜 서식 칸은 `2026. 12. 9.` 꼴로, 정수는 소수점 없이(`95.0`이 아니라 `95`), 수식 칸은 엑셀이 마지막으로 저장한 값으로 읽는다. 앞자리 0이 있는 번호(전화번호 등)는 엑셀에서 글자 칸으로 두어야 0이 남는다. 내용이 하나도 없는 줄은 건너뛴다.
 - 만들기 전에 모든 줄을 검사한다. 틀이나 `--name`이 명단에 없는 열을 쓰거나 출력 파일이 이미 있으면 아무것도 만들지 않고 exit 2다. 결과의 `problems`에 몇 번째 줄인지, `columns`에 명단의 열이 나온다. 덮어쓰려면 `--force`.
 - 줄마다 도구를 따로 부른다. 한 줄이 실패해도(예: 덮어쓰기 가드) 나머지는 만들고, `failed`에 줄 번호를 모은다. 한 부라도 실패하면 exit 1.
 - `--qa`: 만든 문서마다 `qa_hwpx.py --origin 양식.hwpx`를 돌려 `qa_ok`·`qa_errors`·`placeholders`(남은 ○○ 수)를 붙인다.
 - `--mask-values`: 채우기 도구에 넘기고, 결과에는 도구 출력 대신 글자 수만 적는다. 파일 이름에 이름을 넣으면 결과에 그대로 남으니 개인정보 명단이면 `--name`에 번호 열만 쓴다.
-- 글 그대로 `$`를 쓰려면 `$$`로 적는다. 여러 부를 한 파일로 합치지는 않는다.
+- `--jobs N`: 줄 N개를 동시에 처리한다(기본 CPU 수, 최대 8). 결과와 파일 번호는 명단 차례 그대로다.
+- `--merge 인쇄본.hwpx`: 만든 문서를 명단 차례로 이어 붙인 한 파일도 만든다. 부마다 새 구역이라 새 쪽에서 시작하고 쪽 번호는 부마다 1부터다. 한 부라도 실패하면 합치지 않는다(`merge.ok: false`). 합본 파일이 이미 있으면 `--force` 없이는 아무것도 만들지 않는다.
+- 글 그대로 `$`를 쓰려면 `$$`로 적는다.
+
+### 같은 양식 문서 합치기: scripts/hwpx_merge.py
+
+```
+python3 scripts/hwpx_merge.py 합본.hwpx 첫째.hwpx 둘째.hwpx [...] [--force]
+```
+
+`batch_fill.py --merge`가 부르는 도구다. 같은 양식에서 나온 문서만 합친다. 글꼴·스타일·번호 매기기 같은 서식 정의가 첫 문서와 다르면 합치지 않고 exit 2다(서로 다른 문서를 엮는 도구가 아니다). 채우기 도구가 바꾼 글자 모양·문단 모양·테두리는 합본에 더하고 번호를 다시 매기며(`added_styles`), 표·그림 id와 누름틀 id는 겹치지 않게 다시 매긴다. 그림 파일은 같은 것은 하나만 넣는다. 미리보기와 문서 정보는 첫 문서 것을 쓴다.
 
 ## 도장·서명 그림 놓기: scripts/seal_hwpx.py
 

@@ -13,7 +13,7 @@ python-hwpx==7.3.1  # make_hwpx.py의 서식 ID가 이 버전 Skeleton으로 검
 #
 # 위 목록에 없는 도구는 표준 라이브러리만으로 돈다(패키지 없는 Python에서 실행해 확인):
 #   만들기  make_hwpx_blocks, yoyak, geomto
-#   채우기·편집  fill_cells_hwpx, fill_fields_hwpx, batch_fill(fill_hwpx 를 부를 때만 lxml), para_hwpx, patch_hwpx, redact_hwpx, memo_hwpx,
+#   채우기·편집  fill_cells_hwpx, fill_fields_hwpx, batch_fill(fill_hwpx 를 부를 때만 lxml), hwpx_merge, para_hwpx, patch_hwpx, redact_hwpx, memo_hwpx,
 #            seal_hwpx, image_hwpx, replace_font, fix_namespaces, map_preflight
 #   점검·검수  qa_hwpx, verify_hwpx, check_hwpx, hwpx_check, integrity, gonmun_lint, munche_lint,
 #            slop_lint, logic_lint, budget_lint, number_lint, budget_basis, check_locked, check_refs, check_terms,
