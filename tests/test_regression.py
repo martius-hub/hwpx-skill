@@ -616,7 +616,8 @@ class Regression(unittest.TestCase):
         no_hancom = patch.dict(convert_hwp.UNAVAILABLE, {'hancom': lambda: 'test: no hancom'})
         no_vendor = patch.object(convert_hwp, 'RHWP_WASM', self.dir / 'missing.wasm')
         no_python_hwpx = patch.dict(convert_hwp.UNAVAILABLE, {'python-hwpx': lambda: 'test: no python-hwpx'})
-        with no_hancom, no_vendor, no_python_hwpx:      # 아무 엔진도 없으면 이유를 모두 알리고 아무것도 쓰지 않는다
+        no_kordoc = patch.dict(convert_hwp.UNAVAILABLE, {'kordoc': lambda: 'test: no kordoc'})
+        with no_hancom, no_vendor, no_python_hwpx, no_kordoc:      # 아무 엔진도 없으면 이유를 모두 알리고 아무것도 쓰지 않는다
             with self.assertRaises(convert_hwp.ConversionError) as caught:
                 convert_hwp.convert_report(source, self.dir / 'none.hwpx')
         self.assertIn('git sparse-checkout add scripts/vendor', str(caught.exception))

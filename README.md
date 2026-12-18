@@ -127,7 +127,7 @@ git sparse-checkout set --no-cone '/*' '!/scripts/vendor/' '!/examples/previews/
 git sparse-checkout add scripts/vendor
 ```
 
-vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.py`는 다른 엔진(한컴, python-hwpx)이 있으면 그것으로 바꾼다.
+vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.py`는 다른 엔진(한컴, python-hwpx, kordoc)이 있으면 그것으로 바꾼다.
 
 ### Windows
 
@@ -146,7 +146,8 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 | lxml | `fill_hwpx.py`, `make_hwpx.py`, `build_hwpx.py`·`gonmun.py`, `like_hwpx.py`, `pack_hwpx.py`, `validate.py`, `finalize_hwpx.py`, `typeset.py`, `convert_hwp.py` |
 | Pillow (아이콘·그림을 쓰면 resvg-py도) | 도식(`hwpx_diagrams.py`) |
 | Pillow | 그림 양식 재현(`image_form.py`), 예시 미리보기 다시 만들기(`examples/make_previews.py`) |
-| 한컴 한글(Windows), Node.js 18+, python-hwpx 중 하나 | `.hwp` 변환(`convert_hwp.py`) |
+| 한컴 한글(Windows), Node.js 18+, python-hwpx, kordoc CLI 중 하나 | `.hwp` 변환(`convert_hwp.py`) |
+| kordoc CLI(선택, 설치하지 않음: `npm i -g kordoc`) | `convert_hwp.py --engine kordoc`. 없으면 건너뛴다 |
 | python-hwpx | `hwp2hwpx.py` |
 | Node.js 18+ | rhwp 페이지 렌더(`scripts/vendor/rhwp`) |
 | Node.js 20+ | 도식의 Mermaid 흐름도·담당 띠 배치(`hwpx_diagrams.py`의 `mermaid` 블록, Markdown ` ```mermaid ` 펜스, `scripts/vendor/mermaid`). 어골도는 필요 없음 |
@@ -325,7 +326,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 
 | 스크립트 | 하는 일 |
 |---|---|
-| `convert_hwp.py` | .hwp → .hwpx(`--engine auto`: 한컴 → rhwp → python-hwpx) |
+| `convert_hwp.py` | .hwp → .hwpx(`--engine auto`: 한컴 → rhwp → python-hwpx → kordoc. kordoc은 설치돼 있을 때만, `KORDOC_OFFLINE=1`로 부름) |
 | `hwp2hwpx.py` | .hwp → .hwpx(python-hwpx 엔진) |
 | `convert_hwp_hancom.ps1` | Windows 한컴 COM 변환(`convert_hwp.py`가 부름, 폴더 일괄 변환은 직접 실행) |
 | `export_md.py` | .hwpx → Markdown(제목·항목 깊이·합친 칸 표·그림 대체텍스트, `--memos`, 다시 `make_hwpx_blocks.py`로 되돌릴 수 있음) |

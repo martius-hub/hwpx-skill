@@ -290,6 +290,18 @@ thresholds and word lists:
   unseparated resident numbers, card (Luhn), account, passport, driver's license, business-number
   checksum and +82 phone patterns, simplified from `src/redact-rules.ts`.
 
+### kordoc CLI as an optional dependency (not bundled)
+
+Some tools also call the kordoc command-line program (npm package `kordoc`, MIT, same copyright) when it is
+already installed. No kordoc code or file is copied into this repository and the package is not added to any
+requirements list: `scripts/kordoc_bridge.py` looks for `KORDOC_BIN`, a `kordoc` on `PATH`, or a local/global
+install through `npx --no -- kordoc` (with `npm_config_offline=true`, so npx never downloads it), and the tools
+skip kordoc with a reason when it is missing. Without kordoc or Node.js every tool works as before.
+
+- `scripts/convert_hwp.py` — engine `kordoc`: `kordoc to-hwpx INPUT.hwp -o OUTPUT.hwpx --engine kordoc`, run with
+  `KORDOC_OFFLINE=1` unless the user sets that variable, tried last in `--engine auto`. Checked against kordoc
+  4.25.103.
+
 ## yoorrard/hangeul-gosu
 
 - Source: https://github.com/yoorrard/hangeul-gosu
