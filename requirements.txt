@@ -18,11 +18,12 @@ python-hwpx==7.3.1  # make_hwpx.py의 서식 ID가 이 버전 Skeleton으로 검
 #   점검·검수  qa_hwpx, verify_hwpx, check_hwpx, hwpx_check, integrity, gonmun_lint, munche_lint,
 #            slop_lint, logic_lint, budget_lint, number_lint, budget_basis, check_locked, check_refs, check_terms,
 #            zip_gate, residue_check, layout_lint, form_review, drift_check, source_check
-#   변환·내보내기  export_md, difftext, render_hwpx(Node.js 18+ 필요, 아래)
+#   변환·내보내기  export_md, difftext, source_to_hwpx(kordoc CLI 필요, 아래), render_hwpx(Node.js 18+ 필요, 아래)
 #
 # 설치하지 않는 선택 의존성:
 #   Node.js 18+  render_hwpx.py(rhwp), convert_hwp.py의 rhwp 엔진. hwpx_diagrams.py의 mermaid 블록은 Node.js 20+
 #   qrcode  hwpx_diagrams.py의 qr 블록
 #   PyMuPDF  pdftoppm이 없을 때 렌더 PDF → PNG, 한컴 렌더의 --highlight
 #   pywin32 + 한컴 한글(Windows)  render_hwpx.py·convert_hwp.py의 한컴 엔진
-#   kordoc CLI(npm i -g kordoc, Node.js 18+)  convert_hwp.py의 kordoc 엔진(kordoc_bridge.py가 찾음, 없으면 건너뜀)
+#   kordoc CLI(npm i -g kordoc, Node.js 18+)  convert_hwp.py의 kordoc 엔진(kordoc_bridge.py가 찾음, 없으면 건너뜀),
+#     source_to_hwpx.py(PDF·DOCX·XLSX·스캔 그림 → 원고.md → .hwpx, 없으면 이유를 알리고 멈춤)

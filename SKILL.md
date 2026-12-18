@@ -35,6 +35,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 글만 있는 짧은 공문·보고(양식 없음) | `make_hwpx.py spec.json` | `qa_hwpx.py 결과.hwpx` |
 | 표·칸 합치기·항목 깊이·쪽 나누기가 있는 글 문서 | `make_hwpx_blocks.py spec.json 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 긴 보고서·계획서 초안 | Markdown으로 쓰고 `make_hwpx_blocks.py 원고.md 결과.hwpx` | `qa_hwpx.py 결과.hwpx --writing` |
+| PDF·DOCX·XLSX·스캔 그림 원본을 한글 문서로 | `source_to_hwpx.py 원본.pdf -o 결과.hwpx`(kordoc이 있을 때만: 원본 → `결과.md` → `make_hwpx_blocks.py`, 합친 칸 유지). 원고를 다듬으려면 `--md-only` 후 고쳐 `make_hwpx_blocks.py 결과.md 결과.hwpx`. kordoc이 없으면 원고를 직접 쓴다 | 결과의 `ocr.used`가 true면 원본과 글자·숫자 대조 + `qa_hwpx.py 결과.hwpx` |
 | 받은 자료가 여럿인 계획서·보고서(숫자마다 출처가 필요) | 근거 기록(REF·D 번호)을 먼저 쓰고 원고에 번호로 근거 → `source_check.py strip` 한 원고로 `make_hwpx_blocks.py` ([근거 번호](references/tools-check.md#계획서-근거-번호-scriptssource_checkpy)) | `source_check.py check 원고.md 근거기록.md` + `qa_hwpx.py 결과.hwpx --writing` |
 | 서식 문서(회의록·이력서·견적서 등 15종) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py` ([서식 문서](references/forms.md)) | `qa_hwpx.py 결과.hwpx --render out/` |
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |

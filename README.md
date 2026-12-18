@@ -98,6 +98,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 |---|---|
 | .hwp → .hwpx | `convert_hwp.py 양식.hwp` (쓸 수 있는 엔진을 골라 바꿈, 같은 이름 `.hwpx`가 있으면 멈춤, 덮어쓰기는 `--force`) |
 | .hwpx → Markdown | `export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta] [--memos]` |
+| PDF·DOCX·XLSX·스캔 그림 → .hwpx | `source_to_hwpx.py 원본.pdf -o 결과.hwpx [--md-only] [--ocr on] [--offline]` (설치된 kordoc으로 `결과.md`를 뽑아 `make_hwpx_blocks.py`로 만듦, 합친 칸 유지, OCR을 쓰면 결과에 표시) |
 | 페이지 렌더 | `render_hwpx.py 결과.hwpx --output-dir out/` (쪽별 PNG와 `out/render.json`의 `page_review`) |
 | 쪽 점검만(그림 없이) | `render_hwpx.py 결과.hwpx --output-dir out/ --no-png` (`qa_hwpx.py --render out/ --no-png`) |
 | 넣은 값 형광펜 확인 | `render_hwpx.py 결과.hwpx --output-dir out/ --highlight 홍길동` (`render.json`의 `highlights`) |
@@ -148,7 +149,7 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 | Pillow (아이콘·그림을 쓰면 resvg-py도) | 도식(`hwpx_diagrams.py`) |
 | Pillow | 그림 양식 재현(`image_form.py`), 예시 미리보기 다시 만들기(`examples/make_previews.py`) |
 | 한컴 한글(Windows), Node.js 18+, python-hwpx, kordoc CLI 중 하나 | `.hwp` 변환(`convert_hwp.py`) |
-| kordoc CLI(선택, 설치하지 않음: `npm i -g kordoc`) | `convert_hwp.py --engine kordoc`. 없으면 건너뛴다 |
+| kordoc CLI(선택, 설치하지 않음: `npm i -g kordoc`) | `convert_hwp.py --engine kordoc`, `source_to_hwpx.py`. 없으면 건너뛰거나 이유를 알린다 |
 | python-hwpx | `hwp2hwpx.py` |
 | Node.js 18+ | rhwp 페이지 렌더(`scripts/vendor/rhwp`) |
 | Node.js 20+ | 도식의 Mermaid 흐름도·담당 띠 배치(`hwpx_diagrams.py`의 `mermaid` 블록, Markdown ` ```mermaid ` 펜스, `scripts/vendor/mermaid`). 어골도는 필요 없음 |
@@ -269,7 +270,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | 스크립트 | 하는 일 |
 |---|---|
 | `make_hwpx.py` | 새 문서 생성(고정 서식: 본문 12pt, 제목 16pt 굵게, `doc_type` 생략(기본)/formal/report, formal은 붙임이 없어도 본문 끝에 "  끝." 표시) |
-| `make_hwpx_blocks.py` | 표·항목 깊이·쪽 나누기가 있는 글 문서, Markdown 원고(코드 블록 포함), 쪽 번호·문서요지·키워드, 칸 글자색·바탕색·세로 정렬, 별표 서식 선(표준 라이브러리만) |
+| `make_hwpx_blocks.py` | 표·항목 깊이·쪽 나누기가 있는 글 문서, Markdown 원고(코드 블록, 합친 칸이 있는 HTML 표 포함), 쪽 번호·문서요지·키워드, 칸 글자색·바탕색·세로 정렬, 별표 서식 선(표준 라이브러리만) |
 | `like_hwpx.py` | 예시 문서 모양 그대로 새 문서 |
 | `pack_hwpx.py` | 기관 서식 팩: 문서 여러 편의 다수 모양으로 견본·작성 요령을 묶고(.kpack) 그 모양으로 새 문서 |
 | `build_hwpx.py` | 템플릿 + XML 오버라이드로 문서 조립(본문 없는 서식 폴더는 빈 문서를 만들지 않고 멈춤) |
@@ -331,6 +332,8 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `hwp2hwpx.py` | .hwp → .hwpx(python-hwpx 엔진) |
 | `convert_hwp_hancom.ps1` | Windows 한컴 COM 변환(`convert_hwp.py`가 부름, 폴더 일괄 변환은 직접 실행) |
 | `export_md.py` | .hwpx → Markdown(제목·항목 깊이·합친 칸 표·그림 대체텍스트, `--memos`, 다시 `make_hwpx_blocks.py`로 되돌릴 수 있음) |
+| `source_to_hwpx.py` | PDF·DOCX·XLSX·스캔 그림 → Markdown 원고 → .hwpx(kordoc CLI가 있을 때만, OCR 사용 표시) |
+| `kordoc_bridge.py` | 설치된 kordoc CLI 찾기(`KORDOC_BIN` → PATH → `npx --no`, 내려받지 않음) |
 | `render_hwpx.py` | 페이지 렌더(한컴 → PDF/PNG, 없으면 rhwp SVG/PNG/PDF, `--no-png`면 쪽 점검만) |
 | `image_form.py` | 양식 그림에서 선·칸 크기 재기, 대상 그림과 렌더를 겹쳐 어긋남 재기 |
 | `highlight.py` | 렌더 쪽 그림에 찾을 글 형광펜(`render_hwpx.py --highlight`가 호출) |

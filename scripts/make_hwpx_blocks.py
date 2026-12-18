@@ -14,6 +14,8 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
   도구 조회 잔재(법령명 뒤 (282791)·(법령ID: …), DT_… 통계표 ID, 법정동코드 …, "○○ MCP 조회"의 MCP)도 지운다
   | 표 | 머리 |      파이프 표. 둘째 줄이 |---| 이면 첫 줄은 머리 행, :---: 은 가운데, ---: 은 오른쪽
                     칸 안의 | 는 \| 로, 칸 안 줄바꿈은 <br> 로 쓴다(칸 전체를 **…** 로 감싸면 굵게)
+  <table>…</table>  HTML 표(kordoc·export 도구가 병합 칸이 있는 표를 이렇게 쓴다). colspan·rowspan 은 합친 칸으로,
+                    첫 행이 모두 <th> 면 머리 행, 다른 <th> 는 굵게·회색 바탕. 표 안의 표는 글로 풀어 칸에 넣는다
   <!-- pagebreak --> 또는 \newpage    쪽 나누기
   ![설명](그림.png)  줄 하나에 그림만 있으면 가운데 그림 블록(설명은 대체텍스트, 경로는 원고 파일 기준)
   빈 줄은 문단 구분일 뿐이고, 빈 줄을 두 번 이상 연달아 두면 빈 문단 하나가 들어간다.
@@ -75,6 +77,7 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
 import json
 import re
 import sys
+from html.parser import HTMLParser
 
 import os
 
@@ -205,6 +208,102 @@ def clean_pasted(md):
     return "\n".join(out), removed
 
 
+class _HtmlTable(HTMLParser):
+    """<table> 하나를 [[{"text", "colspan", "rowspan", "th"}]] 행 목록으로. 안쪽 표는 글로 풀어 바깥 칸에 넣는다."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.rows, self.depth, self.cell = [], 0, None
+
+    def handle_starttag(self, tag, attrs):
+        tag, a = tag.lower(), dict(attrs)
+        if tag == "table":
+            self.depth += 1
+            if self.depth > 1 and self.cell is not None and self.cell["text"].strip():
+                self.cell["text"] += "\n"
+        elif self.depth > 1:
+            if self.cell is not None:
+                if tag == "tr" and not self.cell["text"].endswith("\n"):
+                    self.cell["text"] += "\n"
+                elif tag in ("td", "th") and self.cell["text"] and not self.cell["text"].endswith(("\n", " ")):
+                    self.cell["text"] += " "
+                elif tag == "br":
+                    self.cell["text"] += "\n"
+        elif tag == "tr":
+            self.rows.append([])
+        elif tag in ("td", "th"):
+            if not self.rows:
+                self.rows.append([])
+
+            def span(name):
+                try:
+                    return max(1, int(str(a.get(name) or "1").strip()))
+                except ValueError:
+                    return 1
+            self.cell = {"text": "", "colspan": span("colspan"), "rowspan": span("rowspan"), "th": tag == "th"}
+            self.rows[-1].append(self.cell)
+        elif tag == "br" and self.cell is not None:
+            self.cell["text"] += "\n"
+        elif tag in ("p", "div", "li") and self.cell is not None and self.cell["text"] and not self.cell["text"].endswith("\n"):
+            self.cell["text"] += "\n"
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if tag == "table":
+            self.depth -= 1
+        elif self.depth == 1 and tag in ("td", "th"):
+            self.cell = None
+
+    def handle_data(self, data):
+        if self.cell is not None:
+            self.cell["text"] += re.sub(r"[ \t\r\n]+", " ", data)
+
+
+def html_table_block(html):
+    """HTML 표를 make_hwpx_blocks 표 블록으로. 행마다 칸 수가 모자라면 오른쪽을 빈 칸으로 채운다."""
+    parser = _HtmlTable()
+    parser.feed(html)
+    parser.close()
+    rows = [r for r in parser.rows if r]
+    if not rows:
+        return None
+    occupied, width = set(), []
+    for ri, r in enumerate(rows):
+        ci = 0
+        for c in r:
+            while (ri, ci) in occupied:
+                ci += 1
+            c["rowspan"] = min(c["rowspan"], len(rows) - ri)
+            for dr in range(c["rowspan"]):
+                for dc in range(c["colspan"]):
+                    occupied.add((ri + dr, ci + dc))
+            ci += c["colspan"]
+        width.append(max([ci] + [cc + 1 for rr, cc in occupied if rr == ri]))
+    ncol = max(width)
+    header = all(c["th"] for c in rows[0])
+    out = []
+    for ri, r in enumerate(rows):
+        cells = []
+        for c in r:
+            text = "\n".join(line.strip() for line in c["text"].strip().split("\n"))
+            cell = md_cell(text.replace("\n", "<br>"))
+            cell = dict(cell) if isinstance(cell, dict) else {"text": cell}
+            if c["colspan"] > 1:
+                cell["colspan"] = c["colspan"]
+            if c["rowspan"] > 1:
+                cell["rowspan"] = c["rowspan"]
+            if c["th"] and not (header and ri == 0):
+                cell.update(bold=True, fill=True)
+            cells.append(cell if set(cell) != {"text"} else cell["text"])
+        filled = sum(1 for rr, _ in occupied if rr == ri)
+        cells += [""] * (ncol - filled)
+        out.append(cells)
+    table = {"rows": out}
+    if header:
+        table["header_row"] = True
+    return {"table": table}
+
+
 def markdown_to_spec(md, title=None):
     """Markdown 원고를 make_hwpx_blocks 명세(dict)로 바꾼다. 붙여 넣은 흔적은 먼저 지운다(clean_pasted)."""
     md, _removed = clean_pasted(md)
@@ -262,6 +361,22 @@ def markdown_to_spec(md, title=None):
             blocks.append({"image": img})
             continue
         if re.fullmatch(r"(-{3,}|\*{3,}|_{3,})", stripped):
+            continue
+        if re.match(r"<table\b", stripped, re.I):          # HTML 표(병합 칸): </table> 까지 모은다
+            chunk = [line]
+            while (len(re.findall(r"<table\b", "\n".join(chunk), re.I))
+                   > len(re.findall(r"</table\s*>", "\n".join(chunk), re.I))) and i < len(lines):
+                chunk.append(lines[i].rstrip())
+                i += 1
+            html = "\n".join(chunk)
+            ends = list(re.finditer(r"</table\s*>", html, re.I))
+            rest = html[ends[-1].end():].strip() if ends else ""
+            if rest:                                       # </table> 뒤에 붙은 글은 다음 줄로
+                lines.insert(i, rest)
+                html = html[:ends[-1].end()]
+            table = html_table_block(html)
+            if table:
+                blocks.append(table)
             continue
         if stripped.startswith("|") and i < len(lines) and MD_TABLE_SEP.match(lines[i]):
             head, seps = md_cells(stripped), md_cells(lines[i])

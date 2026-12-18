@@ -84,4 +84,20 @@ python3 scripts/export_md.py 검토본.hwpx --memos                # 한글 메�
 - `--meta`: 문서 정보의 제목·요지·키워드를 YAML 머리글로.
 - `--memos`: 한글 메모(메모 넣기)를 맨 끝 `## 메모 (N)` 절에 `1. **쓴 사람** 「메모를 단 문구」: 메모 글` 꼴로 싣고, 맨 앞에 `<!-- 메모 N개 -->` 한 줄을 둔다. `memo_hwpx.py`로 단 검토 메모나 사람이 한글에서 단 메모를 돌려받아 읽을 때 쓴다. 메모 글은 본문에 섞지 않는다.
 - 머리말·꼬리말·쪽 번호·각주는 싣지 않는다. 글자 모양(색·글꼴)과 쪽 배치는 옮기지 않는다.
-- 내보낸 `.md`는 `make_hwpx_blocks.py 문서.md 새문서.hwpx`로 다시 만들 수 있다(이스케이프와 목록 안 항목 기호를 알아듣는다).
+- 내보낸 `.md`는 `make_hwpx_blocks.py 문서.md 새문서.hwpx`로 다시 만들 수 있다(이스케이프, 목록 안 항목 기호, 합친 칸이 있는 HTML 표를 알아듣는다).
+
+## PDF·DOCX·XLSX·스캔 그림을 .hwpx로: scripts/source_to_hwpx.py
+
+```bash
+python3 scripts/source_to_hwpx.py 원본.pdf -o 결과.hwpx           # 원본 → 결과.md → 결과.hwpx
+python3 scripts/source_to_hwpx.py 원본.docx --md 원고.md --md-only # 원고만 뽑고 다듬은 뒤 make_hwpx_blocks.py
+python3 scripts/source_to_hwpx.py 스캔.png --offline               # 외부 통신 없이(OCR 모델이 캐시에 있어야 함)
+```
+
+- kordoc(chrisryugj/kordoc, MIT)을 **설치돼 있을 때만** 부른다(`scripts/kordoc_bridge.py`: `KORDOC_BIN` → PATH의 `kordoc` → `npx --no -- kordoc`, 내려받지 않음). 없으면 이유를 알리고 exit 3: 그때는 원고를 직접 쓴다.
+- 원고는 결과와 같은 이름 `.md`(그림은 옆 `images/<원고 이름>/`)로 남는다. 고친 뒤 `make_hwpx_blocks.py 원고.md 결과.hwpx`로 다시 만든다.
+- 합친 칸이 있는 표는 kordoc이 HTML `<table>`(colspan·rowspan)로 내고 `make_hwpx_blocks.py`가 합친 칸으로 만든다. 결과의 `merged_cells`가 합친 칸 수다.
+- OCR(`--ocr auto|on|off|force`, 기본 auto: 그림은 늘, PDF는 모델이 있을 때 글자층 없는 쪽만)을 쓰면 결과에 `"ocr": {"used": true, "pages": [...], "low_confidence_pages": [...]}`, 사람용 출력에 "OCR 사용"을 적는다. OCR 글은 원본과 글자·숫자를 대조한 뒤 쓴다. 글자층이 없는데 OCR을 안 했으면 `needs_ocr_pages`로 알린다.
+- PNG·JPG·GIF·BMP가 아닌 그림(EMF 등)은 `[그림: 설명]` 자리로 남기고 `dropped_images`에 적는다.
+- `.hwp`·`.hwpx` 원본은 받지 않는다(서식을 살리려면 `convert_hwp.py`, 이미 `.hwpx`면 그대로 고친다).
+- 결과·원고·그림 폴더가 이미 있으면 멈춘다(`--force`).

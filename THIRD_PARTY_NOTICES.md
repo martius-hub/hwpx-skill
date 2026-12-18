@@ -307,8 +307,13 @@ install through `npx --no -- kordoc` (with `npm_config_offline=true`, so npx nev
 skip kordoc with a reason when it is missing. Without kordoc or Node.js every tool works as before.
 
 - `scripts/convert_hwp.py` — engine `kordoc`: `kordoc to-hwpx INPUT.hwp -o OUTPUT.hwpx --engine kordoc`, run with
-  `KORDOC_OFFLINE=1` unless the user sets that variable, tried last in `--engine auto`. Checked against kordoc
+  `KORDOC_OFFLINE=1` unless the user sets that variable, tried after python-hwpx and before rhwp in `--engine auto`. Checked against kordoc
   4.25.103.
+- `scripts/source_to_hwpx.py` — `kordoc SOURCE --format json --image-refs --no-script-tags -o FILE.json`
+  (optionally `--ocr-mode`) to turn a PDF, DOCX, XLSX or scanned image into a Markdown draft, then this
+  repository's `make_hwpx_blocks.py` builds the `.hwpx`. The OCR flag in its report is read from kordoc's
+  result (`fileType`, warning codes `OCR_APPLIED`·`OCR_LOW_CONF`·`OCR_FALLBACK`·`NEEDS_OCR`). The HTML table
+  reader in `make_hwpx_blocks.py` (colspan·rowspan) is original to this repository.
 
 ## yoorrard/hangeul-gosu
 
