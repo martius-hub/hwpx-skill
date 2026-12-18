@@ -2,18 +2,18 @@
 """HWP → HWPX 변환 스크립트(.hwp 변환의 단일 진입점).
 
 사용법:
-    python3 convert_hwp.py input.hwp [-o output.hwpx] [--force] [--engine auto|hancom|rhwp|python-hwpx|kordoc]
+    python3 convert_hwp.py input.hwp [-o output.hwpx] [--force] [--engine auto|hancom|python-hwpx|kordoc|rhwp]
         (출력 .hwpx가 이미 있으면 멈춘다. --force를 주면 덮어쓴다.)
     python3 convert_hwp.py input.hwp --info   # 문서 정보만 출력(rhwp)
 
 엔진:
     hancom       Windows의 한컴 한글(COM, convert_hwp_hancom.ps1). 가장 정확하다.
-    rhwp         저장소의 rhwp WASM(scripts/vendor/rhwp). Node.js 18+ 필요.
     python-hwpx  python-hwpx 패키지(pip install python-hwpx).
     kordoc       설치된 kordoc CLI(`kordoc to-hwpx`, chrisryugj/kordoc, MIT)를 부른다. 저장소에 넣지 않은
                  선택 엔진이라 kordoc·Node.js가 없으면 건너뛴다. 외부 통신 없이 돌도록 KORDOC_OFFLINE=1로
                  부르고(환경 변수로 다른 값을 주면 그대로), npx가 패키지를 내려받지 않게 한다(kordoc_bridge.py).
-    auto(기본)   hancom → rhwp → python-hwpx → kordoc 차례로, 쓸 수 있는 첫 엔진. 변환에 실패하면 다음 엔진으로 넘어가고
+    rhwp         저장소의 rhwp WASM(scripts/vendor/rhwp). Node.js 18+ 필요.
+    auto(기본)   hancom → python-hwpx → kordoc → rhwp 차례로, 쓸 수 있는 첫 엔진. 변환에 실패하면 다음 엔진으로 넘어가고
                  고른 엔진과 건너뛴 이유를 알려 준다. 엔진을 직접 고르면 넘어가지 않는다.
 어느 엔진이든 validate.py·verify_hwpx.py 구조 검증을 통과해야 결과를 쓴다.
 """
@@ -39,7 +39,8 @@ RHWP_CONVERTER = SCRIPT_DIR / "rhwp_convert.mjs"
 RHWP_WASM = SCRIPT_DIR / "vendor" / "rhwp" / "rhwp_bg.wasm"
 HANCOM_CONVERTER = SCRIPT_DIR / "convert_hwp_hancom.ps1"
 PYTHON_HWPX_CONVERTER = SCRIPT_DIR / "gosu" / "tools" / "hwp2hwpx.py"
-ENGINES = ("hancom", "rhwp", "python-hwpx", "kordoc")
+# rhwp는 맨 뒤: 샘플 .hwp 비교에서 python-hwpx·kordoc보다 차트를 빠뜨리거나 qa(borderFillIDRef=0)에서 실패한 일이 있었다.
+ENGINES = ("hancom", "python-hwpx", "kordoc", "rhwp")
 # 가벼운 클론(README)에서 scripts/vendor를 빼고 받았을 때 알려 줄 명령
 VENDOR_HINT = ("scripts/vendor가 없습니다(가벼운 클론). 저장소 폴더에서 "
                "`git sparse-checkout add scripts/vendor`로 받으세요")
@@ -254,7 +255,7 @@ def convert_report(
 ) -> dict[str, object]:
     """HWP 파일을 HWPX로 변환하고 {"output", "engine", "skipped": [[엔진, 이유], ...]}를 돌려준다.
 
-    engine="auto"면 hancom → rhwp → python-hwpx → kordoc 차례로 쓸 수 있는 엔진을 고르고, 변환이나 구조 검증에
+    engine="auto"면 hancom → python-hwpx → kordoc → rhwp 차례로 쓸 수 있는 엔진을 고르고, 변환이나 구조 검증에
     실패하면 다음 엔진으로 넘어간다. 엔진을 직접 고르면 넘어가지 않고 ConversionError를 낸다.
     """
     if engine != "auto" and engine not in ENGINES:
@@ -308,7 +309,7 @@ def convert(
         output_path: 출력 .hwpx 파일 경로 (기본: 같은 이름 .hwpx)
         fix_char_borders: 이전 API 호환용. 별도 보정을 하지 않음.
         fix_text_direction: 이전 API 호환용. 별도 보정을 하지 않음.
-        engine: auto(기본)·hancom·rhwp·python-hwpx·kordoc
+        engine: auto(기본)·hancom·python-hwpx·kordoc·rhwp
     Returns:
         출력 파일 경로
     """
@@ -344,10 +345,10 @@ def info(input_path: str | os.PathLike[str]) -> InfoResult:
 def _usage() -> str:
     return (
         "usage: convert_hwp.py INPUT [-o OUTPUT] [--force] [--info] [--json] "
-        "[--keep-char-borders] [--engine auto|hancom|rhwp|python-hwpx|kordoc]\n"
+        "[--keep-char-borders] [--engine auto|hancom|python-hwpx|kordoc|rhwp]\n"
         "\nHWP(바이너리) → HWPX(개방형 XML) 변환\n"
         "출력 .hwpx가 이미 있으면 덮어쓰지 않고 멈춘다(--force: 덮어쓰기).\n"
-        "--engine auto(기본)는 hancom → rhwp → python-hwpx → kordoc 차례로 쓸 수 있는 엔진을 고른다.\n"
+        "--engine auto(기본)는 hancom → python-hwpx → kordoc → rhwp 차례로 쓸 수 있는 엔진을 고른다.\n"
         "kordoc은 설치돼 있을 때만 쓰는 선택 엔진이다(KORDOC_OFFLINE=1로 외부 통신 없이 부른다).\n"
     )
 

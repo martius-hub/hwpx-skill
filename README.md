@@ -326,7 +326,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 
 | 스크립트 | 하는 일 |
 |---|---|
-| `convert_hwp.py` | .hwp → .hwpx(`--engine auto`: 한컴 → rhwp → python-hwpx → kordoc. kordoc은 설치돼 있을 때만, `KORDOC_OFFLINE=1`로 부름) |
+| `convert_hwp.py` | .hwp → .hwpx(`--engine auto`: 한컴 → python-hwpx → kordoc → rhwp. kordoc은 설치돼 있을 때만, `KORDOC_OFFLINE=1`로 부름) |
 | `hwp2hwpx.py` | .hwp → .hwpx(python-hwpx 엔진) |
 | `convert_hwp_hancom.ps1` | Windows 한컴 COM 변환(`convert_hwp.py`가 부름, 폴더 일괄 변환은 직접 실행) |
 | `export_md.py` | .hwpx → Markdown(제목·항목 깊이·합친 칸 표·그림 대체텍스트, `--memos`, 다시 `make_hwpx_blocks.py`로 되돌릴 수 있음) |
