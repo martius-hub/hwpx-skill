@@ -18,7 +18,8 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
   빈 줄은 문단 구분일 뿐이고, 빈 줄을 두 번 이상 연달아 두면 빈 문단 하나가 들어간다.
   ``` 코드 ```(또는 ~~~) 안의 줄은 그대로 본문 문단. 수평선(---)은 무시한다.
 
-명세 형식 (모든 키는 생략 가능, blocks만 필수):
+명세 형식 (모든 키는 생략 가능, blocks만 필수). 아래에 없는 키(오타)가 있으면 만들지 않고
+비슷한 키를 알려 준 뒤 exit 2로 끝난다. "_"·"$"로 시작하는 키는 메모로 보고 넘어간다:
 {
   "title": "문서 속성에 들어갈 제목",
   "summary": "문서요지: 무엇을 왜 하는지 한두 문장(문서 정보 '설명' 칸)",
@@ -274,6 +275,88 @@ def markdown_to_spec(md, title=None):
     if doc_title:
         spec["title"] = doc_title
     return spec
+
+
+# ---------- 명세 검사 ----------
+# 생성기가 읽는 키. 모르는 키(오타)는 조용히 무시되어 서식이 빠진 문서가 나오므로 만들기 전에 막는다.
+# "_" 또는 "$"로 시작하는 키는 메모용으로 보고 넘어간다.
+TOP_KEYS = {"title", "summary", "keywords", "요지", "키워드", "font", "title_font", "size",
+            "line_spacing", "page_number", "page_number_style", "margins_mm", "blocks"}
+MARGIN_KEYS = {"top", "bottom", "left", "right", "header", "footer"}
+RUN_KEYS = {"text", "bold", "size", "font", "underline", "color"}
+PARA_KEYS = RUN_KEYS | {"align", "level", "hang", "indent", "keep_with_next", "space_before",
+                        "space_after", "line_spacing", "page_break_before"}
+TABLE_KEYS = {"rows", "widths", "header_row", "size", "align", "width_mm", "position", "heights_mm",
+              "lines", "space_before", "space_after"}
+CELL_KEYS = RUN_KEYS | {"align", "colspan", "rowspan", "fill", "valign", "border"}
+
+
+def _unknown(obj, allowed, where, problems):
+    import difflib
+    for k in obj:
+        if not isinstance(k, str) or k.startswith(("_", "$")) or k in allowed:
+            continue
+        near = difflib.get_close_matches(k, sorted(allowed), n=1, cutoff=0.6)
+        problems.append(f"{where}: 모르는 키 \"{k}\"" + (f" (혹시 \"{near[0]}\"?)" if near else ""))
+
+
+def _check_text(text, where, problems):
+    if isinstance(text, list):
+        for i, r in enumerate(text):
+            if not isinstance(r, dict):
+                problems.append(f"{where}.text[{i}]: 글자 조각은 {{\"text\": ...}} 객체여야 합니다")
+            else:
+                _unknown(r, RUN_KEYS, f"{where}.text[{i}]", problems)
+    elif text is not None and not isinstance(text, str):
+        problems.append(f"{where}.text: 문자열이나 글자 조각 목록이어야 합니다")
+
+
+def validate_spec(spec):
+    """명세의 키·모양을 검사해 문제 목록을 돌려준다(비었으면 통과)."""
+    problems = []
+    if not isinstance(spec, dict):
+        return ["명세 맨 바깥은 JSON 객체({...})여야 합니다"]
+    _unknown(spec, TOP_KEYS, "명세", problems)
+    if isinstance(spec.get("margins_mm"), dict):
+        _unknown(spec["margins_mm"], MARGIN_KEYS, "margins_mm", problems)
+    blocks = spec.get("blocks")
+    if not isinstance(blocks, list):
+        return problems + ["\"blocks\" 목록이 없습니다(필수)"]
+    for bi, b in enumerate(blocks):
+        where = f"blocks[{bi}]"
+        if isinstance(b, str):
+            continue
+        if not isinstance(b, dict):
+            problems.append(f"{where}: 문자열이나 객체여야 합니다")
+            continue
+        if "table" in b:
+            _unknown(b, {"table"}, where, problems)
+            t = b["table"]
+            if not isinstance(t, dict):
+                problems.append(f"{where}.table: 객체여야 합니다")
+                continue
+            _unknown(t, TABLE_KEYS, f"{where}.table", problems)
+            rows = t.get("rows")
+            if not isinstance(rows, list) or not rows:
+                problems.append(f"{where}.table: 표 rows 가 비었습니다(\"rows\" 목록은 필수, 첫 행에 칸이 하나 이상)")
+                continue
+            for ri, row in enumerate(rows):
+                if not isinstance(row, list):
+                    problems.append(f"{where}.table.rows[{ri}]: 칸 목록이어야 합니다")
+                    continue
+                for ci, c in enumerate(row):
+                    if isinstance(c, dict):
+                        cw = f"{where}.table.rows[{ri}][{ci}]"
+                        _unknown(c, CELL_KEYS, cw, problems)
+                        _check_text(c.get("text"), cw, problems)
+        elif "blank" in b:
+            _unknown(b, {"blank"}, where, problems)
+        elif "page_break" in b:
+            _unknown(b, {"page_break"}, where, problems)
+        else:
+            _unknown(b, PARA_KEYS, where, problems)
+            _check_text(b.get("text"), where, problems)
+    return problems
 
 
 def mk_lang_attrs(val):
@@ -737,6 +820,14 @@ def main():
     if print_spec:
         print(json.dumps(spec, ensure_ascii=False, indent=2))
         return
+    problems = validate_spec(spec)
+    if problems:
+        print("명세에 문제가 있어 만들지 않았습니다:", file=sys.stderr)
+        for line in problems[:30]:
+            print("  - " + line, file=sys.stderr)
+        if len(problems) > 30:
+            print(f"  … 외 {len(problems) - 30}건", file=sys.stderr)
+        sys.exit(2)
     Doc(spec).build(args[1])
     print(f"만들었습니다: {args[1]}")
 
