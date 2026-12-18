@@ -5,7 +5,7 @@
 ## HWP → HWPX 변환: scripts/convert_hwp.py
 
 ```bash
-python3 scripts/convert_hwp.py 입력.hwp [-o 출력.hwpx] [--engine auto|hancom|rhwp|python-hwpx] [--json] [--force]
+python3 scripts/convert_hwp.py 입력.hwp [-o 출력.hwpx] [--engine auto|hancom|python-hwpx|kordoc|rhwp] [--json] [--force]
 ```
 
 - 받은 `.hwp` 양식을 HWPX로 바꾼 뒤 `fill_hwpx.py`로 채운다. 변환한 파일은 한글에서 한 번 열어 모양이 같은지 확인한다.
@@ -16,15 +16,16 @@ python3 scripts/convert_hwp.py 입력.hwp [-o 출력.hwpx] [--engine auto|hancom
 | 엔진 | 필요한 것 | 비고 |
 |---|---|---|
 | `hancom` | Windows, 한컴 한글, 자동화 보안 모듈 등록 | `convert_hwp_hancom.ps1`(한컴 COM)을 부른다. 가장 정확하다 |
-| `rhwp` | Node.js 18+, `scripts/vendor/rhwp` | 저장소의 rhwp WASM |
 | `python-hwpx` | `pip install python-hwpx` | `hwp2hwpx.py`와 같은 엔진 |
+| `kordoc` | Node.js와 kordoc CLI(`npm i -g kordoc` 또는 작업 폴더에서 `npm i kordoc`) | 저장소에 넣지 않은 선택 엔진(chrisryugj/kordoc, MIT). `KORDOC_OFFLINE=1`로 부르고 npx가 내려받지 않게 한다. 없으면 건너뛴다 |
+| `rhwp` | Node.js 18+, `scripts/vendor/rhwp` | 저장소의 rhwp WASM. 샘플 비교에서 차트를 빠뜨리거나 qa에 걸린 일이 있어 맨 뒤에 둔다 |
 
 - 기본 `--engine auto`는 위 차례로 쓸 수 있는 첫 엔진을 고르고, 변환이나 구조 검증에 실패하면 다음 엔진으로 넘어간다. 고른 엔진과 건너뛴 엔진·이유를 출력(`--json`이면 `engine`, `skipped`)에 남긴다.
 - 엔진을 직접 고르면 넘어가지 않고 실패로 알린다.
 - 어느 엔진이든 `validate.py`·`verify_hwpx.py`를 통과해야 결과를 쓴다.
 - 폴더 안 `.hwp`를 한꺼번에 바꿀 때는 `powershell -File scripts/convert_hwp_hancom.ps1 폴더 -Recurse -OutputDirectory 출력폴더`를 직접 쓴다.
 
-**세 엔진 모두 안 될 때**: 모두 실패하거나 모양이 크게 어긋나면 외부 도구 kordoc(MIT, 이 저장소의 의존성이 아님)을 시도해 볼 수 있다: `npx kordoc to-hwpx 입력.hwp -o 출력.hwpx`(Node.js 필요, 첫 실행에 npm에서 내려받음). kordoc은 속성 일치율 99.21%를 내세우지만 자체 측정이다. 결과는 다른 변환과 똑같이 `qa_hwpx.py 출력.hwpx --render out/`로 확인하고 한글에서 한 번 열어 본다. 받은 문서를 외부 패키지로 처리하는 것이므로 민감한 문서는 사용자에게 먼저 묻는다.
+**모든 엔진이 안 될 때**: 한글에서 "다른 이름으로 저장 → HWPX"를 부탁한다. kordoc 엔진으로 바꾼 결과도 다른 변환과 똑같이 `qa_hwpx.py 출력.hwpx --render out/`로 확인하고 한글에서 한 번 열어 본다.
 
 ## 페이지 렌더링 검증: scripts/render_hwpx.py
 
