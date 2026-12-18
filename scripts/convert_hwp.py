@@ -15,7 +15,8 @@
     rhwp         저장소의 rhwp WASM(scripts/vendor/rhwp). Node.js 18+ 필요.
     auto(기본)   hancom → python-hwpx → kordoc → rhwp 차례로, 쓸 수 있는 첫 엔진. 변환에 실패하면 다음 엔진으로 넘어가고
                  고른 엔진과 건너뛴 이유를 알려 준다. 엔진을 직접 고르면 넘어가지 않는다.
-어느 엔진이든 validate.py·verify_hwpx.py 구조 검증을 통과해야 결과를 쓴다.
+어느 엔진이든 validate.py·verify_hwpx.py 구조 검증과 check_hwpx.py 참조 검사(서식 번호·표 칸, {{…}} 자리는 제외)를
+통과해야 결과를 쓴다.
 """
 
 from __future__ import annotations
@@ -49,6 +50,7 @@ VALIDATOR = SCRIPT_DIR / "validate.py"
 # `check --strict` here. This repo's fill_hwpx.py has a different CLI, so the
 # post-conversion structural check uses verify_hwpx.py instead.
 STRICT_CHECKER = SCRIPT_DIR / "verify_hwpx.py"
+REFERENCE_CHECKER = SCRIPT_DIR / "check_hwpx.py"
 
 
 class NormalizeFunction(Protocol):
@@ -118,6 +120,24 @@ def _run_checked(command: list[str]) -> str:
         message = completed.stderr.strip() or completed.stdout.strip()
         raise ConversionError(message)
     return completed.stdout
+
+
+def _check_references(hwpx: Path) -> None:
+    """check_hwpx.py로 서식 번호 참조(borderFillIDRef 등)·itemCnt·표 칸을 본다.
+
+    validate·verify는 통과하지만 한글에서 모양이 깨지는 결과(예: 없는 borderFill을 가리킴)를 걸러 auto가
+    다음 엔진으로 넘어가게 한다. 원본에 든 {{…}} 자리는 변환 잘못이 아니므로 여기서는 보지 않는다.
+    """
+    completed = subprocess.run([sys.executable, str(REFERENCE_CHECKER), str(hwpx), "--json"],
+                               capture_output=True, encoding="utf-8", errors="replace")
+    try:
+        report = json.loads(completed.stdout)
+    except json.JSONDecodeError as e:
+        raise ConversionError(completed.stderr.strip() or "check_hwpx.py 결과를 읽지 못했습니다") from e
+    problems = [m for m in report.get("errors", []) if not m.startswith("채우지 않은 템플릿 자리")]
+    if problems:
+        more = f" 외 {len(problems) - 3}건" if len(problems) > 3 else ""
+        raise ConversionError("check_hwpx: " + "; ".join(problems[:3]) + more)
 
 
 def _export_hwpx(source: Path, destination: BinaryIO) -> None:
@@ -281,6 +301,7 @@ def convert_report(
                 temporary = EXPORTERS[name](source, Path(staging_name))
                 _ = _run_checked([sys.executable, str(VALIDATOR), str(temporary)])
                 _ = _run_checked([sys.executable, str(STRICT_CHECKER), str(temporary)])
+                _check_references(temporary)
                 os.chmod(temporary, mode)
                 replace_file(temporary, destination)
         except (ConversionError, OSError, ValueError) as e:

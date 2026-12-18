@@ -22,7 +22,7 @@ python3 scripts/convert_hwp.py 입력.hwp [-o 출력.hwpx] [--engine auto|hancom
 
 - 기본 `--engine auto`는 위 차례로 쓸 수 있는 첫 엔진을 고르고, 변환이나 구조 검증에 실패하면 다음 엔진으로 넘어간다. 고른 엔진과 건너뛴 엔진·이유를 출력(`--json`이면 `engine`, `skipped`)에 남긴다.
 - 엔진을 직접 고르면 넘어가지 않고 실패로 알린다.
-- 어느 엔진이든 `validate.py`·`verify_hwpx.py`를 통과해야 결과를 쓴다.
+- 어느 엔진이든 `validate.py`·`verify_hwpx.py`와 `check_hwpx.py` 참조 검사(서식 번호 참조·itemCnt·표 칸)를 통과해야 결과를 쓴다. 없는 `borderFillIDRef`를 가리키는 결과처럼 앞의 둘은 통과해도 한글에서 모양이 깨지는 결과를 거른다. 원본에 든 `{{…}}` 자리는 변환 잘못이 아니므로 이 검사에서 막지 않는다.
 - 폴더 안 `.hwp`를 한꺼번에 바꿀 때는 `powershell -File scripts/convert_hwp_hancom.ps1 폴더 -Recurse -OutputDirectory 출력폴더`를 직접 쓴다.
 
 **모든 엔진이 안 될 때**: 한글에서 "다른 이름으로 저장 → HWPX"를 부탁한다. kordoc 엔진으로 바꾼 결과도 다른 변환과 똑같이 `qa_hwpx.py 출력.hwpx --render out/`로 확인하고 한글에서 한 번 열어 본다.
