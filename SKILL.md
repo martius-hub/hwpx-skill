@@ -38,6 +38,7 @@ description: 한글 문서(.hwpx) 생성·양식 채우기·점검·도식. "한
 | 받은 자료가 여럿인 계획서·보고서(숫자마다 출처가 필요) | 근거 기록(REF·D 번호)을 먼저 쓰고 원고에 번호로 근거 → `source_check.py strip` 한 원고로 `make_hwpx_blocks.py` ([근거 번호](references/tools-check.md#계획서-근거-번호-scriptssource_checkpy)) | `source_check.py check 원고.md 근거기록.md` + `qa_hwpx.py 결과.hwpx --writing` |
 | 서식 문서(회의록·이력서·견적서 등 15종) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py` ([서식 문서](references/forms.md)) | `qa_hwpx.py 결과.hwpx --render out/` |
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json` | 출력 JSON의 `lint` + `qa_hwpx.py 결과.hwpx --render out/` |
+| 갈라지고 합쳐지는 흐름도·업무 처리 절차도를 **명시적으로** 요청 | `hwpx_diagrams.py`의 `{"type": "mermaid", "source": [...]}` 블록(Node.js 20+, [Mermaid 흐름도](references/diagrams.md#mermaid-흐름도)) | 출력 JSON의 `mermaid` 경고 + `qa_hwpx.py 결과.hwpx --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
 | 양식을 사진·스캔 그림으로만 받고 "이 양식 그대로" | `image_form.py measure 양식.png` → `make_hwpx_blocks.py` → `image_form.py overlay`로 겹쳐 고치기 ([그림 양식 재현](references/image-form.md)) | `image_form.py overlay`의 `max_offset_mm` 0.5 이하 + `qa_hwpx.py 결과.hwpx --render out/` |
 | "우리 기관 문서는 늘 이 모양"(같은 기관 문서 여러 편) | `pack_hwpx.py build 팩.kpack 문서1.hwpx 문서2.hwpx …` → `pack_hwpx.py write 팩.kpack 내용.txt 결과.hwpx` | `qa_hwpx.py 결과.hwpx` |
