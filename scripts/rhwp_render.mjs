@@ -141,6 +141,8 @@ async function main() {
     const families = new Set(bundled.map(([family]) => family));
     const pageDetails = [];
     const scoped = [];
+    const sizeNames = new Map();
+    const pageRules = [];
     let width = 793.7;
     let height = 1122.5;
     for (let page = 0; page < pages; page += 1) {
@@ -153,11 +155,18 @@ async function main() {
       const name = `page-${String(page + 1).padStart(3, "0")}.svg`;
       fs.writeFileSync(path.join(outputDir, name), svg);
       pageDetails.push({ page: page + 1, svg: name, size_px: size });
-      scoped.push(scopeIds(svg, page));
+      // 쪽마다 용지 크기가 다를 수 있다(가로 구역). 크기별 이름 붙은 @page 로 PDF 쪽 크기를 맞춘다.
+      const key = size ? `${size.width}x${size.height}` : `${width}x${height}`;
+      if (!sizeNames.has(key)) {
+        sizeNames.set(key, `p${sizeNames.size}`);
+        pageRules.push(`@page ${sizeNames.get(key)}{size:${size ? size.width : width}px `
+          + `${size ? size.height : height}px;margin:0}`);
+      }
+      scoped.push(`<div style="page:${sizeNames.get(key)}">${scopeIds(svg, page)}</div>`);
     }
-    const css = `@page{size:${width}px ${height}px;margin:0}`
+    const css = `@page{size:${width}px ${height}px;margin:0}` + pageRules.join("")
       + "html,body{margin:0;padding:0;background:#fff}"
-      + "svg{display:block;break-after:page}"
+      + "div{break-after:page}svg{display:block}"
       + bundled.map(([family, file, weight = 400]) => `@font-face{font-family:'${family}';font-weight:${weight};`
         + `src:url(${JSON.stringify(url.pathToFileURL(file).href)}) format('woff2')}`).join("");
     fs.writeFileSync(
