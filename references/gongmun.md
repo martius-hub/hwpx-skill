@@ -92,7 +92,7 @@
 
 ## 보고서·계획서 구성: 왜 → 무엇을 → 어떻게
 
-장 이름으로 흐름을 드러낸다("서론·본론·결론"이라고 쓰지 않는다). 사안에 필요한 장만 쓰고, 빈 장을 채우려고 일반론을 쓰지 않는다. 기준은 [kordoc](https://github.com/chrisryugj/kordoc) `docs/gongmun-logic.md`(MIT)에서 가져왔고, `logic_lint.py`가 검사한다([도구 상세](tools.md#보고서-검수-윤문구성예산수치)).
+장 이름으로 흐름을 드러낸다("서론·본론·결론"이라고 쓰지 않는다). 사안에 필요한 장만 쓰고, 빈 장을 채우려고 일반론을 쓰지 않는다. 기준은 [kordoc](https://github.com/chrisryugj/kordoc) `docs/gongmun-logic.md`(MIT)에서 가져왔고, `logic_lint.py`가 검사한다([도구 상세](tools-check.md#보고서-검수-윤문구성예산수치)).
 
 | 꼴 | 뼈대 | 쓰는 때 |
 |---|---|---|

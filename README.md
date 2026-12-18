@@ -159,7 +159,7 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 
 | 문서 | 내용 |
 |---|---|
-| [tools.md](references/tools.md) | 점검·변환·예시 복제·렌더·린트, 공문서 유형별 생성기와 템플릿별 주의 |
+| [tools.md](references/tools.md) | 도구 상세 목차. 본문은 [tools-make.md](references/tools-make.md)(예시 복제·서식 팩·유형별 생성기와 템플릿별 주의) · [tools-edit.md](references/tools-edit.md)(받은 문서 고치기) · [tools-check.md](references/tools-check.md)(점검·린트) · [tools-convert.md](references/tools-convert.md)(변환·렌더) |
 | [fill.md](references/fill.md) | 양식 채우기(`fill_hwpx.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`)와 표준 기안문 서식 상세 동작 |
 | [official-rules.md](references/official-rules.md) | 공문서 작성 규칙 전체, 보도자료 구조 |
 | [gongmun.md](references/gongmun.md) | 기안문·가정통신문·계획서·보고서·회의록 뼈대와 명세 예시 |

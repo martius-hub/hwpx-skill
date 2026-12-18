@@ -1,0 +1,86 @@
+# 도구 상세: 변환·렌더·내보내기
+
+[도구 상세 목차](tools.md) · 가져온 코드의 출처는 `THIRD_PARTY_NOTICES.md`.
+
+## HWP → HWPX 변환: scripts/convert_hwp.py
+
+```bash
+python3 scripts/convert_hwp.py 입력.hwp [-o 출력.hwpx] [--engine auto|hancom|rhwp|python-hwpx] [--json] [--force]
+```
+
+- 받은 `.hwp` 양식을 HWPX로 바꾼 뒤 `fill_hwpx.py`로 채운다. 변환한 파일은 한글에서 한 번 열어 모양이 같은지 확인한다.
+- 출력 `.hwpx`(기본: 입력과 같은 이름)가 이미 있으면 덮어쓰지 않고 멈춘다. 다른 출력 경로를 주고, 정말 바꿀 때만 `--force`를 붙인다.
+- 배포용·암호 문서는 변환할 수 없으니 한글에서 "다른 이름으로 저장 → HWPX"를 부탁한다.
+- python-hwpx 엔진만 쓰는 예전 명령 `python3 scripts/hwp2hwpx.py 양식.hwp [양식.hwpx]`도 그대로 돈다.
+
+| 엔진 | 필요한 것 | 비고 |
+|---|---|---|
+| `hancom` | Windows, 한컴 한글, 자동화 보안 모듈 등록 | `convert_hwp_hancom.ps1`(한컴 COM)을 부른다. 가장 정확하다 |
+| `rhwp` | Node.js 18+, `scripts/vendor/rhwp` | 저장소의 rhwp WASM |
+| `python-hwpx` | `pip install python-hwpx` | `hwp2hwpx.py`와 같은 엔진 |
+
+- 기본 `--engine auto`는 위 차례로 쓸 수 있는 첫 엔진을 고르고, 변환이나 구조 검증에 실패하면 다음 엔진으로 넘어간다. 고른 엔진과 건너뛴 엔진·이유를 출력(`--json`이면 `engine`, `skipped`)에 남긴다.
+- 엔진을 직접 고르면 넘어가지 않고 실패로 알린다.
+- 어느 엔진이든 `validate.py`·`verify_hwpx.py`를 통과해야 결과를 쓴다.
+- 폴더 안 `.hwp`를 한꺼번에 바꿀 때는 `powershell -File scripts/convert_hwp_hancom.ps1 폴더 -Recurse -OutputDirectory 출력폴더`를 직접 쓴다.
+
+**세 엔진 모두 안 될 때**: 모두 실패하거나 모양이 크게 어긋나면 외부 도구 kordoc(MIT, 이 저장소의 의존성이 아님)을 시도해 볼 수 있다: `npx kordoc to-hwpx 입력.hwp -o 출력.hwpx`(Node.js 필요, 첫 실행에 npm에서 내려받음). kordoc은 속성 일치율 99.21%를 내세우지만 자체 측정이다. 결과는 다른 변환과 똑같이 `qa_hwpx.py 출력.hwpx --render out/`로 확인하고 한글에서 한 번 열어 본다. 받은 문서를 외부 패키지로 처리하는 것이므로 민감한 문서는 사용자에게 먼저 묻는다.
+
+## 페이지 렌더링 검증: scripts/render_hwpx.py
+
+```bash
+python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/
+python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highlight 홍길동 --highlight "2026. 12. 10."
+python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highlights-file 값목록.json   # ["홍길동", ...]
+```
+
+쪽별 PNG를 열어 넘친 글, 깨진 표, 빈 쪽을 본다. 고치는 중간에는 `--no-png`로 PNG를 건너뛰면 SVG·`pages.html`·`page_review`만 만들어 두 배쯤 빠르다(`qa_hwpx.py --render out/ --no-png`). 마지막 확인은 `--no-png` 없이 한다. `--grid`를 붙이면 모든 쪽을 한 장에 모은 `pages-grid.png`(Pillow 필요)도 만든다. 그림 한 장으로 쪽 배치·빈 공간·표 넘침을 먼저 훑고 이상한 쪽만 쪽별 PNG로 본다(`qa_hwpx.py --render`는 늘 만든다). rhwp 렌더링은 근사치이므로 최종 확인은 항상 한컴에서 한다. 기본 rhwp 버전과 업그레이드 시험은 [rhwp 호환성](rhwp-compatibility.md).
+
+**엔진 고르기** (`--engine auto|hancom|rhwp`, 기본 auto)
+
+- auto: Windows에서 pywin32와 한컴 한글이 있으면 실제 한글 엔진(Hancom COM)으로 PDF를 만든다. 그 밖에는 내장 rhwp WASM(Node.js 18+ 필요)으로 쪽별 SVG·PNG·PDF를 만든다.
+- pywin32는 있지만 한컴 한글이 설치되지 않은 Windows에서도 auto는 rhwp로 넘어가고, 그 이유를 render.json의 `hancom_unavailable`에 남긴다.
+- hancom을 직접 고르면 한컴이 없을 때 넘어가지 않고 실패로 알린다.
+
+**rhwp의 PDF·PNG 경로**
+
+- PDF는 Chromium과 pdftoppm 또는 PyMuPDF가 있을 때만 만든다.
+- 그 경로가 없거나 실패하면 resvg-py로 쪽 SVG를 바로 PNG로 바꾸고, render.json에 `image_engine: "resvg"`와 앞 경로가 멈춘 이유 `image_fallback`을 남긴다.
+- resvg도 못 쓰면 SVG와 page_review만 나오고 status가 `partial`.
+
+**결과 파일**
+
+- PNG 이름은 엔진이 아니라 PDF를 그림으로 바꾸는 도구에 따라 다르다. `pdftoppm`이면 `page-1.png`(10쪽 이상이면 `page-01.png`, 쪽 수 자릿수에 맞춰 앞에 0), PyMuPDF나 rhwp의 resvg 경로면 `page-001.png`. rhwp의 SVG는 언제나 `page-001.svg`.
+- 실제 파일 목록은 render.json의 `page_images`에 있다.
+- render.json의 `page_review`에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. `findings`의 `code`:
+  - `page_underfull`(마지막이 아닌 쪽이 75% 아래로 참), `page_tight`(아래 여유 3mm 미만), `tail_line`(1~3자만 다음 줄로), `last_page_nearly_empty`(마지막 쪽 8% 아래)
+  - `heading_at_page_bottom`: 쪽 맨 끝 줄이 제목(Ⅰ.·1.·가.·□ 꼴이나 본문보다 큰 글자)이고 본문은 다음 쪽에서 시작한다. 그 제목에 `keep_with_next`를 주거나 제목 앞에서 쪽을 나눈다. 다음 쪽도 `2.` 같은 항목으로 시작하면(목록이 이어짐) 알리지 않는다.
+  - `table_pushed_whole`: 쪽이 35mm 이상 비었는데 다음 쪽이 표로 시작한다. 표가 통째로 넘어간 것이다. 표가 행 사이에서 나뉘게(글자처럼 취급 끔, 머리 행 반복; `typeset.py`가 긴 표에 해 준다) 하거나 앞 문단을 옮긴다. 한 행이 아주 높으면 행을 나눈다.
+  - `page_number_missing`: 두 쪽 이상인데 쪽 번호가 없다. 공문서는 아래 가운데에 둔다(`make_hwpx_blocks.py`의 `"page_number": true`).
+  - 뒤의 세 가지는 BlackBuddle/hwpx-docs(AGPL-3.0) pagefit의 gongmun 프로필 착상을 따라 새로 썼다. 자동으로 고치지는 않는다(rhwp와 한컴의 쪽 나눔이 몇 mm 다르기 때문).
+
+**형광펜**
+
+`--highlight`(여러 번) 또는 `--highlights-file`(JSON 글 목록)은 쪽 그림에서 그 글을 반투명 노란 형광펜으로 칠한다. 채운 값·고친 문구가 어디에 들어갔는지 빨리 찾아 보려는 것이고, `.hwpx`는 건드리지 않는다(`scripts/highlight.py`).
+
+- rhwp 엔진: 쪽 SVG의 글자(글자마다 `<text>` 하나)를 차례대로 이어 찾는다. 빈칸은 무시하고 줄이 바뀌어도 이어 찾으며, 줄마다 사각형 하나를 쪽의 맨 위에 그린다. 쪽 SVG와 `pages.html`에 함께 넣으므로 Chromium PNG와 resvg PNG 모두에 나온다. `page_review`는 칠하기 전 그림으로 잰다.
+- 한컴 엔진: PyMuPDF가 있으면 PDF 글자 위치로 칠한 `highlighted.pdf`를 만들어 쪽 PNG를 그것으로 만든다(`document.pdf`는 그대로). 없으면 `highlights.unavailable`에 이유를 남긴다. PDF에서는 `found`가 칠한 자리 수라 한 번 찾은 글이 여럿으로 셀 수 있다.
+- render.json의 `highlights.items`에는 찾을 글 대신 차례 번호(`index`)·글자 수·찾은 수·쪽만 적는다(값이 개인정보일 수 있다). 찾지 못한 차례는 `highlights.missing`.
+- `qa_hwpx.py 결과.hwpx --render out/ --highlight 홍길동`으로 함께 돌릴 수 있다.
+
+## Markdown으로 내보내기: scripts/export_md.py
+
+```bash
+python3 scripts/export_md.py 문서.hwpx                          # 화면에 출력
+python3 scripts/export_md.py 문서.hwpx -o 문서.md --assets img --meta
+python3 scripts/export_md.py 검토본.hwpx --memos                # 한글 메모를 맨 끝 절로
+```
+
+- 제목: 본문보다 25% 이상 큰 글자 문단을 크기 순서대로 `#`·`##`·`###`.
+- 항목 깊이: 문단 왼쪽 여백 순서로 단계를 매겨 0단계는 문단, 그 아래는 `-` 목록(2칸씩). 한 번에 한 단계씩만 들여 써서 코드 블록이 되지 않는다. `1.` `가.` `1)`은 `1\.` `1\)`로 적어 Markdown이 번호를 다시 매기지 않게 한다.
+- 표: 합친 칸이 없으면 파이프 표, 있으면 `rowspan`·`colspan`을 살린 HTML `<table>`. 칸 안 여러 문단은 `<br>`.
+- 그림: `--assets`를 주면 그림 파일을 꺼내 `![설명](img/image1.png)`, 아니면 `[그림: 설명]`. 설명은 대체텍스트.
+- `--meta`: 문서 정보의 제목·요지·키워드를 YAML 머리글로.
+- `--memos`: 한글 메모(메모 넣기)를 맨 끝 `## 메모 (N)` 절에 `1. **쓴 사람** 「메모를 단 문구」: 메모 글` 꼴로 싣고, 맨 앞에 `<!-- 메모 N개 -->` 한 줄을 둔다. `memo_hwpx.py`로 단 검토 메모나 사람이 한글에서 단 메모를 돌려받아 읽을 때 쓴다. 메모 글은 본문에 섞지 않는다.
+- 머리말·꼬리말·쪽 번호·각주는 싣지 않는다. 글자 모양(색·글꼴)과 쪽 배치는 옮기지 않는다.
+- 내보낸 `.md`는 `make_hwpx_blocks.py 문서.md 새문서.hwpx`로 다시 만들 수 있다(이스케이프와 목록 안 항목 기호를 알아듣는다).
