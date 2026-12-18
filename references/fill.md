@@ -39,6 +39,8 @@ python3 scripts/fill_cells_hwpx.py preview 양식.hwpx labels.json           # �
 python3 scripts/fill_cells_hwpx.py fill 양식.hwpx 양식_작성.hwpx map.json
 ```
 
+표 안의 표(복합 양식)도 문서 차례대로 표 번호를 받는다. `inspect`가 `S0.T2              (표: S0.T1.R3.C1 칸 안의 표)`처럼 어느 칸 안에 있는지, 바깥 칸 줄 끝에 `[표 S0.T2]`를 붙여 알려 준다. 안쪽 칸은 `S0.T2.R0.C1`처럼 그 번호로 채운다. 바깥 칸을 채워도 안쪽 표는 그대로 남는다.
+
 labels.json 형식과 후보를 자동으로 고르지 않는 경우는 [양식 사전점검](form-preflight.md)을 본다.
 
 - `preview`는 이름표 뒤 위·아래첨자 주석(`신청인¹⁾:`, `면적(m²)`)과 끝 괄호 설명(`성명(법인명 또는 사업자명)` ← `성명`)을 빼고도 이름표를 찾는다.
@@ -98,6 +100,27 @@ python3 scripts/fill_fields_hwpx.py fill 양식.hwpx 양식_작성.hwpx values.j
 `gian.hwpx`의 `붙임` 칸에는 붙임 줄 전체를 넣는다. 1개면 `계획서 1부.  끝.`, 둘 이상이면 `1. 계획서 1부.\n      2. 신청서 1부.  끝.`(둘째 줄은 `붙임  ` 자리만큼 공백으로 들인다). 붙임이 없으면 칸을 비우고 본문 끝에 `  끝.`을 붙인다(`붙임` 글자는 남으니 한글에서 그 줄을 지운다).
 
 예시 값 파일을 복사해 고친 뒤 `fill`로 채우고 `qa_hwpx.py 결과.hwpx --origin templates/standard-forms/gian.hwpx --official`로 확인한다. 모르는 번호·이름은 `○○`로 남긴다. 서식 파일은 rhwp(MIT, Copyright 2025-2026 Edward Kim)의 표준 기안문 자산을 kordoc을 거쳐 가져왔다.
+
+## 명단으로 여러 부 채우기: scripts/batch_fill.py
+
+참가 신청서·상장·수료증·개인별 통지문처럼 같은 양식을 사람마다 채울 때 쓴다. 한 부를 채우는 입력(틀)을 만들고, 바뀌는 자리에 `${열이름}`을 넣는다. 틀의 모양으로 도구를 고른다(`--tool`로 정할 수도 있다).
+
+| 틀 모양 | 부르는 도구 | 예 |
+|---|---|---|
+| `replace`·`cells`·`rows`·`checkboxes` 키가 있는 객체 | `fill_cells_hwpx.py fill` | `{"cells": {"S0.T0.R0.C1": "${성명}"}, "replace": {"○○○": "${성명}"}}` |
+| 그 밖의 객체 | `fill_fields_hwpx.py fill` | `{"성명": "${성명}", "소속": "${학교} ${학년}학년"}` |
+| 목록 | `fill_hwpx.py` | `[["○○기관", "${기관}"], {"find": "○○○", "replace": "${성명}", "occurrence": 0}]` |
+
+```
+python3 scripts/batch_fill.py 양식.hwpx 명단.csv out/ --map 틀.json --name "${번호}_${성명}" --qa
+```
+
+- 명단: `.csv`(첫 줄이 열 이름. UTF-8이나 엑셀이 저장한 CP949), `.tsv`, `.jsonl`, `.json`(객체 목록).
+- 만들기 전에 모든 줄을 검사한다. 틀이나 `--name`이 명단에 없는 열을 쓰거나 출력 파일이 이미 있으면 아무것도 만들지 않고 exit 2다. 결과의 `problems`에 몇 번째 줄인지, `columns`에 명단의 열이 나온다. 덮어쓰려면 `--force`.
+- 줄마다 도구를 따로 부른다. 한 줄이 실패해도(예: 덮어쓰기 가드) 나머지는 만들고, `failed`에 줄 번호를 모은다. 한 부라도 실패하면 exit 1.
+- `--qa`: 만든 문서마다 `qa_hwpx.py --origin 양식.hwpx`를 돌려 `qa_ok`·`qa_errors`·`placeholders`(남은 ○○ 수)를 붙인다.
+- `--mask-values`: 채우기 도구에 넘기고, 결과에는 도구 출력 대신 글자 수만 적는다. 파일 이름에 이름을 넣으면 결과에 그대로 남으니 개인정보 명단이면 `--name`에 번호 열만 쓴다.
+- 글 그대로 `$`를 쓰려면 `$$`로 적는다. 여러 부를 한 파일로 합치지는 않는다.
 
 ## 도장·서명 그림 놓기: scripts/seal_hwpx.py
 
