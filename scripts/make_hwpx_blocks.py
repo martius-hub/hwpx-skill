@@ -18,6 +18,8 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
   ![설명](그림.png)  줄 하나에 그림만 있으면 가운데 그림 블록(설명은 대체텍스트, 경로는 원고 파일 기준)
   빈 줄은 문단 구분일 뿐이고, 빈 줄을 두 번 이상 연달아 두면 빈 문단 하나가 들어간다.
   ``` 코드 ```(또는 ~~~) 안의 줄은 그대로 본문 문단. 수평선(---)은 무시한다.
+  ```mermaid 흐름도·어골도 ```   한글 도형 묶음(아래 "mermaid" 블록). ```mermaid lanes 면 subgraph 를 담당 띠로.
+                    바로 뒤 줄이 '그림 1. …'·'[그림 1] …' 이면 그 도식의 캡션(가운데)
 
 명세 형식 (모든 키는 생략 가능, blocks만 필수). 아래에 없는 키(오타)가 있으면 만들지 않고
 비슷한 키를 알려 준 뒤 exit 2로 끝난다. "_"·"$"로 시작하는 키는 메모로 보고 넘어간다:
@@ -48,6 +50,9 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
     {"page_break": true},
     {"image": {"path": "logo.png", "width_mm": 40, "align": "center",   # 그림(PNG·JPG·GIF·BMP). 경로는 명세 파일 기준
                "alt": "기관 로고", "caption": "그림 1. 기관 로고"}},     # height_mm 를 빼면 그림 비율대로
+    {"mermaid": {"source": ["flowchart TD", "  A[접수] --> B{검토}"],   # 흐름도·어골도를 고칠 수 있는 한글 도형으로
+                 "caption": "그림 1. 처리 절차", "lanes": false,       #   (흐름도는 Node.js 20+). lanes: subgraph 를 담당 띠로
+                 "width_mm": 150, "size": 9, "alt": "설명"}},       #   references/diagrams.md#mermaid-흐름도
     {"section": {"landscape": true, "header": "붙임 1"}},   # 여기서 새 구역(새 쪽). 이 구역에만 다른 용지 방향·여백
                                                            #   ·머리말·꼬리말·쪽 번호·hide_first·columns 를 준다(안 준 것은 문서 설정을 따름)
     {"table": {
@@ -104,6 +109,7 @@ PAGE_NUM_POS = {"bottom_center": "BOTTOM_CENTER", "bottom_right": "BOTTOM_RIGHT"
 MD_TABLE_SEP = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
 
 
+MD_CAPTION = re.compile(r"^[\[<(]?\s*(그림|도표|Figure|Fig\.)\s*[\d\-]+\s*[\]>).:]")   # 도식 바로 뒤 캡션 줄
 MD_ESC = re.compile(r"\\([!-/:-@\[-`{-~])")      # CommonMark 역슬래시 이스케이프(ASCII 문장부호)
 
 
@@ -208,9 +214,27 @@ def markdown_to_spec(md, title=None):
         raw = lines[i]
         line = raw.rstrip()
         i += 1
-        f = re.match(r"^\s*(```+|~~~+)", line)   # clean_pasted 와 같은 펜스 규칙(``` 와 ~~~)
+        f = re.match(r"^\s*(```+|~~~+)\s*(\S*)(.*)$", line)   # clean_pasted 와 같은 펜스 규칙(``` 와 ~~~)
         if f:
             mark = f.group(1)[0]
+            if in_code is None and f.group(2).lower() == "mermaid":   # 흐름도·어골도: 한글 도형으로
+                src = []
+                while i < len(lines) and not re.match(r"^\s*" + re.escape(f.group(1)[0]) + r"{3,}\s*$", lines[i]):
+                    src.append(lines[i].rstrip())
+                    i += 1
+                i += 1
+                m = {"source": src}
+                if re.search(r"\blanes\b", f.group(3)):
+                    m["lanes"] = True
+                k = i
+                while k < len(lines) and not lines[k].strip():
+                    k += 1
+                if k < len(lines) and MD_CAPTION.match(lines[k].strip()):     # 바로 뒤 '그림 1. …' 줄은 캡션
+                    m["caption"] = md_unmark(lines[k].strip())
+                    i = k + 1
+                blocks.append({"mermaid": m})
+                blank_run = 0
+                continue
             if in_code is None:
                 in_code = mark
                 continue
@@ -299,6 +323,41 @@ def markdown_to_spec(md, title=None):
     return spec
 
 
+class _ShapeBook:
+    """mermaid_hwpx 가 쓰는 gosu Book 흉내: 도형 안 글의 글자·문단 모양을 이 문서(Doc)의 목록에 올린다."""
+    C = {"ink": "#222222", "accent": "#1D4E89", "accent2": "#6587AF", "muted": "#5A6577"}
+    F = {"table": 1}                       # 도형 글은 제목 글꼴(font_idx 1, 기본 함초롬돋움)
+
+    def __init__(self, doc):
+        import mermaid_hwpx  # noqa: F401 - gosu 엔진 경로를 sys.path 에 올린다
+        import shapes
+        self.doc, self.D, self.out = doc, self, []
+        self.G = shapes.Shapes(self)
+        self.W = doc.body_w / MM
+
+    def add(self, xml):
+        self.out.append(xml)
+
+    def _next_oid(self):
+        self.doc.tbl_id += 1
+        return self.doc.tbl_id
+
+    def pp(self, align="JUSTIFY", line=150, prev=0.0, nxt=0.0, **_):
+        return self.doc.para_pr(align.lower(), 0, 0, prev * 100 / 0.3528, nxt * 100 / 0.3528, line)
+
+    def p(self, text="", pp=None, size=None, bold=False, color="#222222", font=None, **_):
+        cid = self.doc.char_pr(size or self.doc.size, bold, 1 if font else 0, False, color)
+        pid = self.pp() if pp is None else pp
+        return (f'<hp:p id="0" paraPrIDRef="{pid}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">'
+                f'<hp:run charPrIDRef="{cid}"><hp:t>{t_xml(text)}</hp:t></hp:run></hp:p>')
+
+    def p_obj(self, xml, pp=None, **_):
+        cid = self.doc.char_pr(self.doc.size, False, 0)
+        pid = self.pp(align="LEFT", line=100) if pp is None else pp
+        return (f'<hp:p id="0" paraPrIDRef="{pid}" styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">'
+                f'<hp:run charPrIDRef="{cid}">{xml}<hp:t/></hp:run></hp:p>')
+
+
 # ---------- 명세 검사 ----------
 # 생성기가 읽는 키. 모르는 키(오타)는 조용히 무시되어 서식이 빠진 문서가 나오므로 만들기 전에 막는다.
 # "_" 또는 "$"로 시작하는 키는 메모용으로 보고 넘어간다.
@@ -317,6 +376,7 @@ PARA_KEYS = RUN_KEYS | {"align", "level", "hang", "indent", "keep_with_next", "s
 TABLE_KEYS = {"rows", "widths", "header_row", "size", "align", "width_mm", "position", "heights_mm",
               "lines", "space_before", "space_after"}
 CELL_KEYS = RUN_KEYS | {"align", "colspan", "rowspan", "fill", "valign", "border"}
+MERMAID_KEYS = {"source", "layout", "lanes", "width_mm", "size", "alt", "caption"}
 HF_KEYS = RUN_KEYS | {"align"}
 
 
@@ -416,6 +476,13 @@ def validate_spec(spec):
                 problems.append(f"{where}.image: \"path\"(그림 파일 경로)가 필요합니다")
             else:
                 _unknown(img, IMAGE_KEYS, f"{where}.image", problems)
+        elif "mermaid" in b:
+            _unknown(b, {"mermaid"}, where, problems)
+            m = b["mermaid"]
+            if not isinstance(m, dict) or not (m.get("source") or m.get("layout")):
+                problems.append(f"{where}.mermaid: \"source\"(Mermaid 원문 문자열이나 줄 목록)가 필요합니다")
+            else:
+                _unknown(m, MERMAID_KEYS, f"{where}.mermaid", problems)
         elif "blank" in b:
             _unknown(b, {"blank"}, where, problems)
         elif "page_break" in b:
@@ -463,6 +530,7 @@ class Doc:
                              ((solid,) * 4, None), ((solid,) * 4, HEAD_FILL)]
         self.tbl_id = 1000000
         self.preview = []
+        self.mermaid_notes = []   # mermaid 블록마다 그린 크기·글자 크기·경고
 
     # ---------- 스타일 등록 ----------
     def char_pr(self, size, bold, font, underline=False, color="#000000"):
@@ -767,6 +835,24 @@ class Doc:
                                   "space_after": 6, "hang": False, "keep_with_next": False}))
         return out
 
+    # ---------- 흐름도·어골도(mermaid) ----------
+    def mermaid(self, m):
+        """Mermaid 원문을 고칠 수 있는 한글 도형 묶음 한 문단(과 캡션)으로. 그리기는 mermaid_hwpx.py."""
+        import mermaid_hwpx
+        book = _ShapeBook(self)
+        n = len(self.mermaid_notes) + 1
+        try:
+            info = mermaid_hwpx.render(book, m)
+        except mermaid_hwpx.MermaidError as e:
+            raise SystemExit(f"mermaid {n}번째: {e}") from None
+        self.mermaid_notes.append(info)
+        out = book.out
+        caption = m.get("caption")
+        if caption:
+            out.append(self.para({"text": caption, "align": "center", "size": max(self.size - 1, 8),
+                                  "space_after": 6, "hang": False, "keep_with_next": False}))
+        return out
+
     def sec_pr_run(self, char_pr="0"):
         m = self.m
 
@@ -857,6 +943,17 @@ class Doc:
                     pending_break = False
                 out.append(x)
                 after_table = True
+                continue
+            elif isinstance(b, dict) and "mermaid" in b:
+                if first:
+                    out.append(self.para({"text": ""}, first=True))
+                    first = False
+                x = self.mermaid(b["mermaid"])
+                if pending_break:
+                    x[0] = x[0].replace('pageBreak="0"', 'pageBreak="1"', 1)
+                    pending_break = False
+                out.extend(x)
+                after_table = False
                 continue
             elif isinstance(b, dict) and "image" in b:
                 if first:
@@ -1057,8 +1154,13 @@ def main():
         if len(problems) > 30:
             print(f"  … 외 {len(problems) - 30}건", file=sys.stderr)
         sys.exit(2)
-    Doc(spec, os.path.dirname(os.path.abspath(args[0]))).build(args[1])
+    doc = Doc(spec, os.path.dirname(os.path.abspath(args[0])))
+    doc.build(args[1])
     print(f"만들었습니다: {args[1]}")
+    for k, info in enumerate(doc.mermaid_notes, 1):
+        size = f"{info['width_mm']}×{info['height_mm']}mm, 글자 {info['font_pt']}pt"
+        print(f"mermaid {k}번째({info.get('kind')}): {size}" + (f" - {info['warning']}" if info.get("warning") else ""),
+              file=sys.stderr)
 
 
 if __name__ == "__main__":

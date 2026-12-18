@@ -78,6 +78,19 @@ Block types (one JSON object each; extra keys are passed as options):
    "caption": "[그림 1] ...", "source": "자료 출처"}
    - kind "bar"(기본, 세로 막대, 0부터) / "line"(꺾은선, ymin 가능)
 
+  Flowchart / swimlane / fishbone from Mermaid text (flowchart needs Node.js 20+; Mermaid 13.0.0)
+  {"type": "mermaid", "source": ["flowchart TD", "  A[신청 접수] --> B{요건 검토}",
+                                 "  B -->|적합| C(결재)", "  B -.->|부적합| D[반려]"],
+   "caption": "[그림 2] 처리 절차", "width_mm": 120, "size": 10, "alt": "설명"}  # 뒤 셋은 선택
+   - flowchart/graph only. Nodes [ ] ( ) ([ ]) (( )) { } {{ }} [[ ]] [/ /] >] become Hangul
+     shapes, links --> -.-> ==> <--> --o become lines, subgraph becomes a dashed box.
+   - Laid out by Mermaid, then scaled to the body width (never above 0.9x); the report's
+     "mermaid" entry gives the size and font, and a warning when the text gets below 7.5pt.
+   - "lanes": true = swimlanes: each top-level subgraph is one lane (LR: rows, TD: columns),
+     steps follow the links, loops go round inside the source lane.
+   - "ishikawa" source (fishbone, no Node needed): first line "ishikawa 결과", then indented
+     causes and deeper-indented sub-causes, as in Mermaid 13.
+
 "caption" works on every diagram/chart block: it is printed below the block as
 "[그림 n] ..." (for table and gantt it is a table caption in the engine's own place).
 
@@ -120,7 +133,7 @@ _NOT_BLOCKS = {"add", "save", "unsure", "hue", "ico", "slot", "series", "plate",
 _ART_KEYS = {"art", "scene", "fallback"}
 # Block types with their own JSON shape below (older, documented keys). Every other engine block
 # goes through _generic(), which maps JSON keys onto the method's parameter names.
-_EXPLICIT = {"cover", "toc", "chapter", "section", "sub", "para", "bullets", "note", "caption", "page_break", "page", "table", "keyvalue", "callout", "org", "swot", "roadmap", "gantt", "flow", "cards", "cycle", "pyramid", "matrix", "venn", "chevrons", "funnel", "stack", "pillars", "bars", "sheet_head", "goal", "step_head", "work_table", "thinking_frame", "passage", "question", "write_area", "colchart"}
+_EXPLICIT = {"cover", "toc", "chapter", "section", "sub", "para", "bullets", "note", "caption", "page_break", "page", "table", "keyvalue", "callout", "org", "swot", "roadmap", "gantt", "flow", "cards", "cycle", "pyramid", "matrix", "venn", "chevrons", "funnel", "stack", "pillars", "bars", "sheet_head", "goal", "step_head", "work_table", "thinking_frame", "passage", "question", "write_area", "colchart", "mermaid"}
 
 
 def parts():
@@ -190,8 +203,12 @@ def _generic(b, i, blk, names):
         b.caption(_mark(cap_after))
 
 
+MERMAID_NOTES = []      # mermaid 블록마다 그린 크기·글자 크기·경고(결과 JSON 의 "mermaid")
+
+
 def build(spec):
     from gosu import Book
+    MERMAID_NOTES.clear()
 
     theme = spec.get("theme")
     if isinstance(theme, list):
@@ -210,7 +227,7 @@ def build(spec):
             names = names or parts()
             _generic(b, i, blk, names)
             continue
-        blk = _conv(blk)
+        raw, blk = blk, _conv(blk)     # mermaid 원문은 그대로 둔다([[하위 절차]] 가 확인 표시로 바뀌지 않게)
         t = blk["type"]
         cap_after = blk.get("caption") if t not in ("table", "gantt") else None
         if t == "cover":
@@ -300,6 +317,13 @@ def build(spec):
             b.colchart(blk["labels"], blk["series"],
                        **_kw(blk, "names", "unit", "suffix", "kind", "ymin", "ymax", "h", "w", "fmt",
                               "note", "colors"))
+        elif t == "mermaid":
+            import mermaid_hwpx
+            try:
+                info = mermaid_hwpx.render(b, raw)
+            except mermaid_hwpx.MermaidError as e:
+                raise SystemExit(f"block {i} \"mermaid\": {e}") from None
+            MERMAID_NOTES.append({"block": i, **info})
         if cap_after:
             b.caption(cap_after)
     return b
@@ -332,6 +356,8 @@ def main():
         report.update(tp.fill(build_and_save, out))
     else:
         build_and_save()
+    if MERMAID_NOTES:
+        report["mermaid"] = list(MERMAID_NOTES)
     report.update({"lint": "skipped" if spec.get("lint") is False else "OK", "lint_output": ""})
     if spec.get("lint") is not False:
         lint = os.path.join(HERE, "gosu", "tools", "lint_hwpx.py")

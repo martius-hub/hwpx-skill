@@ -81,6 +81,23 @@ yoorrard/hangeul-gosu (MIT), the same project vendored under `scripts/gosu/`.
 - Terms: the document carries the 공공누리 제1유형(출처표시) mark: reuse, including modification and commercial use, with attribution to 행정안전부.
 - Local changes: only the layout is kept. Every headline, body paragraph, note, department name and table entry was replaced with `{{…}}` placeholders, the case table was cut from 10 rows to 3, and the contact officials' names and numbers are separate `{{책임자 성명}}`, `{{책임자 전화}}`, `{{담당자 성명}}`, `{{담당자 전화}}` keys. The 행정안전부 symbol, the government slogan logo and the two footer marks (`BinData/image1`–`image4`), which 공공누리 does not license, were replaced with blank grey images, and the picture captions naming the original files were replaced with generic alt text (기관 로고, 정부 슬로건, 대한민국 정책브리핑 바로가기, 공공누리 제1유형 표시).
 
+## mermaid-js/mermaid
+
+- Source: https://github.com/mermaid-js/mermaid
+- Version: 13.0.0 (npm `@mermaid-js/mermaid-base`, `@mermaid-js/diagram-flowchart`, `@mermaid-js/core`, `@mermaid-js/shared`, all 13.0.0)
+- License: MIT
+- Copyright notice: Copyright (c) 2014 - 2026 Knut Sveidqvist
+- Retained license text: [`scripts/vendor/mermaid/LICENSE`](scripts/vendor/mermaid/LICENSE)
+
+`scripts/vendor/mermaid/mermaid-flowchart.mjs` bundles the four packages unchanged
+with esbuild (one minified ESM file, legal comments kept at the end). It lays out
+flowcharts for `scripts/mermaid_layout.mjs` (`hwpx_diagrams.py`'s `mermaid` block);
+the drawing itself is done in `scripts/mermaid_hwpx.py` with Hangul shapes. The
+third-party notices shipped in `@mermaid-js/core` (for example the port of
+@braintree/sanitize-url, MIT) are kept unchanged in
+`scripts/vendor/mermaid/THIRD_PARTY_NOTICES-core`. Build steps:
+`scripts/vendor/mermaid/README.md`.
+
 ## edwardkim/rhwp
 
 - Source: https://github.com/edwardkim/rhwp

@@ -21,7 +21,7 @@ python-hwpx==7.3.1  # make_hwpx.py의 서식 ID가 이 버전 Skeleton으로 검
 #   변환·내보내기  export_md, difftext, render_hwpx(Node.js 18+ 필요, 아래)
 #
 # 설치하지 않는 선택 의존성:
-#   Node.js 18+  render_hwpx.py(rhwp), convert_hwp.py의 rhwp 엔진
+#   Node.js 18+  render_hwpx.py(rhwp), convert_hwp.py의 rhwp 엔진. hwpx_diagrams.py의 mermaid 블록은 Node.js 20+
 #   qrcode  hwpx_diagrams.py의 qr 블록
 #   PyMuPDF  pdftoppm이 없을 때 렌더 PDF → PNG, 한컴 렌더의 --highlight
 #   pywin32 + 한컴 한글(Windows)  render_hwpx.py·convert_hwp.py의 한컴 엔진

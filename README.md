@@ -121,7 +121,7 @@ cd hwpx-skill
 git sparse-checkout set --no-cone '/*' '!/scripts/vendor/' '!/examples/previews/'
 ```
 
-문서 만들기·채우기·점검은 그대로 돈다. rhwp 렌더(`render_hwpx.py`)나 rhwp 변환이 필요해지면 그때 받는다(무결성은 git이 확인한다).
+문서 만들기·채우기·점검은 그대로 돈다. rhwp 렌더(`render_hwpx.py`)나 rhwp 변환, 도식의 `mermaid` 블록(`scripts/vendor/mermaid`)이 필요해지면 그때 받는다(무결성은 git이 확인한다).
 
 ```sh
 git sparse-checkout add scripts/vendor
@@ -149,6 +149,7 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 | 한컴 한글(Windows), Node.js 18+, python-hwpx 중 하나 | `.hwp` 변환(`convert_hwp.py`) |
 | python-hwpx | `hwp2hwpx.py` |
 | Node.js 18+ | rhwp 페이지 렌더(`scripts/vendor/rhwp`) |
+| Node.js 20+ | 도식의 Mermaid 흐름도·담당 띠 배치(`hwpx_diagrams.py`의 `mermaid` 블록, Markdown ` ```mermaid ` 펜스, `scripts/vendor/mermaid`). 어골도는 필요 없음 |
 | Chromium(또는 `HWPX_CHROME`) + `pdftoppm`(Poppler) 또는 PyMuPDF | 렌더 PDF와 쪽별 PNG |
 | resvg-py, fonttools | Chromium이 없을 때 쪽 SVG → PNG |
 
@@ -270,7 +271,8 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `like_hwpx.py` | 예시 문서 모양 그대로 새 문서 |
 | `pack_hwpx.py` | 기관 서식 팩: 문서 여러 편의 다수 모양으로 견본·작성 요령을 묶고(.kpack) 그 모양으로 새 문서 |
 | `build_hwpx.py` | 템플릿 + XML 오버라이드로 문서 조립(본문 없는 서식 폴더는 빈 문서를 만들지 않고 멈춤) |
-| `hwpx_diagrams.py` | 도식·그래프 문서 생성(명시 요청 시에만). 엔진 블록 118개(`--parts`), 차례 쪽 번호 채우기(`--toc-pages`) |
+| `hwpx_diagrams.py` | 도식·그래프 문서 생성(명시 요청 시에만). 엔진 블록 118개(`--parts`), 차례 쪽 번호 채우기(`--toc-pages`), Mermaid 흐름도·담당 띠(스윔레인)·어골도를 한글 도형으로(`mermaid` 블록, 흐름도는 Node.js 20+) |
+| `mermaid_layout.mjs`·`mermaid_hwpx.py` | `mermaid` 블록의 배치(Mermaid 13.0.0, `scripts/vendor/mermaid`), 담당 띠 배치·어골도 읽기, 한글 도형 그리기(`make_hwpx_blocks.py`의 ` ```mermaid ` 펜스도) |
 | `typeset.py` | 새로 만든 문서의 선택 자동 조판(짧은 끝 줄은 자간을 조금 줄이거나 늘려 맞춤) |
 | `gonmun.py` · `yoyak.py` · `geomto.py` · `build_problem_answer_sheet.py` | 양식별 문서 생성기 |
 
@@ -357,7 +359,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 
 </details>
 
-테스트는 `python -m unittest discover -s tests`. Node가 있으면 서식 예시 15종의 렌더 쪽 수도 고정해 본다. SKILL.md의 라우팅 표를 고쳤으면 [라우팅 평가 세트](evals/routing.md)의 요청 20개로 고른 도구·옵션을 확인한다.
+테스트는 `python -m unittest discover -s tests`. Node가 있으면 서식 예시 15종의 렌더 쪽 수도 고정해 본다. SKILL.md의 라우팅 표를 고쳤으면 [라우팅 평가 세트](evals/routing.md)의 요청 24개로 고른 도구·옵션을 확인한다.
 
 ## 라이선스·출처
 
@@ -371,6 +373,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | claw-hwp(kordoc을 거쳐) | MIT | `seal_hwpx.py`의 도장 그림 속성 조합 |
 | [python-hwpx](https://github.com/airmang/python-hwpx) 7.3.1 | Apache-2.0 | `assets/Skeleton.hwpx` |
 | [rhwp](https://github.com/edwardkim/rhwp) | MIT | `scripts/vendor/rhwp/`(0.9.2 WASM), `templates/standard-forms/` |
+| [Mermaid](https://github.com/mermaid-js/mermaid) 13.0.0 | MIT | `scripts/vendor/mermaid/`(흐름도 배치 번들, 바꾸지 않음) |
 | 행정안전부 보도자료 | 공공누리 제1유형 | `templates/press-release.hwpx`(모양만) |
 | RHWP Public Batang · Pretendard · 나눔명조 Bold · RHWP Old Hangul | OFL-1.1 | `scripts/vendor/fonts/` |
 
