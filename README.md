@@ -69,6 +69,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 도장 놓기 | `seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png` |
 | 그림 목록·바꾸기 | `image_hwpx.py list 문서.hwpx` |
 | 글꼴 바꾼 사본 | `replace_font.py 문서.hwpx 결과.hwpx --hangul-only` 또는 `--map "휴먼명조=함초롬바탕"` (`--list`로 쓰인 글꼴 보기) |
+| 받은 문서의 긴 표를 쪽에서 나뉘게 | `table_flow_hwpx.py 문서.hwpx 결과.hwpx --tables S0.T6` 또는 `--long` (`--list`로 표 높이 보기) |
 | 개인정보 가린 사본 | `redact_hwpx.py 문서.hwpx 가린본.hwpx [--names] [--strip-exif]` (`--dry-run`으로 미리 보기, 사진 정보만 지우려면 `--exif-only`) |
 | 점검 지적 메모 검토본 | `memo_hwpx.py 문서.hwpx 검토본.hwpx --lint` |
 
@@ -81,6 +82,8 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 예시 값·작년 문구 남음 | `residue_check.py 결과.hwpx [--forbid "작년 행사명"]` |
 | 검증(따로) | `verify_hwpx.py 결과.hwpx` 후 `check_hwpx.py 결과.hwpx [원본.hwpx]` |
 | 구조 검증·마무리 | `validate.py 결과.hwpx` / `finalize_hwpx.py 결과.hwpx --strip-linesegarray --layout` |
+| 빠진 구성 파일 보정(kordoc 출력 등) | `finalize_hwpx.py 받은.hwpx --repair-package -o 보정.hwpx [--title …] [--summary …] [--keywords …]` |
+| 날짜 표기 한 번에 고치기 | `gonmun_lint.py --hwpx 문서.hwpx --fix 결과.hwpx` (`'25.12.31.`·`2014.07.10.`·날짜 사이 `~`) |
 | 점검 스위트 | `hwpx_check.py 결과.hwpx [--letter] [--only structure,numbers,privacy,official]` |
 | 공문서 검수 | `gonmun_lint.py --hwpx 결과.hwpx` |
 | 보고서 문체·윤문·구성 | `munche_lint.py 원고.md` / `slop_lint.py 원고.md` / `logic_lint.py 원고.md` (`.hwpx`도 받음) |
@@ -135,7 +138,7 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 
 - **렌더**: `render_hwpx.py`는 `pywin32`와 한컴 한글이 있으면 한컴 COM으로 실제 렌더링하고, 없으면 rhwp WASM으로 넘어간다(`--engine auto`, 기본값). 넘어간 이유는 `render.json`의 `hancom_unavailable`에 남는다. `--engine hancom`으로 고르면 넘어가지 않고 실패로 알린다.
 - **변환**: 구형 `.hwp`는 한컴 한글이 있으면 `convert_hwp.py`가 한컴 COM(`scripts/convert_hwp_hancom.ps1`)으로 바꾼다.
-- **콘솔 인코딩**: 검증·점검·채우기 도구(`verify_hwpx.py`, `check_hwpx.py`, `hwpx_check.py`, `validate.py`, `gonmun_lint.py`, `slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`, `map_preflight.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`, `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `patch_hwpx.py`, `integrity.py`, `difftext.py`, `export_md.py`, `drift_check.py`, `source_check.py`, `residue_check.py`, `layout_lint.py`, `replace_font.py` 등 거의 모든 도구)는 화면 출력을 UTF-8로 바꾸므로 콘솔이 cp949여도 `PYTHONUTF8=1` 없이 돈다.
+- **콘솔 인코딩**: 검증·점검·채우기 도구(`verify_hwpx.py`, `check_hwpx.py`, `hwpx_check.py`, `validate.py`, `gonmun_lint.py`, `slop_lint.py`, `logic_lint.py`, `budget_lint.py`, `number_lint.py`, `map_preflight.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`, `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `patch_hwpx.py`, `integrity.py`, `difftext.py`, `export_md.py`, `drift_check.py`, `source_check.py`, `residue_check.py`, `layout_lint.py`, `replace_font.py`, `table_flow_hwpx.py` 등 거의 모든 도구)는 화면 출력을 UTF-8로 바꾸므로 콘솔이 cp949여도 `PYTHONUTF8=1` 없이 돈다.
 - **긴 경로**: 깊은 폴더(폴더 경로 약 160자 이상)에 받으면 파일 경로가 260자를 넘어 `Filename too long`으로 clone이 실패한다. `C:\work`처럼 짧은 경로에 받거나 `git -c core.longpaths=true clone --depth 1 ...`로 받는다(저장소 안 파일 경로는 가장 긴 것이 `scripts/vendor/` 아래 98자다. 가벼운 클론이면 그 밖에서 가장 긴 것).
 
 ## 의존성
@@ -144,7 +147,7 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 
 | 필요한 것 | 쓰는 곳 |
 |---|---|
-| (없음, 표준 라이브러리만) | `qa_hwpx.py`를 비롯한 점검·검수기(`drift_check.py`, `source_check.py`, `residue_check.py`, `layout_lint.py` 포함), `replace_font.py`, `make_hwpx_blocks.py`, `fill_cells_hwpx.py`·`fill_fields_hwpx.py`, 편집 도구(`para`·`patch`·`redact`·`memo`·`seal`·`image`), `export_md.py` 등 |
+| (없음, 표준 라이브러리만) | `qa_hwpx.py`를 비롯한 점검·검수기(`drift_check.py`, `source_check.py`, `residue_check.py`, `layout_lint.py` 포함), `replace_font.py`, `table_flow_hwpx.py`, `make_hwpx_blocks.py`, `fill_cells_hwpx.py`·`fill_fields_hwpx.py`, 편집 도구(`para`·`patch`·`redact`·`memo`·`seal`·`image`), `export_md.py` 등 |
 | lxml | `fill_hwpx.py`, `make_hwpx.py`, `build_hwpx.py`·`gonmun.py`, `like_hwpx.py`, `pack_hwpx.py`, `validate.py`, `finalize_hwpx.py`, `typeset.py`, `convert_hwp.py` |
 | Pillow (아이콘·그림을 쓰면 resvg-py도) | 도식(`hwpx_diagrams.py`) |
 | Pillow | 그림 양식 재현(`image_form.py`), 예시 미리보기 다시 만들기(`examples/make_previews.py`) |
@@ -297,6 +300,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `seal_hwpx.py` | "(인)" 자리에 도장·서명 그림을 글 앞 개체로 놓기(표·쪽이 늘지 않음) |
 | `image_hwpx.py` | 문서 안 그림 목록·바꾸기(틀 유지, 원본 크기·자르기 맞춤) |
 | `replace_font.py` | 글꼴을 이름으로 바꾼 사본(header.xml만 고침, `--hangul-only`로 한컴 전용 글꼴을 함초롬 계열로) |
+| `table_flow_hwpx.py` | 받은 문서의 글자처럼 취급 표를 흐름 표로(쪽에서 나뉨·머리 행 반복, 고른 표만, 표 글자·서식 그대로) |
 | `fix_namespaces.py` | 템플릿 XML 네임스페이스 접두어 정규화(ns0 → hp 등) |
 
 **검증·검수**
@@ -312,7 +316,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `source_check.py` | 계획서 원고의 REF·D 근거 번호를 근거 기록과 맞추고, 보낼 원고에서 표시를 지움 |
 | `integrity.py` | 고친 결과를 원본과 견주는 저장 무결성 검사(채우기·편집 도구가 저장 직후 호출) |
 | `validate.py` | HWPX 구조 검증(선택: 레이아웃·한컴 검사) |
-| `finalize_hwpx.py` | 생성·치환 후 최종 품질 점검(구조/레이아웃/표기) |
+| `finalize_hwpx.py` | 생성·치환 후 최종 품질 점검(구조/레이아웃/표기), `--repair-package`로 빠진 구성 파일·문서 정보 보정 |
 | `hwpx_check.py` | 점검 스위트(구조/수치/개인정보/공문서 표기) |
 | `gonmun_lint.py` | 공문서 작성법 자동 검수(2025 행정업무운영 편람 기준, 요일·금액 한글 병기·맞춤법, 옛 규정 이름, 문서요지·키워드, 개인정보 동의서 고지 4항목) |
 | `munche_lint.py` | 개조식 보고서 원고 문체 검수(마크다운 목록과 □ ○ ❍ ⇒ 부호 줄을 함께 읽고, 따옴표·괄호 안과 코드 펜스는 빼고, 부호 줄로 된 `>` 성과 요약 상자는 리드문 규칙 밖) |

@@ -11,7 +11,7 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,layout,numb
 ```
 
 - `structure`: 표 안의 표, 좁은 칸, 칸보다 넓은 그림, 도형 밖으로 넘치는 글, 겹친 도형(.hwpx만)
-- `layout`(`layout_lint.py`, 표준 라이브러리만): 세로로 3행 이상 합쳤거나 합친 칸이 1/3을 넘는 표, 빈 문단 5개 이상 연속, 한컴 한글에만 딸린 글꼴(한양·휴먼·신명·HCI·`#`·`-`로 시작하는 글꼴 등, 다른 프로그램에서 다른 글꼴로 바뀜), 본문 높이를 넘는데 제목 줄 반복이 꺼진 표. 병합 점유율은 `sum(행폭×열폭−1)/(행×열)`. 모두 힌트이며 구조 점검 통과·실패에 영향이 없다. 결과의 `address`는 `fill_cells_hwpx.py inspect`와 같은 주소(`S0.T2`, `S0.P12`). 따로 돌릴 때 `python3 scripts/layout_lint.py FILE.hwpx [--json]`
+- `layout`(`layout_lint.py`, 표준 라이브러리만): 세로로 3행 이상 합쳤거나 합친 칸이 1/3을 넘는 표, 빈 문단 5개 이상 연속, 한컴 한글에만 딸린 글꼴(한양·휴먼·신명·HCI·`#`·`-`로 시작하는 글꼴 등, 다른 프로그램에서 다른 글꼴로 바뀜), 본문 높이를 넘는데 제목 줄 반복이 꺼진 표, 본문 높이를 넘는 글자처럼 취급 표(`inline_table_too_tall`: 쪽에서 나뉘지 않아 아래 행이 잘린다. 결과의 `fix`가 `table_flow_hwpx.py --tables 주소`). 병합 점유율은 `sum(행폭×열폭−1)/(행×열)`. 모두 힌트이며 구조 점검 통과·실패에 영향이 없다. 결과의 `address`는 `fill_cells_hwpx.py inspect`와 같은 주소(`S0.T2`, `S0.P12`). 따로 돌릴 때 `python3 scripts/layout_lint.py FILE.hwpx [--json]`
 - `numbers`: 인원·비율 짝 대조, 표 합계 대조, 채우지 않은 자리(○○, [확인])
 - `privacy`: 주민·외국인등록번호 꼴(생년월일 검증), 전화번호(+82 포함), 전자우편, 카드번호(Luhn), 계좌번호(계좌·은행 이름표 옆), 여권·운전면허·사업자등록번호, 학년·반과 함께 적힌 이름, 생년월일, 주소, 사진의 GPS 정보. 주민번호·카드번호는 반드시 지움(exit 1), 나머지는 살펴봄
 - `official`: 항목 기호 차례, 날짜·시간 표기. `--letter`를 붙이면 공문 꼴 문서의 금액 한글 병기·붙임·끝. 표시도 본다
@@ -110,7 +110,16 @@ python3 scripts/drift_check.py 채운양식.hwpx --origin 원본양식.hwpx [--m
 python3 scripts/fix_namespaces.py 결과.hwpx                          # ns0 프리픽스 → hh/hp 표준 프리픽스
 python3 scripts/finalize_hwpx.py 결과.hwpx --strip-linesegarray --layout  # 줄배치 캐시 제거 + 레이아웃 위험 점검
 python3 scripts/validate.py 결과.hwpx                                # 구조 검사(verify_hwpx보다 상세)
+python3 scripts/finalize_hwpx.py 받은.hwpx --repair-package -o 보정.hwpx [--title 제목] [--summary 요지] [--keywords 가,나]
 ```
+
+**패키지 구성 파일 보정(`--repair-package`)**
+
+- kordoc 같은 다른 도구가 만든 `.hwpx`에는 `version.xml`·`settings.xml`·`META-INF/manifest.xml`이 없거나, `content.hpf`에 settings 항목과 문서 정보(제목·설명·키워드)가 없기도 하다. `check_hwpx.py`(`qa_hwpx.py`)는 `version.xml`이 없으면 `필수 파일 없음: version.xml`로 실패한다.
+- `--repair-package`는 `version.xml`·`settings.xml`·`META-INF/container.xml`·`META-INF/manifest.xml` 가운데 없는 것을 `make_hwpx_blocks.py`와 같은 값(`hwpx_common.PACKAGE_STUBS`, `appVersion="12, 0, 0, 0"`)으로 채운다. `content.hpf`에는 빠진 settings 항목과 제목·설명·키워드 자리를 더하고, `--title`·`--summary`·`--keywords`를 준 것만 그 값으로 쓴다.
+- 이미 있는 파일은 바이트 그대로 둔다(있던 `version.xml`의 다른 `appVersion`도). 원본은 덮어쓰지 않으므로 `-o`가 꼭 필요하다. `--strip-linesegarray`와 함께 주면 보정본에서 캐시를 지운다.
+- 결과의 `actions[].repair_package`에 더한 파일(`added`)·`content.hpf` 변경(`content_hpf`)·`app_version`이 나온다. 문서요지·키워드가 아직 비었으면 `notes`에 안내가 붙는다(`qa_hwpx.py --official`의 `DOC_SUMMARY_MISSING`·`DOC_KEYWORD_MISSING`).
+- **쪽 수가 바뀔 수 있다.** rhwp는 `version.xml`의 `appVersion`으로 조판 프로필을 고른다. 같은 문서가 `version.xml` 없음·appVersion 10에서 97쪽, 12·13에서 108쪽으로 나온 일이 있다. 보정본으로 다시 렌더해 쪽 수를 확인한다([rhwp 호환성](rhwp-compatibility.md#versionxml의-appversion과-쪽-수)).
 
 python-hwpx로 만든 파일은 한글 뷰어에서 빈 페이지로 보일 수 있으니 fix_namespaces.py를 거친다. XML을 직접 고친 뒤에는 finalize_hwpx.py로 줄 배치 캐시(hp:linesegarray)를 지워 한컴 손상 경고를 피한다. `fill_hwpx.py`·`fill_cells_hwpx.py`는 바꾼 문단의 캐시를 스스로 지우므로 그 결과에는 따로 할 필요가 없다.
 
@@ -123,8 +132,23 @@ python3 scripts/gonmun_lint.py --hwpx 문서.hwpx     # 날짜·시간·금액·
                                                     # + 옛 규정 이름(OLD_LAW_NAME), 개인정보 동의서 고지 4항목
                                                     #   (CONSENT_NOTICE_MISSING), 문서 정보의 문서요지·키워드
                                                     #   (DOC_SUMMARY_MISSING·DOC_KEYWORD_MISSING, --hwpx 일 때만)
+python3 scripts/gonmun_lint.py --hwpx 문서.hwpx --fix 결과.hwpx   # 날짜 표기만 고친 사본 + drift_check 결과
 python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·피동 등) 검문 (.hwpx 도 받는다)
 ```
+
+**금액 '금' 규칙(`MONEY_GEUM_SP`·`MONEY_NO_HANGUL`)**: '금' 바로 앞이 한글이면 계정·낱말 이름(정기적금·외상매출금·미수금·예수금·선급금)이라 금액 표기로 보지 않는다. 단독 `금 13,500원`과 `일금 5,000원`만 잡는다.
+
+**날짜 표기 자동 수정(`--fix 결과.hwpx`, `--hwpx`와 함께)**: 아래 넷만 `hp:t` 글자 안에서 바꾼 사본을 쓴다. 다른 지적은 고치지 않으니 결과를 다시 검수한다.
+
+| 원문 | 고친 꼴 | 규칙 |
+|---|---|---|
+| `'25.12.31.` | `2025. 12. 31.` | `DATE_2DIGIT_YR`(탭·점선 뒤 일정 줄은 그대로). 2자리 연도는 올해+10년까지 20xx, 넘으면 19xx |
+| `'23.7월` | `2023년 7월` | 2자리 연도 + 월 |
+| `2014.07.10.` | `2014. 7. 10.` | `DATE_NO_SPACE`·`DATE_ZERO_PAD`(법령 연혁 `<개정 2014.07.10.>`은 그대로). 끝 마침표가 없으면 붙인다(뒤가 차·회·번·호·기면 빼고) |
+| 날짜·시각 사이 `~`·`～` | `∼`(앞뒤 띄움 없이) | `TILDE_SPACE`. `1~2명` 같은 수 범위·빈 날짜 칸 `( 년 월 일 ~ 년 월 일)`은 그대로 |
+
+- 결과 JSON: `fixes`(`address`·`before`·`after`, 주소는 `fill_cells_hwpx.py inspect`와 같은 꼴), `drift`(`drift_check.py` 결과의 `ok`·`grown`·`total_added_mm`·`page_spill`). 날짜가 길어져 좁은 열에서 두 줄로 꺾이면 `drift.grown`에 그 칸이 나오고 `drift_hint`가 붙는다. `qa_hwpx.py 결과.hwpx --render out/`으로 보고 열 너비를 넓힌다.
+- 바꾼 문단의 줄 배치 캐시를 지우고 미리보기를 새로 만든다. 저장 뒤 무결성 검사(글만 바뀌었는지)를 한다. 한 날짜가 여러 run(글자 모양 조각)에 나뉘어 있으면 고치지 못하고 검수에 그대로 남는다.
 
 `munche_lint.py`는 마크다운 목록(`-` 들여쓰기)과 개조식 부호를 둘 다 줄 종류로 읽는다: `□` 소제목(종결·길이 규칙 밖), `○ ❍ ◦ ㅇ` 항목, `⇒ => ➡ →` 결론, `※` 참고, `>` 리드문. 따옴표·괄호 안은 원문 인용으로 보고 종결·대조·물음표 판정에서 빼고, 코드 펜스 안은 검사하지 않는다. 줄마다 부호로 시작하는 `>` 묶음은 성과 요약 상자로 보고 리드문 규칙을 걸지 않으며, 리드문 종결은 `~하고자 함.` 외에 결과·착수 보고의 `~보고드림`·`~보고함`도 받는다.
 

@@ -54,6 +54,16 @@ kordoc(MIT, chrisryugj/kordoc) src/hwpx/gongmun-lint.ts 에서 옮겨 보탠 규
     DOC_SUMMARY_MISSING  문서 정보 '설명'(문서요지)이 비었음
     DOC_KEYWORD_MISSING  문서 정보 '키워드'가 비었음
 표 줄(Markdown `|` 행, .hwpx 표 칸)은 서식 라벨이 많아 쌍점·천원·하이픈 날짜·공공언어 규칙에서 뺀다.
+
+날짜 표기 자동 수정(--hwpx 문서.hwpx --fix 결과.hwpx): 아래 넷만 hp:t 글자 안에서 바꾼 사본을 쓴다.
+    '25.12.31.  → 2025. 12. 31.     (2자리 연도, DATE_2DIGIT_YR. 탭·점선 뒤 일정 줄은 그대로)
+    '23.7월     → 2023년 7월
+    2014.07.10. → 2014. 7. 10.      (온점 뒤 띄움·0 패딩, DATE_NO_SPACE·DATE_ZERO_PAD. 법령 연혁 <개정 …>은 그대로)
+    날짜·시각 사이 ~ → ∼ (앞뒤 띄움 없이: 2025. 3. 2.∼3. 6., 09:00∼18:00)
+  2자리 연도는 올해+10년까지 20xx, 그보다 크면 19xx 로 읽는다. 한 날짜가 여러 run 에 나뉘어 있으면 못 고친다.
+  바꾼 문단은 줄 배치 캐시를 지우고, 결과에 바꾼 곳(fixes: address·before·after)과 drift_check 결과(drift:
+  줄이 늘어난 칸·쪽 밀림)를 함께 낸다. 날짜가 길어져 좁은 열에서 두 줄로 꺾이면 drift.grown 에 나온다.
+  원본은 덮어쓰지 않는다. 다른 지적은 고치지 않으니 결과를 다시 검수한다.
 """
 import argparse
 import calendar
@@ -287,13 +297,14 @@ rule("TIME_COLON_SP", "error", r"\b\d{1,2}\s+:\s*\d{2}\b|\b\d{1,2}:\s+\d{2}\b",
 # 쉼표 묶음 뒤 천원(359,600천원)·표 칸·산출근거 곱셈 줄의 천원은 예산서 단위 표기다
 rule("MONEY_CHEONWON", "error", r"(?<![\d,])\d+\s*천\s*원",
      "금액은 '천원'으로 줄이지 않고 아라비아 숫자로", "예) 345,000원", check=not_calc_line, skip_table=True)
-rule("MONEY_GEUM_SP", "warning", r"금\s+\d",
+# '금' 앞이 한글이면 계정·낱말 이름(정기적금·외상매출금·미수금·예수금·선급금)이다. '일금'만 금액 표기로 본다
+rule("MONEY_GEUM_SP", "warning", r"(?<![가-힣])(?:일)?금\s+\d",
      "'금'과 숫자 사이는 붙여 쓰는 것이 원칙", "예) 금113,560원")
 rule("MONEY_HANGUL_MISMATCH", "error",
      r"금\s?(\d[\d,]*)원\s*[(（]\s*(?:금\s*)?([일이삼사오육칠팔구십백천만억조영]+(?:\s+[일이삼사오육칠팔구십백천만억조영]+)*)"
      r"(?:\s*원)?\s*[)）]",
      "병기한 한글 금액이 숫자와 다름", check=money_hangul_check)
-rule("MONEY_NO_HANGUL", "warning", r"금\d[\d,]*원(?!\s*[(（])",
+rule("MONEY_NO_HANGUL", "warning", r"(?<![가-힣])(?:일)?금\d[\d,]*원(?!\s*[(（])",
      "금액은 숫자 다음 괄호 안에 한글 병기", "예) 금113,560원(금일십일만삼천오백육십원)",
      check=money_no_hangul_suggest)
 # 붙임/끝 -------------------------------------------------------------
@@ -446,13 +457,133 @@ def doc_info_findings(hwpx_path):
     return out
 
 
+# ---- 날짜 표기 자동 수정(--fix) ----------------------------------------------------------
+_YY_DATE = re.compile(r"(?<![\d\w])['’](\d{2})\.\s*(\d{1,2})\.\s*(\d{1,2})(\.?)")
+_YY_MONTH = re.compile(r"(?<![\d\w])['’](\d{2})\.\s*(\d{1,2})\s*월")
+_FULL_DATE = re.compile(r"(?<![\d.])((?:19|20)\d{2})\.\s*(\d{1,2})\.\s*(\d{1,2})(\.?)(?!\.?\d)")
+_DATE_TILDE = re.compile(r"(\d\.|\d:\d\d|\([월화수목금토일]\))([ \t]*[~～∼][ \t]*)"
+                         r"(?=\d{1,4}\.\s*\d|\d{1,2}:\d{2}|['’]\d{2}\.)")
+
+
+def _century(yy):
+    import datetime
+    y = 2000 + int(yy)
+    return y if y <= datetime.date.today().year + 10 else y - 100
+
+
+def _end_dot(text, end, had_dot):
+    """날짜 끝 마침표: 있던 것은 두고, 없으면 뒤가 숫자·온점·차·회·번·호·기가 아닐 때만 붙인다."""
+    if had_dot:
+        return "."
+    return "" if re.match(r"\s*[.\d]|[차회번호기]", text[end:]) else "."
+
+
+def fix_dates(text):
+    """한 글 조각의 날짜 표기를 고친다. (고친 글, [(전, 후)])."""
+    fixes = []
+
+    def sub(rx, make, check=None):
+        nonlocal text
+        out, last = [], 0
+        for m in rx.finditer(text):
+            if check is not None and check(m, text) is None:
+                continue
+            new = make(m)
+            if new != m.group(0):
+                fixes.append((m.group(0), new))
+                out.append(text[last:m.start()] + new)
+                last = m.end()
+        text = "".join(out) + text[last:]
+
+    sub(_YY_MONTH, lambda m: f"{_century(m.group(1))}년 {int(m.group(2))}월", not_schedule_year)
+    sub(_YY_DATE, lambda m: f"{_century(m.group(1))}. {int(m.group(2))}. {int(m.group(3))}"
+        + _end_dot(text, m.end(), m.group(4)), not_schedule_year)
+    sub(_FULL_DATE, lambda m: f"{m.group(1)}. {int(m.group(2))}. {int(m.group(3))}"
+        + _end_dot(text, m.end(), m.group(4)), not_law_history)
+    sub(_DATE_TILDE, lambda m: m.group(1) + "∼")
+    return text, fixes
+
+
+def fix_hwpx(src, out):
+    """날짜 표기를 고친 사본을 out 에 쓴다. {"output", "fixes", "drift"}."""
+    import os
+    from fill_cells_hwpx import walk
+    from hwpx_edit import Package, Q, drop_lineseg
+    if os.path.realpath(src) == os.path.realpath(out):
+        sys.exit("원본은 덮어쓰지 않습니다. --fix 에 다른 파일 이름을 주세요.")
+    pkg = Package(src)
+    fixes = []
+    for si, name in enumerate(pkg.sections()):
+        root = pkg.tree(name)
+        entries = []
+        walk(root, f"S{si}", entries)
+        where = {}
+        for addr, node in entries:
+            for p in (node if isinstance(node, list) else [node]):
+                where.setdefault(p, addr)
+        parents = {c: par for par in root.iter() for c in par}
+        changed_ps = set()
+        for t in list(root.iter(Q("t"))):
+            pieces = [(t, "text")] + [(ch, "tail") for ch in t]
+            local = []
+            for el, attr in pieces:
+                value = getattr(el, attr)
+                if not value:
+                    continue
+                new, found = fix_dates(value)
+                if found:
+                    setattr(el, attr, new)
+                    local += found
+            if not local:
+                continue
+            node = parents.get(t)
+            while node is not None and node not in where:
+                node = parents.get(node)
+            p = parents.get(t)
+            while p is not None and p.tag != Q("p"):
+                p = parents.get(p)
+            if p is not None:
+                changed_ps.add(p)
+            addr = where.get(node, f"S{si}")
+            fixes += [{"address": addr, "before": a, "after": b} for a, b in local]
+        if changed_ps:
+            for p in changed_ps:
+                drop_lineseg(p)
+            pkg.touch(name)
+            pkg.text_only.add(name)
+    pkg.text_attrs = False
+    report = {"output": os.path.abspath(out), "saved": False, "fixes": fixes}
+    if fixes:
+        pkg.save(out)
+        report["saved"] = True
+        try:
+            import drift_check
+            drift = drift_check.compare(src, out)
+            report["drift"] = {k: drift.get(k) for k in ("ok", "grown", "total_added_mm", "page_spill")}
+            if drift.get("grown"):
+                report["drift_hint"] = ("날짜가 길어져 줄이 늘어난 칸·문단이 있습니다(drift.grown). 좁은 열이면 "
+                                        "qa_hwpx.py 결과.hwpx --render out/ 으로 보고 열 너비를 넓히세요.")
+        except Exception as e:      # 어림 도구가 못 읽는 문서여도 수정본은 그대로 낸다
+            report["drift"] = {"error": f"{type(e).__name__}: {e}"}
+    pkg.close()
+    return report
+
+
 def main():
     ap = argparse.ArgumentParser(description="공문서 작성법 자동 검수기(2025 편람)")
     ap.add_argument("--hwpx", help=".hwpx 파일에서 본문 추출 후 검수")
     ap.add_argument("--file", help="텍스트 파일 검수")
     ap.add_argument("--format", choices=["json", "text"], default="json")
     ap.add_argument("--json", action="store_true", help="--format json 과 같다(다른 검수기와 맞춤)")
+    ap.add_argument("--fix", metavar="결과.hwpx",
+                    help="--hwpx 와 함께: 날짜 표기('25.12.31.·'23.7월·2014.07.10.·날짜 사이 ~)를 고친 사본을 쓴다")
     args = ap.parse_args()
+    if args.fix:
+        if not args.hwpx:
+            ap.error("--fix 는 --hwpx 와 함께 씁니다")
+        report = fix_hwpx(args.hwpx, args.fix)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        sys.exit(0)
     if args.json:
         args.format = "json"
 

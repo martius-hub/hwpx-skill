@@ -10,6 +10,8 @@
   hangul_only_font   한컴 한글에만 딸린 글꼴(한양·휴먼·신명·HCI·#·- 로 시작하는 글꼴 등)을 쓴 글자.
                      한글이 없는 PC·뷰어·변환기에서 다른 글꼴로 바뀌어 줄과 쪽이 달라진다
   repeat_header      쪽을 넘길 만큼 긴 표에 '제목 줄 반복'이 꺼져 있음(다음 쪽에서 열 이름이 안 보인다)
+  inline_table_too_tall  글자처럼 취급(treatAsChar="1")한 표의 높이(hp:sz)가 본문 높이를 넘음. 쪽에서 나뉘지
+                     않아 아래 행이 잘린다. table_flow_hwpx.py --tables 주소 로 흐름 표로 바꾼다
 
 --ai-friendly: 행정안전부 「인공지능(AI) 친화적 문서 작성 가이드라인」 핵심 원칙(2026. 8. 24. 보도자료,
   혁신행정담당관)에 맞춰 보고서를 본다. 원칙 ① 표·그림 데이터의 구조 명확화(상단 제목·번호, 셀은 단순하게
@@ -173,6 +175,14 @@ def check_tables(sec, out, ai):
                 "반복이 꺼져 있다(표 속성 → 여러 쪽 지원 → 제목 줄 자동 반복)"
                 + ("; 글자처럼 취급한 표라 쪽에서 나뉘지도 않는다" if inline else ""),
                 height_mm=round(height / MM), body_mm=round(body / MM))
+        pos = tbl.find(HP + "pos")
+        if body and height > body and pos is not None and pos.get("treatAsChar") == "1" and not sec.nested(tbl):
+            add(out, "inline_table_too_tall", "check", address,
+                f"표 {address}: 글자처럼 취급한 표인데 높이 약 {height / MM:.0f}mm로 본문 높이({body / MM:.0f}mm)를 "
+                f"넘는다. 쪽에서 나뉘지 않아 아래 약 {(height - body) / MM:.0f}mm가 잘린다. "
+                f"table_flow_hwpx.py 문서.hwpx 결과.hwpx --tables {address} 로 흐름 표(쪽에서 나뉨, 제목 줄 반복)로 바꾼다",
+                height_mm=round(height / MM), body_mm=round(body / MM),
+                fix=f"table_flow_hwpx.py --tables {address}")
         if ai:
             check_ai_table(sec, address, tbl, rows, cols, cells, out, ai)
 

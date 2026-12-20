@@ -81,7 +81,7 @@ from html.parser import HTMLParser
 
 import os
 
-from hwpx_common import NS_DECL, XML_DECL, doc_info_from, esc, t_xml, write_package
+from hwpx_common import NS_DECL, PACKAGE_STUBS, XML_DECL, doc_info_from, esc, t_xml, write_package
 
 LANGS = ["HANGUL", "LATIN", "HANJA", "JAPANESE", "OTHER", "SYMBOL", "USER"]
 LANG_ATTRS = ["hangul", "latin", "hanja", "japanese", "other", "symbol", "user"]
@@ -1185,26 +1185,14 @@ class Doc:
         if isinstance(keywords, (list, tuple)):
             keywords = ", ".join(str(k).strip() for k in keywords if str(k).strip())
         files = [
-            ("version.xml",
-             f'{XML_DECL}<hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" '
-             'tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" '
-             'xmlVersion="1.4" application="Hancom Office Hangul" appVersion="12, 0, 0, 0"/>'),
+            ("version.xml", PACKAGE_STUBS["version.xml"]),
             ("Contents/header.xml", header),
             *((f"Contents/section{i}.xml", x) for i, x in enumerate(sections)),
             *((name, data) for name, _, _, data in self.images),
             ("Preview/PrvText.txt", "\r\n".join(self.preview)[:1024]),
-            ("settings.xml",
-             f'{XML_DECL}<ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" '
-             'xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0">'
-             '<ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>'),
-            ("META-INF/container.xml",
-             f'{XML_DECL}<ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" '
-             'xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf"><ocf:rootfiles>'
-             '<ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/>'
-             '<ocf:rootfile full-path="Preview/PrvText.txt" media-type="text/plain"/>'
-             '</ocf:rootfiles></ocf:container>'),
-            ("META-INF/manifest.xml",
-             f'{XML_DECL}<odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>'),
+            ("settings.xml", PACKAGE_STUBS["settings.xml"]),
+            ("META-INF/container.xml", PACKAGE_STUBS["META-INF/container.xml"]),
+            ("META-INF/manifest.xml", PACKAGE_STUBS["META-INF/manifest.xml"]),
             ("Contents/content.hpf",
              f'{XML_DECL}<opf:package {NS_DECL} version="" unique-identifier="" id="">'
              f'<opf:metadata><opf:title>{title}</opf:title><opf:language>ko</opf:language>'
