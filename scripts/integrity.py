@@ -89,8 +89,8 @@ def compare(src, out, changed=None, text_only=(), attrs=True, added=(), removed=
     added·removed: 일부러 더하거나 뺀 파일. may_drop: 일부러 지울 수 있는 개체 종류."""
     issues = []
     with zip_gate.open_zip(src) as za, zip_gate.open_zip(out) as zb:
-        a = [i.filename for i in za.infolist()]
-        b = [i.filename for i in zb.infolist()]
+        a = [i.filename for i in za.infolist() if not i.filename.endswith("/")]   # 폴더 항목은 비교하지 않는다
+        b = [i.filename for i in zb.infolist() if not i.filename.endswith("/")]
         expect = [n for n in a if n not in set(removed)]
         got = [n for n in b if n not in set(added)]
         if expect != got:
@@ -132,7 +132,9 @@ def compare(src, out, changed=None, text_only=(), attrs=True, added=(), removed=
 def changed_entries(src, out):
     """바뀐·더해진·없어진 파일 이름(미리보기 제외)."""
     with zip_gate.open_zip(src) as za, zip_gate.open_zip(out) as zb:
-        a, b = set(za.namelist()), set(zb.namelist())
+        # 이름이 '/'로 끝나는 항목은 폴더 표시일 뿐 파일이 아니다(한컴·kordoc 저장본마다 있기도 없기도 하다)
+        a = {n for n in za.namelist() if not n.endswith("/")}
+        b = {n for n in zb.namelist() if not n.endswith("/")}
         diff = sorted(n for n in a & b if not n.startswith(PREVIEW) and za.read(n) != zb.read(n))
         return diff, sorted(b - a), sorted(a - b)
 

@@ -103,6 +103,25 @@ python3 scripts/redact_hwpx.py 문서.hwpx 사본.hwpx --exif-only       # 사�
 - `hwpx_check.py`의 `privacy` 점검은 찾기만 하고, 이 도구는 가린 사본을 만든다.
 - 규칙은 kordoc(MIT) `src/redact-rules.ts`·`src/redact-name-address.ts`, 표 문맥은 `src/redact-table.ts`·`src/redact-cells.ts`, 동작은 `src/redact-hwpx.ts`를 간추려 옮겼다(`scripts/pii_rules.py`, `scripts/pii_names.py`, `scripts/pii_table.py`, v4.25.88 기준). kordoc 4.25.86 이하 규칙으로 가린 파일(이 저장소의 예전 판 포함)은 다시 가리기를 권한다.
 
+## 긴 표를 흐름 표로: scripts/table_flow_hwpx.py
+
+```bash
+python3 scripts/table_flow_hwpx.py 문서.hwpx --list                          # 표 주소·높이(mm)·본문 대비·글자처럼 취급 여부
+python3 scripts/table_flow_hwpx.py 문서.hwpx 결과.hwpx --tables S0.T6,S0.T72  # 고른 표만
+python3 scripts/table_flow_hwpx.py 문서.hwpx 결과.hwpx --long [--min-ratio 0.5] [--dry-run] [--header-rows 1]
+```
+
+- 받은 문서의 표가 글자처럼 취급(`treatAsChar="1"`)이면 쪽 경계에서 나뉘지 않는다. 남은 자리에 안 들어가면 표가 다음 쪽으로 통째로 넘어가 앞 쪽이 비고(`page_review`의 `table_pushed_whole`), 한 쪽보다 긴 표는 아래 행이 본문 밖으로 잘린다(`table_overflow`, `layout_lint.py`의 `inline_table_too_tall`). `typeset.py`는 새로 만든 문서 전용이라 받은 문서는 이 도구로 고른 표만 바꾼다.
+- `--long`은 표 높이(`hp:sz`)가 본문 높이(용지 높이 − 위·아래·머리말·꼬리말 여백)의 50% 이상인 표를 모두 고른다. 다른 표의 칸 안에 든 표는 빼고, `--tables`로 주면 저장하지 않고 exit 2(칸 안의 표는 쪽에서 나뉘지 않는다). 없는 주소도 exit 2.
+- 바꾸는 값은 `make_hwpx_blocks.py`의 흐름 표와 같다.
+  - `hp:pos`: `treatAsChar="0"`, `flowWithText="1"`, `horzRelTo="COLUMN"`, `vertRelTo="PARA"`, `allowOverlap="0"`(글자처럼 취급이던 표는 쓰이지 않던 `vertAlign`·`vertOffset`·`horzOffset`도 `TOP`·0으로)
+  - `hp:tbl`: `textWrap="TOP_AND_BOTTOM"`, `textFlow="BOTH_SIDES"`, `repeatHeader="1"`, `pageBreak="NONE"`이면 `"CELL"`
+  - `hp:outMargin` 위·아래: 283(1mm)보다 작으면 283, 더 크면 앞뒤 간격으로 준 값이라 그대로
+  - 표를 품은 문단 자신의 줄 배치 캐시: 표 높이가 한 줄 높이로 들어 있어 지운다(한글이 다시 계산). 칸 안 문단의 캐시는 그대로
+- 표 글자·칸 너비·칸 높이·테두리·글자 모양은 바꾸지 않는다.
+- 머리 행 반복은 칸의 `header="1"`로 표시한 행만 되풀이한다. 표시가 없는 표는 결과의 `header_rows`가 0이고 `hint`가 붙는다. `--header-rows N`을 주면 그런 표의 위 N행에만 표시를 단다.
+- 표 속성이 바뀌므로 `qa_hwpx.py --origin`은 구조가 달라졌다고 알린다. `qa_hwpx.py 결과.hwpx --render out/`으로 확인한다: `page_review.findings`에 `table_overflow`가 없고, 나뉜 쪽마다 머리 행이 다시 나와야 한다. 흐름 표는 쪽에서 나뉘므로 쪽 수가 달라진다.
+
 ## 글꼴 바꾸기: scripts/replace_font.py
 
 ```bash
@@ -119,10 +138,10 @@ python3 scripts/replace_font.py 문서.hwpx 결과.hwpx --map "휴먼명조=함�
 
 고쳐서 새 파일로 저장하는 도구들은 저장 직후 결과를 원본과 바이트·구조로 견준다. 이런 도구들이다.
 - 채우기: `fill_hwpx.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`
-- 편집: `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `patch_hwpx.py`, `replace_font.py`
+- 편집: `redact_hwpx.py`, `memo_hwpx.py`, `seal_hwpx.py`, `image_hwpx.py`, `para_hwpx.py`, `patch_hwpx.py`, `replace_font.py`, `table_flow_hwpx.py`, `gonmun_lint.py --fix`
 
 견주는 것은 다섯 가지다.
-- 원본 파일 목록과 순서가 그대로인가(도구가 일부러 더하거나 뺀 것만 다르다)
+- 원본 파일 목록과 순서가 그대로인가(도구가 일부러 더하거나 뺀 것만 다르다). 이름이 `/`로 끝나는 폴더 항목(`Contents/`·`META-INF/`·`Preview/`)은 파일이 아니라 견주지 않는다. `qa_hwpx.py --origin`(`check_hwpx.py`에 원본을 함께 줄 때)의 "원본에 있던 파일이 없어졌습니다"도 같다
 - 손대지 않은 파일이 바이트까지 같은가(미리보기는 새로 만드니 뺀다)
 - 바꾼 XML이 엄격하게 읽히는가
 - 글만 고치는 도구(`fill_hwpx.py`, `redact_hwpx.py`)는 구역의 태그 순서가 원본과 같은가

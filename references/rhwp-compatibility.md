@@ -10,7 +10,8 @@
 | 보이는 것 | 까닭 | 할 일 |
 |---|---|---|
 | 숫자가 가늘게 찌그러지고 `▶`가 색 아이콘 | 한국어 글꼴이 하나도 없어 이모지 글꼴로 그림 | `scripts/vendor/fonts/`가 있는지 본다. 없으면 리눅스는 `fonts-noto-cjk` 설치. [아래](#한국어-글꼴이-없을-때-숫자기호) |
-| 긴 표가 다음 쪽에 통째로 가고 넘친 행이 안 보임 | 글자처럼 취급(treatAsChar) 표는 쪽에서 나뉘지 않음 | 한컴도 같다. 흐름 표로 만든다(`make_hwpx_blocks.py`는 이미 그렇게 만듦). [아래](#글자처럼-취급-표는-쪽에서-나뉘지-않는다) |
+| 긴 표가 다음 쪽에 통째로 가고 넘친 행이 안 보임 | 글자처럼 취급(treatAsChar) 표는 쪽에서 나뉘지 않음 | 한컴도 같다. 흐름 표로 만든다(`make_hwpx_blocks.py`는 이미 그렇게 만듦, 받은 문서는 `table_flow_hwpx.py`). `page_review`의 `table_overflow`가 잘린 쪽을 알린다. [아래](#글자처럼-취급-표는-쪽에서-나뉘지-않는다) |
+| `finalize_hwpx.py --repair-package` 뒤 쪽 수가 달라짐 | rhwp가 `version.xml`의 appVersion으로 조판 프로필을 고름 | 문서 문제가 아니다. 보정본으로 다시 렌더해 본다. [아래](#versionxml의-appversion과-쪽-수) |
 | 굵어야 할 글자가 보통 굵기(PNG) | resvg 경로에서 굵은 모양이 없는 글꼴 | 문서 문제가 아니다. Chromium 경로면 굵게 나온다. [아래](#chromium-없이-png-resvg-경로) |
 | 쪽 수가 한컴과 다름 | 근사 렌더러 | 한컴에서 최종 확인 |
 
@@ -29,6 +30,14 @@
 - 한 쪽보다 긴 글자처럼 취급(treatAsChar) 표는 표 앞 문단만 남긴 채 다음 쪽에 통째로 놓이고, 쪽 밖으로 넘친 행은 그려지지 않는다(0.7.12는 쪽마다 나눠 그렸다).
 - 한컴도 이런 표를 나누지 않고 머리 행도 되풀이하지 않는다(`typeset.py` 설명, hangeul-gosu의 한컴 2022 측정).
 - 그래서 `make_hwpx_blocks.py`는 표를 글자처럼 취급하지 않는 흐름 표(`treatAsChar="0"`, 위아래 바깥 여백 1mm)로 만든다. 한컴이 쪽을 넘는 표를 저장하는 꼴(보도자료 참조본의 11행 표)과 같고, 95행 표가 4쪽에 나뉘며 쪽마다 머리 행이 되풀이된다. 짧은 표의 모양은 거의 같다.
+
+- 받은 문서의 글자처럼 취급 표는 `table_flow_hwpx.py`가 같은 흐름 표 값으로 바꾼다(고른 표만, 표 글자·칸 너비·서식은 그대로).
+
+### version.xml의 appVersion과 쪽 수
+
+- 0.9.2는 `version.xml`의 `appVersion`으로 조판 프로필을 고른다. 같은 문서(97쪽 업무 매뉴얼, 표 125개)가 `version.xml` 없음·appVersion 10에서는 97쪽, appVersion 12·13에서는 108쪽으로 나왔다.
+- `make_hwpx_blocks.py`와 `finalize_hwpx.py --repair-package`는 `appVersion="12, 0, 0, 0"`을 쓴다. `version.xml`이 없던 받은 문서(kordoc 출력 등)를 보정하면 렌더 쪽 수가 바뀔 수 있으니, 보정본으로 다시 렌더해 쪽 수를 확인한다. 있던 `version.xml`은 보정해도 그대로 둔다.
+- 한컴의 실제 쪽 수는 appVersion과 상관없이 한컴에서 확인한다.
 
 ### 0.7.12와 달라진 그 밖의 점
 

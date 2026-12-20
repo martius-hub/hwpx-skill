@@ -9,6 +9,10 @@ line-break unit. With 0.7.12 a "page_underfull" finding right after a long
 paragraph is therefore a renderer effect until Hancom confirms it. The bundled
 0.9.2 keeps the following paragraphs on the same page.
 
+A table treated as a character never splits, so rhwp draws its rows past the
+body bottom; "table_overflow" reports the page and how far the lowest cell clip
+box runs below the body (table_flow_hwpx.py makes such a table split).
+
 The SVG text reader, the content-bottom rule and the tail-line rule are adapted
 from yoorrard/hangeul-gosu (MIT): tools/svgtext.py, tools/pagetext.py and
 tools/tails.py. See THIRD_PARTY_NOTICES.md.
@@ -37,6 +41,12 @@ TAIL_MAX_CHARS = 3
 # next page lost the room because the table moved whole (gongmun profile idea
 # from BlackBuddle/hwpx-docs pagefit, written from scratch here).
 PUSHED_TABLE_GAP_MM = 35.0
+# A table cell whose clip box ends this far below the body bottom has rows that
+# are cut off (a table treated as a character does not split at the page edge).
+OVERFLOW_MIN_MM = 1.0
+CELL_CLIP = re.compile(
+    r'<clipPath id="cell-clip-[^"]*">\s*<rect[^>]* y="([0-9.\-]+)"[^>]* height="([0-9.]+)"'
+)
 HEADING = re.compile(
     r"^\s*(?:[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.|\d{1,2}\.(?!\d)|[가-하]\.|\(\d{1,2}\)|\([가-하]\)|[□■◆◇▶>]{1,2})\s*\S"
 )
@@ -123,6 +133,12 @@ def content_bottom(svg: str, top_px: float, bottom_px: float) -> float:
         if end <= bottom_px + 1:
             lowest = max(lowest, end)
     return lowest
+
+
+def table_overflow_mm(svg: str, bottom_px: float) -> float:
+    """How far table cells run below the body bottom, in millimetres (0 when they do not)."""
+    lowest = max((float(y) + float(h) for y, h in CELL_CLIP.findall(svg)), default=0.0)
+    return max(lowest - bottom_px, 0.0) / PX_PER_MM
 
 
 def tail_lines(svg: str, top_px: float, bottom_px: float) -> list[dict]:
@@ -220,6 +236,18 @@ def review_pages(hwpx: Path, svgs: list[Path]) -> dict:
                     "code": "page_tight",
                     "message": f"page {number} leaves {page['bottom_gap_mm']}mm; "
                     "Hancom may push the last line to the next page",
+                }
+            )
+        overflow = table_overflow_mm(svg, bottom_px)
+        if overflow >= OVERFLOW_MIN_MM:
+            findings.append(
+                {
+                    "page": number,
+                    "code": "table_overflow",
+                    "overflow_mm": round(overflow, 1),
+                    "message": f"page {number}: a table runs {overflow:.0f}mm below the body bottom "
+                    "and its last rows are cut off; let it split between rows "
+                    "(table_flow_hwpx.py --tables S0.Tn or --long)",
                 }
             )
         for tail in tails:

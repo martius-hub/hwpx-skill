@@ -25,6 +25,28 @@ NS_DECL = " ".join(f'xmlns:{k}="{v}"' for k, v in NS.items())
 XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>'
 MIMETYPE = "application/hwp+zip"
 
+# 패키지 구성 파일(본문 밖). make_hwpx_blocks.py 가 쓰는 값이고, finalize_hwpx.py --repair-package 가
+# 빠진 파일을 같은 값으로 채운다. appVersion 은 rhwp 가 조판 프로필을 고르는 값이라 바꾸면 쪽 수가 달라진다.
+APP_VERSION = "12, 0, 0, 0"
+PACKAGE_STUBS = {
+    "version.xml":
+        f'{XML_DECL}<hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" '
+        'tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" '
+        f'xmlVersion="1.4" application="Hancom Office Hangul" appVersion="{APP_VERSION}"/>',
+    "settings.xml":
+        f'{XML_DECL}<ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" '
+        'xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0">'
+        '<ha:CaretPosition listIDRef="0" paraIDRef="0" pos="0"/></ha:HWPApplicationSetting>',
+    "META-INF/container.xml":
+        f'{XML_DECL}<ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" '
+        'xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf"><ocf:rootfiles>'
+        '<ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/>'
+        '<ocf:rootfile full-path="Preview/PrvText.txt" media-type="text/plain"/>'
+        '</ocf:rootfiles></ocf:container>',
+    "META-INF/manifest.xml":
+        f'{XML_DECL}<odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>',
+}
+
 
 def utf8_stdio():
     """화면 출력(stdout·stderr)을 UTF-8로 바꾼다. Windows 기본 코드 페이지(cp949)에서
