@@ -9,6 +9,8 @@
 
 에이전트는 [`SKILL.md`](SKILL.md)를 따르고, 세부 내용은 [`references/`](references/)에 있다.
 
+현재 버전은 `0.6.0`이다(`SKILL.md` 머리말 `metadata.version` 기준). 바뀐 내용은 [`CHANGELOG.md`](CHANGELOG.md)에 적는다.
+
 ## 목차
 
 - [빠른 시작](#빠른-시작)
@@ -254,6 +256,7 @@ python3 scripts/qa_hwpx.py 계획.hwpx
 
 ```
 SKILL.md          스킬 정의(규칙, 요청→스크립트 라우팅, 도구 요약, 검증)
+CHANGELOG.md      버전별 변경 기록
 references/       도구 상세·양식 채우기·공문서 규칙·서식 문서·명세 예시·사전점검·조판·rhwp 호환성
 scripts/          도구(아래 목록)
 templates/        문서 양식
