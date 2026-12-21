@@ -31,6 +31,22 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,layout,numb
 
 설명(대체텍스트, 한글의 개체 설명문)이 없거나 한글 기본값("그림입니다.", "사각형입니다.", "원본 그림의 이름: …")뿐인 그림·도형도 `대체텍스트를 확인할 그림·도형` 아래 `  * ` 줄로 알린다(`qa_hwpx.py`의 `alt_text`). 오류는 아니다. 화면낭독기가 읽으므로 무엇을 보여 주는지 짧게 적는다(예: "학교 전경 사진", "2026년 예산 추이 그래프"). 글이 든 글상자와 선은 보지 않는다.
 
+## 통합 검증: scripts/qa_hwpx.py
+
+```bash
+python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--letter]] [--review] [--writing] [--render out/ [--highlight 글 ...] [--no-png]] [--forbid 글 ...] [--ai-friendly]
+```
+
+필수 검증(`verify_hwpx`·`check_hwpx`, `--forbid`를 주면 `residue_check`)이 실패하면 `ok`가 false다. 아래 선택 점검은 `advisory`에 담기고 `ok`를 바꾸지 않는다(중요한 것은 `todo`로 올라온다).
+
+- `--origin`: 서식·표 구조가 원본과 같은지(필수), 남은 필수 칸·서명·날인 칸(`form`, `form_review.py`), 길어진 글로 늘어난 줄·쪽(`drift`, `drift_check.py`)
+- `--official`: 공문 표기·요일·금액 한글 병기·맞춤법(`gonmun_lint.py`). `--letter`는 시행문 전용 규칙까지
+- `--review`: 구조·수치·개인정보·예산 식과 표 합계, 표 병합 과다·빈 줄 연속·한컴 전용 글꼴·제목 줄 반복 누락·본문보다 높은 글자처럼 취급 표(`inline_table_too_tall`, `layout_lint.py`)
+- `--ai-friendly`: 행정안전부 「인공지능(AI) 친화적 문서 작성」 원칙으로 본 보고서·계획서([AI 친화 보고서](#ai-친화-보고서-행정안전부-2026-8))
+- `--writing`: 보고서·계획서의 AI 문체 상투어와 왜→무엇→어떻게 구성([보고서 검수](#보고서-검수-윤문구성예산수치)). 새로 쓴 보고서·계획서는 이 error를 고쳐서 전달한다
+- `--render D`: 쪽별 그림과 모든 쪽을 한 장에 모은 `D/pages-grid.png`(먼저 이 한 장으로 훑는다). `page_review.findings`의 `table_overflow`(표가 본문 아래로 넘쳐 행이 잘림)·`table_pushed_whole`은 `table_flow_hwpx.py`로 고친다. `--highlight 홍길동`은 넣은 값을 형광펜으로 칠한다(`highlights.missing`이 비어야 한다). `--no-png`는 빠른 중간 확인
+- `--forbid 2025년`: 작년 문서를 복제했을 때 남으면 안 되는 글. 어디든 남으면 `ok`가 false([잔존 예시·금지어](#잔존-예시금지어-scriptsresidue_checkpy))
+
 ## qa_hwpx.py 결과의 todo·holes
 
 `qa_hwpx.py`의 선택 점검(advisory)은 `ok`를 바꾸지 않아, 중요한 지적이 깊은 곳에 묻히기 쉽다. 그래서 결과 맨 위에 두 목록을 더 낸다.
