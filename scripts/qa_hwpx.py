@@ -36,9 +36,18 @@
               채운 값·고친 문구를 찾아 보기 쉽게 한다. 결과의 render 항목 highlights 에 찾은 수·쪽.
 
 표준 라이브러리만 쓴다(선택 점검이 부르는 도구는 각자의 의존성이 필요하다).
-출력: {"file", "ok", "errors": [check 오류], "placeholders": [채울 ○○ 문단], "alt_text": [설명을 확인할 그림·도형],
+출력: {"file", "ok", "todo": [고칠 것], "errors": [check 오류], "placeholders": [채울 ○○ 문단],
+       "holes": [{"address", "block", "text"}], "alt_text": [설명을 확인할 그림·도형],
        "forbidden": [남은 금지어], "residue": [남은 예시 값], "required": [...], "advisory": [...]}
 각 항목: {"name", "ok", "exit", "output"}; 도구가 없거나 실행하지 못하면 "error".
+
+todo: 선택 점검(advisory) 안에서 전달 전에 고치거나 사용자에게 꼭 알려야 할 것만 위로 모은 목록이다.
+  ok 는 바꾸지 않는다. 항목 {"source": 점검 이름, "rule", "message", "suggest"?, "address"?}.
+  모으는 것: severity 가 error 인 지적(표기·예산 합계·윤문·구성 등), 렌더의 table_overflow(잘린 표 행),
+  양식의 남은 필수 칸(form_required)·본인이 쓸 칸에 들어간 글(personal_filled), 쪽이 늘어남(page_spill),
+  돌리지 못한 점검(tool_error). 사용자가 준 문장에서 나온 지적이면 고치지 말고 알리기만 한다.
+holes: placeholders 와 같은 ○○ 자리를 블록 주소(S0.P3 문단, S0.T1.R2.C1 표 칸)와 함께 낸다(.hwpx 만).
+  "채울 곳 목록"을 만들거나 fill_cells_hwpx.py fill 의 "cells" 에 그대로 넣을 때 쓴다.
 """
 import json
 import os
@@ -73,6 +82,85 @@ def run_tool(name, script, *args):
     if missing:
         entry["error"] = f"필요한 패키지가 없습니다: {missing.group(1)}"
     return entry
+
+
+TODO_RENDER_CODES = {"table_overflow"}
+
+
+def _walk_findings(node):
+    """보고서 안의 지적 목록(dict 의 list)을 모두 훑는다."""
+    if isinstance(node, dict):
+        for v in node.values():
+            yield from _walk_findings(v)
+    elif isinstance(node, list):
+        for v in node:
+            if isinstance(v, dict) and ("severity" in v or "code" in v):
+                yield v
+            else:
+                yield from _walk_findings(v)
+
+
+def collect_todo(advisory):
+    """advisory 에서 전달 전에 꼭 볼 것만 모은다(ok 는 바꾸지 않는다)."""
+    todo, seen = [], set()
+
+    def add(item):
+        key = (item["source"], item.get("rule"), item.get("address"), item.get("message"))
+        if key not in seen:
+            seen.add(key)
+            todo.append({k: v for k, v in item.items() if v not in (None, "")})
+
+    for entry in advisory:
+        name = entry["name"]
+        if entry.get("error"):
+            add({"source": name, "rule": "tool_error", "message": f"점검을 돌리지 못함: {entry['error']}"})
+            continue
+        rep = entry.get("report")
+        if not isinstance(rep, dict):
+            continue
+        if name == "form":
+            for it in rep.get("required", []):
+                add({"source": name, "rule": "form_required", "address": it.get("address"),
+                     "message": f"남은 필수 칸: {it.get('label') or it.get('address')}"})
+            for it in rep.get("personal_filled", []):
+                add({"source": name, "rule": "personal_filled", "address": it.get("address"),
+                     "message": f"본인이 직접 쓸 칸에 글이 들어감: {it.get('label') or it.get('address')}",
+                     "suggest": "원본처럼 빈칸으로 되돌린다"})
+            continue
+        if name == "drift" and rep.get("page_spill"):
+            add({"source": name, "rule": "page_spill",
+                 "message": f"채운 글로 늘어난 높이 {rep.get('total_added_mm')}mm 가 마지막 쪽 남은 자리"
+                            f" {rep.get('last_page_slack_mm')}mm 를 넘어 쪽이 늘어날 수 있음"})
+            continue
+        if name == "render":
+            rep = rep.get("page_review") or {}
+        for f in _walk_findings(rep):
+            code = f.get("code")
+            if f.get("severity") == "error" or code in TODO_RENDER_CODES:
+                add({"source": name, "rule": f.get("rule") or f.get("type") or code,
+                     "address": f.get("address") or (f"{f['page']}쪽" if f.get("page") else None),
+                     "message": f.get("message"), "suggest": f.get("suggest"), "match": f.get("match")})
+    return todo
+
+
+def placeholder_holes(path):
+    """○○ 자리를 블록 주소와 함께. 표 행 줄이면 ○○ 가 든 칸마다 하나씩."""
+    try:
+        import doc_lines
+        lines, addrs = doc_lines.lines_with_addresses(path)
+    except Exception:                                  # 읽지 못하면 주소 없이(check 가 오류를 따로 낸다)
+        return []
+    holes = []
+    for line, info in zip(lines, addrs):
+        if "○○" not in line or not info:
+            continue
+        if "address" in info:
+            holes.append({"address": info["address"], "block": info["block"], "text": line.strip()[:60]})
+            continue
+        for a, t in zip(info.get("cells", []), info.get("texts", [])):
+            if a and "○○" in t:
+                holes.append({"address": a, "block": "cell", "text": t.strip()[:60]})
+    return holes
 
 
 def parse_args(argv):
@@ -157,7 +245,8 @@ def main():
         errors.append(required[1].get("error") or required[1].get("output", "check_hwpx 실행 실패"))
     ok = all(e["ok"] for e in required)
     found = residue.get("report", {})
-    report = {"file": path, "ok": ok, "errors": errors, "placeholders": placeholders,
+    report = {"file": path, "ok": ok, "todo": collect_todo(advisory), "errors": errors,
+              "placeholders": placeholders, "holes": placeholder_holes(path) if placeholders else [],
               "alt_text": alt_text, "forbidden": found.get("forbidden", []), "residue": found.get("residue", []),
               "required": required, "advisory": advisory}
     print(json.dumps(report, ensure_ascii=False, indent=2))
