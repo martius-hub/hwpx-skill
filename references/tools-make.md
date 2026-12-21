@@ -21,6 +21,18 @@
 | 문서 정보 | 문서요지 `"summary"`, 키워드 `"keywords"`(한글 키 `"요지"`·`"키워드"`, 또는 `--summary`, `--keywords 가,나`), 제목 `"title"` |
 | 글꼴·크기 | `"font"`(본문), `"title_font"`(`"font": 1`로 고르는 글꼴), `"size"`(pt), `"line_spacing"`(%) |
 
+## Markdown 원고: scripts/make_hwpx_blocks.py 원고.md
+
+```bash
+python3 scripts/make_hwpx_blocks.py 원고.md 결과.hwpx [--title 제목] [--summary 요지] [--keywords 가,나]
+python3 scripts/make_hwpx_blocks.py 원고.md --print-spec      # 바꾼 블록 명세(JSON)만 보기
+```
+
+- `#` 제목(가운데 16pt 굵게, 문서 정보 제목), `##`·`###` 굵은 문단, `1.` `가.` `1)` `가)` `(1)` `(가)` `①`로 항목 깊이, `- 항목`(공백 2칸마다 한 단계), `**굵게**`, 파이프 표(칸 안 `\|`·`<br>`, 합친 칸은 HTML `<table>`), 그림만 있는 줄 `![설명](그림.png)`, `<!-- pagebreak -->`로 쪽 나눔.
+- `` ``` ``·`~~~` 코드 블록 안 줄은 그대로 본문 문단이 된다. ` ```mermaid ` 펜스(흐름도·어골도)는 고칠 수 있는 한글 도형이 된다.
+- 공문 꼴로 저절로 고친다: 정렬 표시(`:`) 없는 표 열은 칸이 모두 숫자(금액·수량·비율)면 오른쪽 정렬, `## 1. 추진 배경` 같은 번호 소제목 바로 아래 `- 항목`은 한 단계 안으로, 따로 쓴 `끝.`은 마지막 문단 뒤에 두 칸 띄워 붙임(앞이 표면 그대로), 날짜·시각 사이 ` ~ `는 붙여 쓴 `∼`.
+- 칸 합치기·열 너비가 필요하면 `--print-spec`으로 바꾼 명세를 JSON으로 다듬어 다시 만든다.
+
 ## 예시 문서 모양 그대로: scripts/like_hwpx.py
 
 ```bash

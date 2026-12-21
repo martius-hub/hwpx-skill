@@ -9,7 +9,7 @@
 
 에이전트는 [`SKILL.md`](SKILL.md)를 따르고, 세부 내용은 [`references/`](references/)에 있다.
 
-현재 버전은 `0.7.0`이다(`SKILL.md` 머리말 `metadata.version` 기준). 바뀐 내용은 [`CHANGELOG.md`](CHANGELOG.md)에 적는다.
+현재 버전은 `0.8.0`이다(`SKILL.md` 머리말 `metadata.version` 기준). 바뀐 내용은 [`CHANGELOG.md`](CHANGELOG.md)에 적는다.
 
 ## 목차
 
@@ -264,7 +264,7 @@ assets/           Skeleton.hwpx, 문제-답안지 참조 문서
 examples/         활동지·형성평가지 JSON, forms/ 서식 문서 명세 15종·견적 검산·누름틀 예시 값,
                   plan/ 계획서 원고·근거 기록, previews/ 예시마다 첫 쪽 그림(make_previews.py로 다시 만듦)
 tests/            회귀 테스트(python -m unittest discover -s tests)
-evals/            라우팅 평가 세트(대표 요청 → 기대 도구·옵션)
+evals/            라우팅 평가 세트(대표 요청 → 기대 도구·옵션)와 자동 채점(run_routing.py)
 licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 ```
 
@@ -371,7 +371,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 
 </details>
 
-테스트는 `python -m unittest discover -s tests`. Node가 있으면 서식 예시 15종의 렌더 쪽 수도 고정해 본다. SKILL.md의 라우팅 표를 고쳤으면 [라우팅 평가 세트](evals/routing.md)의 요청 24개로 고른 도구·옵션을 확인한다.
+테스트는 `python -m unittest discover -s tests`. Node가 있으면 서식 예시 15종의 렌더 쪽 수도 고정해 본다. SKILL.md의 라우팅 표를 고쳤으면 [라우팅 평가 세트](evals/routing.md)의 요청 29개로 고른 도구·옵션을 확인한다. `python3 evals/run_routing.py`가 Claude Code CLI(`claude -p`)로 모델에 돌려 채점한다(29건 87점 만점, `--skill 다른판.md`로 두 판 견주기).
 
 ## 라이선스·출처
 

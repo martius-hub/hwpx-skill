@@ -19,7 +19,7 @@ FLAG = re.compile(r'(?<![\w-])(--[a-z][a-z0-9-]*)')
 
 def scripts():
     found = {}
-    for base in ('scripts', 'examples'):
+    for base in ('scripts', 'examples', 'evals'):
         for p in (ROOT / base).rglob('*.py'):
             if 'vendor' not in p.parts:
                 found.setdefault(p.name, []).append(p)
