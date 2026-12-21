@@ -31,6 +31,17 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,layout,numb
 
 설명(대체텍스트, 한글의 개체 설명문)이 없거나 한글 기본값("그림입니다.", "사각형입니다.", "원본 그림의 이름: …")뿐인 그림·도형도 `대체텍스트를 확인할 그림·도형` 아래 `  * ` 줄로 알린다(`qa_hwpx.py`의 `alt_text`). 오류는 아니다. 화면낭독기가 읽으므로 무엇을 보여 주는지 짧게 적는다(예: "학교 전경 사진", "2026년 예산 추이 그래프"). 글이 든 글상자와 선은 보지 않는다.
 
+## qa_hwpx.py 결과의 todo·holes
+
+`qa_hwpx.py`의 선택 점검(advisory)은 `ok`를 바꾸지 않아, 중요한 지적이 깊은 곳에 묻히기 쉽다. 그래서 결과 맨 위에 두 목록을 더 낸다.
+
+- `todo`: 전달 전에 고치거나 사용자에게 꼭 알릴 것만 모은다. 항목은 `{"source": 점검 이름, "rule", "message", "suggest"?, "address"?, "match"?}`.
+  - severity가 `error`인 지적: 공문 표기(`official`), 예산 식·표 합계(`budget`, 예: `BUDGET_TOTAL_MISMATCH` + `"suggest": "900,000 → 800,000"`), 윤문·구성(`slop`·`logic`), AI 친화(`ai-friendly`)
+  - 렌더 `page_review`의 `table_overflow`(표 아래 행이 잘림). 주소는 `2쪽`처럼 쪽
+  - 양식(`--origin`): 남은 필수 칸 `form_required`, 본인이 직접 쓸 칸에 글이 들어간 `personal_filled`, 쪽이 늘어날 수 있는 `page_spill`
+  - 패키지가 없거나 실행에 실패한 점검 `tool_error`(돌리지 못한 점검을 통과로 오해하지 않게)
+- `holes`: `placeholders`와 같은 `○○` 자리를 블록 주소와 함께 낸다. `{"address": "S0.P3", "block": "para", "text": …}`, 표 칸이면 칸마다 `{"address": "S0.T1.R2.C1", "block": "cell", …}`. 채울 곳 목록을 사용자에게 알리거나 `fill_cells_hwpx.py fill`의 `"cells"`에 그대로 넣는다.
+
 ## AI 친화 보고서 (행정안전부, 2026. 8.)
 
 행정안전부는 2026. 8. 24. 보도자료(혁신행정담당관, 「복잡한 표·그림 대신 고품질 텍스트로 행안부, 인공지능(AI) 친화적 보고서 전면 도입」)로 실·국장 보고서까지 AI 친화적 작성을 넓혔다. 핵심 원칙은 둘이다.

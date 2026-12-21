@@ -122,8 +122,18 @@ def md_unmark(text):
     return re.sub(r"^\\([(\-*+>#|])", r"\1", text)
 
 
+# 날짜·시각 사이 물결표: 공문 표기(2026. 3. 2.∼3. 6., 09:00∼18:00)로. gonmun_lint.py --fix 와 같은 규칙
+DATE_TILDE = re.compile(r"(\d\.|\d:\d\d|\([월화수목금토일]\))([ \t]*[~～∼][ \t]*)"
+                        r"(?=\d{1,4}\.\s*\d|\d{1,2}:\d{2}|['’]\d{2}\.)")
+# 숫자 칸: 금액·수량·비율(단위가 붙어도). 이런 칸만 있는 열은 오른쪽 정렬
+NUMERIC_CELL = re.compile(r"[-+△▲▽▼]?\s*[₩$]?\s*\d[\d,]*(?:\.\d+)?\s*"
+                          r"(?:%|%p|원|천원|만원|백만원|억원|명|개|건|권|회|대|곳|점|일|개월|시간|분|kg|km|m|㎡|㎞)?")
+
+
 def md_inline(text):
-    r"""**굵게** 를 run 목록으로. 굵은 곳이 없으면 문자열 그대로. \* \| \\ \. 같은 이스케이프는 글자로."""
+    r"""**굵게** 를 run 목록으로. 굵은 곳이 없으면 문자열 그대로. \* \| \\ \. 같은 이스케이프는 글자로.
+    날짜·시각 사이 ' ~ ' 는 붙여 쓴 '∼' 로 바꾼다."""
+    text = DATE_TILDE.sub(lambda m: m.group(1) + "∼", text)
     parts = []
     for i, piece in enumerate(re.split(r"(?<!\\)\*\*", text)):
         piece = MD_ESC.sub(r"\1", piece)
@@ -304,10 +314,34 @@ def html_table_block(html):
     return {"table": table}
 
 
+def auto_align(body, col):
+    """정렬 표시가 없는 열: 머리행 밖 글이 든 칸이 모두 숫자(금액·수량·비율)면 오른쪽, 아니면 왼쪽."""
+    vals = [(c["text"] if isinstance(c, dict) else c).strip() for c in (r[col] for r in body if col < len(r))]
+    vals = [v for v in vals if v and v not in ("-", "–", "—")]
+    return "right" if vals and all(NUMERIC_CELL.fullmatch(v) for v in vals) else "left"
+
+
+def _attach_end(blocks):
+    """따로 한 줄로 쓴 '끝.' 을 바로 앞 본문 문단 끝에 두 칸 띄워 붙인다(공문 표기). 앞이 표·그림이면 그대로."""
+    j = len(blocks) - 1
+    while j >= 0 and blocks[j] == {"blank": 1}:
+        j -= 1
+    prev = blocks[j] if j >= 0 else None
+    if isinstance(prev, dict) and isinstance(prev.get("text"), str) and set(prev) <= {"text", "level"}:
+        prev["text"] = prev["text"].rstrip() + "  끝."
+    elif isinstance(prev, str):
+        blocks[j] = prev.rstrip() + "  끝."
+    else:
+        return False
+    del blocks[j + 1:]
+    return True
+
+
 def markdown_to_spec(md, title=None):
     """Markdown 원고를 make_hwpx_blocks 명세(dict)로 바꾼다. 붙여 넣은 흔적은 먼저 지운다(clean_pasted)."""
     md, _removed = clean_pasted(md)
     blocks, lines, i, blank_run, in_code = [], md.replace("\r\n", "\n").split("\n"), 0, 0, None
+    parent = -1                 # 바로 위 번호 소제목(## 1. …)의 단계(기호 없는 '- 항목'을 그 아래로)
     doc_title = title
     while i < len(lines):
         raw = lines[i]
@@ -382,14 +416,15 @@ def markdown_to_spec(md, title=None):
             head, seps = md_cells(stripped), md_cells(lines[i])
             i += 1
             align = ["center" if s.startswith(":") and s.endswith(":") else
-                     "right" if s.endswith(":") else "left" for s in seps]
+                     "right" if s.endswith(":") else "left" if s.startswith(":") else None for s in seps]
             rows = [head]
             while i < len(lines) and lines[i].strip().startswith("|"):
                 rows.append(md_cells(lines[i]))
                 i += 1
             n = max(len(r) for r in rows)
             rows = [[md_cell(c) for c in r] + [""] * (n - len(r)) for r in rows]
-            align = (align + ["left"] * n)[:n]
+            align = (align + [None] * n)[:n]
+            align = [a or auto_align(rows[1:], c) for c, a in enumerate(align)]   # ---(정렬 표시 없음)은 내용으로
             blocks.append({"table": {"header_row": True, "align": align, "rows": rows}})
             continue
         if stripped.startswith("|"):                       # 머리 구분선 없는 표
@@ -412,6 +447,7 @@ def markdown_to_spec(md, title=None):
                 if depth == 2 and blocks and blocks[-1] != {"blank": 1}:
                     blocks.append({"blank": 1})
                 blocks.append({"text": md_inline(text), "bold": True})
+            parent = next((lv for rx, lv in LEVEL_OF if rx.match(re.sub(r"\*\*", "", text))), -1)
             continue
         indent = len(line.expandtabs(2)) - len(line.expandtabs(2).lstrip(" "))
         bullet = re.match(r"^[-*+]\s+(.*)$", stripped)
@@ -422,9 +458,13 @@ def markdown_to_spec(md, title=None):
                 # 목록 안에 항목 기호가 이미 있으면(가. 1) ※ …, export_md.py 출력) 기호를 겹치지 않는다
                 blocks.append({"text": md_inline(item), "level": indent // 2 if level is None else level})
             else:
-                blocks.append({"text": md_inline("- " + bullet.group(1)), "level": indent // 2})
+                # '## 1. 추진 배경' 같은 번호 소제목 바로 아래 기호 없는 '- 항목'은 그 소제목의 한 단계 아래(들여쓰면 더 깊게)
+                blocks.append({"text": md_inline("- " + bullet.group(1)), "level": indent // 2 + parent + 1})
             continue
         stripped = md_unmark(stripped)
+        if stripped == "끝." and _attach_end(blocks):
+            continue
+        parent = -1                                         # 본문 문단이 오면 소제목 아래 목록이 끝난다
         level = next((lv for rx, lv in LEVEL_OF if rx.match(stripped)), None)
         if level is not None:
             blocks.append({"text": md_inline(stripped), "level": level})
