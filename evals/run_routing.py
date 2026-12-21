@@ -29,6 +29,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from hwpx_common import utf8_stdio  # noqa: E402
 ROW = re.compile(r"^\|\s*(\d[\d-]*)\s*\|(.*)\|\s*$")
 SCRIPT = re.compile(r"\b([a-z_]+\.py)\b")
 OPTION = re.compile(r"(?<![\w-])(--[a-z][\w-]*)")
@@ -163,4 +165,5 @@ def main():
 
 
 if __name__ == "__main__":
+    utf8_stdio()                 # Windows 코드 페이지(cp1252·cp949)에서도 한글 출력이 깨지지 않게
     sys.exit(main())
