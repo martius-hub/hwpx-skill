@@ -220,6 +220,45 @@ def fold(s):
     return "".join(FOLD.get(c, c) for c in s if not c.isspace() and not is_pua(c))
 
 
+# 한 글자 ○ 빈자리에 붙는 단위. 긴 것을 앞에 둔다("개월"이 "개"보다 먼저).
+_HOLE_UNIT = (r"(?:개월|개소|개|주간|주|박|일|월|년도|년|학년도|학년|학기|분기|차시|차례|차|회|시간|시|분|"
+              r"[십백천만억조]*\s?원|명|인|세|건|곳|권|부|대|점|팀|학급|반|호|쪽|장|매|퍼센트|[%％]|㎡|㎞|km)")
+# 단위 뒤에 와도 되는 말. 이 밖의 한글이 이어지면 낱말의 일부로 본다(○일정, ○회의, ○시설).
+_HOLE_TAIL = (r"(?![가-힣A-Za-z])|(?:간|까지|부터|에서|에|이상|이하|이내|미만|초과|씩|당|동안|째|정도|내외|"
+              r"을|를|은|는|이|가|으로|로)(?![가-힣])")
+# 줄 첫머리에 붙여 쓴 "○시간 엄수"·"○반 편성"은 글머리표일 수 있어, 낱말로 시작할 일이 드문 단위만 본다.
+_HOLE_HEAD = r"(?:개월|개|주간|주|박|일|월|년|회|시|분|[십백천만억조]*원|명|건|[%％])"
+_SINGLE_HOLE = re.compile("|".join((
+    r"\d\s*\.\s*○\s*\.",                             # 2027. ○. / 3. ○.
+    r"(?<!\d)\d{4}\s*\.\s*○\s*(?:$|[(~∼～])",         # 2027. ○ (끝 온점 없이)
+    r"○\s*\.\s*(?:○|\d{1,2})\s*(?:\.|$|[(~∼～])",      # ○. ○. / ○. 15.
+    r"\d{4}-○|○-○",                                    # 2027-○-○
+    r"○요일",
+    r"○\s?:\s?(?:○|\d{2})|\d\s?:\s?○",                # ○:○, 14:○
+    rf"(?<=\S)\s*(?<!○)○{_HOLE_UNIT}(?:{_HOLE_TAIL})",  # 총 ○명, 3박 ○일간
+    rf"^\s*○{_HOLE_UNIT}\s*[.,)]?\s*$",                # 칸·문단이 "○명"뿐
+    rf"^\s*○{_HOLE_HEAD}(?:(?<!시)간|까지|부터|이상|이하|이내|미만|씩)?(?![가-힣A-Za-z])(?!\s*:)(?!\s*\d)",   # ○박 ○일, ○명 참석 ("○주 1회 운영"은 글머리표)
+)))
+_WEEKDAY_HOLE = re.compile(r"\(\s*○\s*\)(?!\s*(?:표|로 표시))")
+_MARK_LEGEND = re.compile(r"\(\s*[×✕✗Xx△▲●◎]\s*\)")       # 해당(○), 비해당(×)
+
+
+def has_placeholder(text):
+    """채울 자리(○)가 있는 글인가. check_hwpx 의 placeholders 와 qa_hwpx 의 holes 가 같이 쓴다.
+
+    "○○"는 어디에 있든 빈자리다. 한 글자 ○는 글머리표(○ 추진 배경)나 표 칸의 해당 표시로도 쓰므로
+    날짜(2027. ○. ○.)·요일((○), ○요일)·기간(○박 ○일)·시각(○시, 14:○)·단위(○명, ○백만원) 자리일 때만 본다.
+    글은 문단 하나 또는 표 칸 하나씩 준다(줄 첫머리인지를 본다)."""
+    if "○" not in text:
+        return False
+    if "○○" in text or _SINGLE_HOLE.search(text):
+        return True
+    m = _WEEKDAY_HOLE.search(text)
+    if not m or _MARK_LEGEND.search(text):
+        return False
+    return bool(text[:m.start()].strip() or not text[m.end():].strip())   # 줄 첫머리 "(○) 추진 배경"은 글머리표
+
+
 def section_names(names):
     secs = [n for n in names if re.fullmatch(r"Contents/section\d+\.xml", n)]
     return sorted(secs, key=lambda n: int(re.findall(r"\d+", n)[-1]))

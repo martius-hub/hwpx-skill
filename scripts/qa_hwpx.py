@@ -45,8 +45,12 @@ todo: 선택 점검(advisory) 안에서 전달 전에 고치거나 사용자에�
   ok 는 바꾸지 않는다. 항목 {"source": 점검 이름, "rule", "message", "suggest"?, "address"?}.
   모으는 것: severity 가 error 인 지적(표기·예산 합계·윤문·구성 등), 렌더의 table_overflow(잘린 표 행),
   양식의 남은 필수 칸(form_required)·본인이 쓸 칸에 들어간 글(personal_filled), 쪽이 늘어남(page_spill),
-  돌리지 못한 점검(tool_error). 사용자가 준 문장에서 나온 지적이면 고치지 말고 알리기만 한다.
-holes: placeholders 와 같은 ○○ 자리를 블록 주소(S0.P3 문단, S0.T1.R2.C1 표 칸)와 함께 낸다(.hwpx 만).
+  돌리지 못한 점검(tool_error: 패키지 없음, 도구가 멈춤, 렌더 실패·쪽 그림을 못 만듦),
+  --expected-pages 와 다른 쪽 수(page_count). 사용자가 준 문장에서 나온 지적이면 고치지 말고 알리기만 한다.
+  --render 폴더는 새 폴더나 빈 폴더여야 한다. 비어 있지 않으면 그리지 않고(있던 파일은 그대로 둔다)
+  tool_error 로 알린다. 그때 폴더에 있는 쪽 그림은 이번 결과가 아니다.
+holes: placeholders 와 같은 빈자리(○○, 그리고 "2027. ○. ○."·"(○)"·"○박 ○일"·"○시"·"○명"처럼 날짜·요일·
+  기간·시각·단위 자리의 한 글자 ○. 글머리표 ○와 표 칸의 ○ 표시는 뺀다)를 블록 주소(S0.P3 문단, S0.T1.R2.C1 표 칸)와 함께 낸다(.hwpx 만).
   "채울 곳 목록"을 만들거나 fill_cells_hwpx.py fill 의 "cells" 에 그대로 넣을 때 쓴다.
 """
 import json
@@ -55,10 +59,26 @@ import re
 import subprocess
 import sys
 
-from hwpx_common import utf8_stdio
+from hwpx_common import has_placeholder, utf8_stdio
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_LIMIT = 4000
+
+
+def _crash_reason(out, code):
+    """JSON 보고서를 못 낸 도구의 출력에서 실행 실패 이유. 실패가 아니면 None.
+    hwpx_check.py 는 안에서 부른 점검이 죽어도 나머지를 돌리고 exit 0 으로 끝나므로 Traceback 도 본다."""
+    reasons, section, lines = [], "", out.splitlines()
+    for i, line in enumerate(lines):
+        head = re.match(r"##### (\S+) \(", line)
+        if head:
+            section = head.group(1) + ": "
+        elif line.startswith("Traceback (most recent call last)"):
+            last = next((x.strip() for x in lines[i + 1:] if x and not x[0].isspace()), line)
+            reasons.append(section + last)
+    if not reasons and code:
+        reasons.append(next((x.strip() for x in reversed(lines) if x.strip()), f"exit {code}"))
+    return "; ".join(dict.fromkeys(reasons))[:300] or None
 
 
 def run_tool(name, script, *args):
@@ -81,6 +101,10 @@ def run_tool(name, script, *args):
     missing = re.search(r"No module named '?([\w.]+)", out)
     if missing:
         entry["error"] = f"필요한 패키지가 없습니다: {missing.group(1)}"
+    elif "report" not in entry:
+        reason = _crash_reason(out, r.returncode)
+        if reason:
+            entry["error"] = reason
     return entry
 
 
@@ -100,6 +124,25 @@ def _walk_findings(node):
                 yield from _walk_findings(v)
 
 
+def _tool_failure(entry):
+    """점검을 돌리지 못했으면 (이유, 고칠 방법), 돌았으면 None. 지적이 나와 ok=false 인 것은 실패가 아니다."""
+    rep = entry.get("report")
+    rep = rep if isinstance(rep, dict) else {}
+    reason, suggest = entry.get("error") or rep.get("error"), None
+    if entry["name"] == "render" and not reason:
+        image_error = rep.get("image_error")
+        if image_error:                                  # 쪽 SVG 는 있고 PNG 만 못 만들었다
+            reason = f"쪽 그림(PNG)을 만들지 못함: {image_error.get('message')}"
+        elif not rep.get("render_ok", rep.get("ok", entry.get("ok"))):
+            reason = rep.get("message") or f"렌더 실패(exit {entry.get('exit')})"
+        elif rep.get("page_images_status") == "not_run":
+            reason = rep.get("message") or "쪽 그림(PNG)을 만들지 못함"
+        if reason and "must be new or empty" in reason:
+            reason = f"--render 폴더가 비어 있지 않아 그리지 않음. 폴더의 쪽 그림은 이번 결과가 아님 ({reason})"
+            suggest = "새 폴더나 빈 폴더를 지정"
+    return (reason, suggest) if reason else None
+
+
 def collect_todo(advisory):
     """advisory 에서 전달 전에 꼭 볼 것만 모은다(ok 는 바꾸지 않는다)."""
     todo, seen = [], set()
@@ -112,9 +155,10 @@ def collect_todo(advisory):
 
     for entry in advisory:
         name = entry["name"]
-        if entry.get("error"):
-            add({"source": name, "rule": "tool_error", "message": f"점검을 돌리지 못함: {entry['error']}"})
-            continue
+        failure = _tool_failure(entry)
+        if failure:                    # 일부만 실패했으면(PNG 만 없음 등) 아래에서 나온 지적도 마저 모은다
+            add({"source": name, "rule": "tool_error", "message": f"점검을 돌리지 못함: {failure[0]}",
+                 "suggest": failure[1]})
         rep = entry.get("report")
         if not isinstance(rep, dict):
             continue
@@ -133,6 +177,10 @@ def collect_todo(advisory):
                             f" {rep.get('last_page_slack_mm')}mm 를 넘어 쪽이 늘어날 수 있음"})
             continue
         if name == "render":
+            count = rep.get("page_count_check") or {}
+            if count.get("actual") is not None and count["actual"] != count.get("expected"):
+                add({"source": name, "rule": "page_count",
+                     "message": f"쪽 수가 다름: 기대 {count.get('expected')}쪽, 렌더 {count['actual']}쪽"})
             rep = rep.get("page_review") or {}
         for f in _walk_findings(rep):
             code = f.get("code")
@@ -144,7 +192,7 @@ def collect_todo(advisory):
 
 
 def placeholder_holes(path):
-    """○○ 자리를 블록 주소와 함께. 표 행 줄이면 ○○ 가 든 칸마다 하나씩."""
+    """빈자리(hwpx_common.has_placeholder)를 블록 주소와 함께. 표 행 줄이면 빈자리가 든 칸마다 하나씩."""
     try:
         import doc_lines
         lines, addrs = doc_lines.lines_with_addresses(path)
@@ -152,13 +200,14 @@ def placeholder_holes(path):
         return []
     holes = []
     for line, info in zip(lines, addrs):
-        if "○○" not in line or not info:
+        if not info:
             continue
         if "address" in info:
-            holes.append({"address": info["address"], "block": info["block"], "text": line.strip()[:60]})
+            if has_placeholder(line):
+                holes.append({"address": info["address"], "block": info["block"], "text": line.strip()[:60]})
             continue
         for a, t in zip(info.get("cells", []), info.get("texts", [])):
-            if a and "○○" in t:
+            if a and has_placeholder(t):
                 holes.append({"address": a, "block": "cell", "text": t.strip()[:60]})
     return holes
 
