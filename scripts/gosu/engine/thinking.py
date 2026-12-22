@@ -399,7 +399,7 @@ class Thinking:
                 bw_ = min(50.0, dx + 4.0)      # 글 상자는 묶음 안에(벗어나면 한컴이 그림을 늘린다)
                 kids.append(G.el('rect', bw_, 5.0, text=tp, fill=None, line=S.NOLINE, margin=(0, 0, 0, 0),
                                  at=(min(max(xc - bw_ / 2, 0.0), Wg - bw_), y0 + D + 1.0), level=1))
-        grp = G.group(Wg, Hg, kids)
+        grp = G.group(Wg, Hg, kids, alt=S.alt_list('빈 벤 다이어그램', labels[:2]) + (f', 겹친 곳 {overlap}' if overlap else ''))
         self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.6)))
         self._keep('table')
 
@@ -433,7 +433,7 @@ class Thinking:
         tp = d.p(center, pp=d.pp(align='CENTER', line=115, keep_word=True), size=12, bold=True, color=W['ink'], font=self.F['head'])
         kids.append(G.el('ellipse', cw, ch, text=tp, fill=W['label'], line=('SOLID', 0.6, W['edge']), margin=(1.0, 1.0, 0.5, 0.5),
                          at=(cx - cw / 2, cy - ch / 2), level=1, valign='CENTER'))
-        grp = G.group(Wg, Hg, kids)
+        grp = G.group(Wg, Hg, kids, alt=S.alt_list('생각 그물', [x for x in labels if x] or [f'빈칸 {n}개'], center))
         # 본문 너비에 가까운 묶음은 왼쪽에 둔다: 가운데 정렬이면 한컴이 묶음을 오른쪽으로 밀어 여백 밖으로 나간다(2026-12 한컴 2024 확인)
         self.add(d.p_obj(grp, pp=d.pp(align='LEFT', line=100, prev=1.2, nxt=1.6)))
         self._keep('table')

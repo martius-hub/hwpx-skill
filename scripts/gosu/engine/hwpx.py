@@ -413,13 +413,13 @@ class Doc:
                 from PIL import Image as _I
                 _w, _h = _I.open(ICONS[key]).size
                 hmm = getattr(self, 'big_icon', 4.0)
-                out.append(('\x00PIC', self.pic(ICONS[key], hmm * _w / _h, hmm)))
+                out.append(('\x00PIC', self.pic(ICONS[key], hmm * _w / _h, hmm, alt='아이콘입니다.')))
             elif tok[0] in '«‹' and tok[1:-1] in ICONS:      # 그림을 등록한 이름표는 그림으로
                 key = tok[1:-1]
                 from PIL import Image as _I
                 _w, _h = _I.open(ICONS[key]).size
                 hmm = size * 0.3528 * ICON_SCALE.get(key, 1.0)
-                out.append(('\x00PIC', self.pic(ICONS[key], hmm * _w / _h, hmm)))
+                out.append(('\x00PIC', self.pic(ICONS[key], hmm * _w / _h, hmm, alt='아이콘입니다.')))
             elif tok.startswith('«'):
                 key = tok[1:-1]
                 col = BADGE.get(key, BADGE_DEFAULT[0])
@@ -438,7 +438,7 @@ class Doc:
                 path = ICONS[key]
                 from PIL import Image as _I
                 _w, _h = _I.open(path).size
-                out.append(('\x00PIC', self.pic(path, hmm * _w / _h, hmm)))
+                out.append(('\x00PIC', self.pic(path, hmm * _w / _h, hmm, alt='아이콘입니다.')))
                 # 아이콘 뒤 가는 빈칸: 닫는 괄호·가운뎃점·쉼표 앞에는 두지 않는다(그 자리에서 줄이 갈라져 ')'만 다음 줄로 가는 일을 막음)
                 if text[m.end():m.end() + 1] not in (')', '·', ',', '.', ']', '⟦', ''):
                     out.append((' ', self.cp(max(size - 4, 2), color, bold, None, font, ratio, 0)))
@@ -686,7 +686,7 @@ class Doc:
 
     # ------------------------------------------------------------------ 글상자(한글 도형)
     def rect_text(self, w_mm, h_mm, paras_xml, fill='#FFFFFF', grad=None, line=('SOLID', 0.3, '#000000'), round_=0,
-                  margin=(1.0, 1.0, 0.5, 0.5), valign='CENTER', shadow=None):
+                  margin=(1.0, 1.0, 0.5, 0.5), valign='CENTER', shadow=None, alt='사각형입니다.'):
         """글자처럼 취급하는 사각형 글상자. 요소 순서와 속성은 한글이 저장한 hwpx를 그대로 따른다.
         round_: 모서리 둥글기(0~50). grad=(색1, 색2, 각도). line=(SOLID|DOUBLE_SLIM|DASH|NONE, mm, 색)."""
         W_, H_ = mm(w_mm), mm(h_mm)
@@ -717,7 +717,7 @@ class Doc:
                 f'<hp:sz width="{W_}" widthRelTo="ABSOLUTE" height="{H_}" heightRelTo="ABSOLUTE" protect="0"/>'
                 f'<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="0" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" '
                 f'vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>'
-                f'<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>사각형입니다.</hp:shapeComment></hp:rect>')
+                f'<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>{escape(alt)}</hp:shapeComment></hp:rect>')
 
     # ------------------------------------------------------------------ 그림
     @staticmethod
@@ -1061,7 +1061,8 @@ class Doc:
         open(os.path.join(work, 'Contents/section0.xml'), 'w', encoding='utf-8').write(xml)
         # 미리보기 글
         import html as _html
-        txt = _html.unescape(re.sub(r'<[^>]+>', '', ''.join(self.body)))[:1000]
+        txt = re.sub(r'<hp:shapeComment>.*?</hp:shapeComment>', '', ''.join(self.body), flags=re.S)      # 대체텍스트는 본문 글이 아니다
+        txt = _html.unescape(re.sub(r'<[^>]+>', '', txt))[:1000]
         os.makedirs(os.path.join(work, 'Preview'), exist_ok=True)      # 빈 폴더는 저장소·압축에서 빠지므로 여기서 만든다
         open(os.path.join(work, 'Preview/PrvText.txt'), 'w', encoding='utf-8').write(txt)
         # 묶기: mimetype 먼저, 무압축

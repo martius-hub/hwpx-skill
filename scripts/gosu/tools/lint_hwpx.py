@@ -68,6 +68,20 @@ for tc in x.findall('.//hp:tc', ns):
     if (int(m.get('left')) + int(m.get('right'))) / U > w - 0.5:
         tightm += 1
 print('여백보다 좁은 칸', tightm); bad += tightm
+
+
+def _shared(a, b, ix, iy):
+    """두 글 상자가 겹친 네모 가운데 실제로 둘 다에 드는 비율: 원은 네모 모서리를 채우지 않는다."""
+    if not (a[5] or b[5]):
+        return 1.0
+    x0, y0, n, hit = max(a[0], b[0]), max(a[1], b[1]), 20, 0
+    for i in range(n):
+        for j in range(n):
+            px, py = x0 + ix * (i + 0.5) / n, y0 + iy * (j + 0.5) / n
+            hit += all(not s[5] or ((px - s[0]) / s[2] * 2 - 1) ** 2 + ((py - s[1]) / s[3] * 2 - 1) ** 2 <= 1 for s in (a, b))
+    return hit / n ** 2
+
+
 clash = 0
 TXT = ('rect', 'ellipse', 'polygon')
 for g in x.iter('{http://www.hancom.co.kr/hwpml/2011/paragraph}container'):
@@ -90,7 +104,7 @@ for g in x.iter('{http://www.hancom.co.kr/hwpml/2011/paragraph}container'):
         if tm is not None:
             ml, mr, mt, mb = (int(tm.get(k, '0')) / U for k in ('left', 'right', 'top', 'bottom'))
             bx, by, bw, bh = bx + ml, by + mt, max(bw - ml - mr, 0.1), max(bh - mt - mb, 0.1)
-        boxes.append((bx, by, bw, bh, txt[:10]))
+        boxes.append((bx, by, bw, bh, txt[:10], tag == 'ellipse'))
         if bx < -0.6 or by < -0.6 or bx + bw > gw + 0.6 or by + bh > gh + 0.6:
             clash += 1; print('  묶음 밖으로 나간 글:', repr(txt[:12]), round(bx, 1), round(by, 1), round(bw, 1), round(bh, 1), '/', round(gw, 1), round(gh, 1))
     for i in range(len(boxes)):
@@ -102,7 +116,7 @@ for g in x.iter('{http://www.hancom.co.kr/hwpml/2011/paragraph}container'):
                 small = min(a[2] * a[3], b_[2] * b_[3])
                 inner = (a[0] <= b_[0] and a[1] <= b_[1] and a[0] + a[2] >= b_[0] + b_[2] and a[1] + a[3] >= b_[1] + b_[3]) or \
                         (b_[0] <= a[0] and b_[1] <= a[1] and b_[0] + b_[2] >= a[0] + a[2] and b_[1] + b_[3] >= a[1] + a[3])
-                if ix * iy > 0.08 * small and not inner:
+                if ix * iy * _shared(a, b_, ix, iy) > 0.08 * small and not inner:
                     clash += 1; print('  서로 겹친 글 도형:', repr(a[4]), repr(b_[4]), round(ix, 1), 'x', round(iy, 1), 'mm')
 print('겹친 글 도형', clash); bad += clash
 # 도형 안 글의 세로 자리: 글이 든 도형(원·다각형·사각형)은 가운데 맞춤이어야 한다. 위쪽에 붙으면 원 안 이름이 원 위로 쏠린다.

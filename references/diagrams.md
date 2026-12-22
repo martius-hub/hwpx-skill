@@ -33,6 +33,9 @@ python3 scripts/hwpx_diagrams.py spec.json
 ```
 
 - 도식 블록마다 `"caption": "[그림 1] ..."`을 달면 아래에 캡션이 붙는다.
+- `hwpx_diagrams.py --parts`에 나오는 인자는 모두 키로 쓴다(`"size"`, `"source"` 등). 모르는 키가 있으면 블록 번호·유형·키 이름을 알리고 파일 없이 exit 2로 끝난다. 명세 맨 위의 키(`output`, `preset` 등)도 같다. 메모는 `_`나 `$`로 시작하는 키에 적는다.
+- `"source"`는 그림 아래 "자료: …" 줄이 된다(`cycle`·`bars`·`colchart`·`linechart` 등). `colchart`의 `"note"`는 따로 붙는 주석 줄이라 둘을 함께 쓸 수 있다.
+- 도식·그래프의 대체텍스트는 명세의 글과 값으로 짓는다("순환 도식: 만들기 → 점검 → 고치기", "세로 막대 그래프: 2025 41.3%, 2026 40.2%"). `"alt": "설명"`으로 바꾼다. 표로 그리는 도식(`swot`·`gantt`·`bars` 등)은 `"alt"`를 주면 표의 설명이 된다.
 - `roadmap`의 `phases`와 `colchart`의 `labels`는 2개 이상이어야 한다.
 - `preset`은 `formal`(계획서·공문서형, 기본), `refined`(결과·정책 보고서), `plain`(꾸밈 없이), `casual`(안내문), `report-box`(개조식 보고서, 요약 상자형), `report-band`(개조식 보고서, 굵은 띠형), `school`(활동지·형성평가지, 예제는 `examples/`). `theme`은 32가지 이름 또는 `["#주색", "#강조색"]`.
 - 표지(cover)를 쓰면 뒤에 `page_break`를 넣어 본문을 새 쪽에서 시작한다. 쪽이 많이 비거나 넘치면 `page_break` 위치를 조정한다.
@@ -74,7 +77,7 @@ python3 scripts/hwpx_diagrams.py spec.json
 ```
 
 - 노드는 처음 적힌 `subgraph`의 띠에 놓인다(안쪽 `subgraph`는 바깥 띠로 합친다). 어느 띠에도 없는 노드는 이름 없는 마지막 띠로 간다. `subgraph`가 없으면 멈춘다.
-- 되돌아가는 선(보완·반려)은 앞 노드의 띠 안을 돌아 간다. 노드 크기·글은 Mermaid가 잰 대로, 자리는 이 스크립트가 다시 잡는다(Node.js 20+는 그대로 필요).
+- 되돌아가는 선(보완·반려)은 앞 노드의 띠 안을 돌아 간다. 연결선 글이 노드와 겹칠 자리면 글 너비만큼 띠를 넓히고 선 위의 빈자리로 옮긴다. 노드 크기·글은 Mermaid가 잰 대로, 자리는 이 스크립트가 다시 잡는다(Node.js 20+는 그대로 필요).
 - 단계가 많은 `LR`은 글자가 7.5pt 아래로 내려가 `warning`이 붙기 쉽다. 그러면 `TD`로 바꾼다.
 
 ### 어골도(ishikawa)

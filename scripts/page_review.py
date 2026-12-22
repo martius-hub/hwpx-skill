@@ -47,6 +47,9 @@ OVERFLOW_MIN_MM = 1.0
 CELL_CLIP = re.compile(
     r'<clipPath id="cell-clip-[^"]*">\s*<rect[^>]* y="([0-9.\-]+)"[^>]* height="([0-9.]+)"'
 )
+# rhwp draws the text of a shape (box, circle, group) inside a group clipped to
+# its text box, after all body text of the page.
+GROUP = re.compile(r"<g\b[^>]*>|</g>")
 HEADING = re.compile(
     r"^\s*(?:[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\.|\d{1,2}\.(?!\d)|[가-하]\.|\(\d{1,2}\)|\([가-하]\)|[□■◆◇▶>]{1,2})\s*\S"
 )
@@ -76,24 +79,44 @@ def body_area(hwpx: Path) -> dict:
 
 def glyphs(svg: str) -> list[tuple[float, float, float, str]]:
     """(x, y, font size, character) for every drawn glyph, in drawing order."""
+    return [glyph[:4] for glyph in _marked_glyphs(svg)]
+
+
+def _marked_glyphs(svg: str) -> list[tuple[float, float, float, str, bool]]:
+    """glyphs() plus True for a glyph that belongs to the text box of a shape."""
     body = svg[max(svg.find("</defs>"), 0):]
+    tokens = [(match.start(), match) for match in GROUP.finditer(body)]
+    tokens += [(match.start(), match) for match in TEXT.finditer(body)]
     found = []
-    for match in TEXT.finditer(body):
+    groups: list[bool] = []
+    for _position, match in sorted(tokens, key=lambda token: token[0]):
+        if match.re is GROUP:
+            tag = match.group(0)
+            if tag == "</g>":
+                if groups:
+                    groups.pop()
+            elif not tag.endswith("/>"):
+                groups.append("url(#textbox-clip" in tag)
+            continue
         x = match.group(1) if match.group(1) is not None else match.group(3)
         y = match.group(2) if match.group(2) is not None else match.group(4)
         found.append(
-            (float(x), float(y), float(match.group(5)), html.unescape(match.group(6)))
+            (float(x), float(y), float(match.group(5)), html.unescape(match.group(6)), any(groups))
         )
     return found
 
 
 def lines(svg: str) -> list[dict]:
-    """Group glyphs into visual lines: same baseline, x continues rightward."""
+    """Group glyphs into visual lines: same baseline, x continues rightward.
+
+    "shape" is True for a line inside the text box of a shape.
+    """
     grouped: list[dict] = []
-    for x, y, size, character in glyphs(svg):
+    for x, y, size, character, shape in _marked_glyphs(svg):
         last = grouped[-1] if grouped else None
         if (
             last
+            and last["shape"] == shape
             and abs(last["y"] - y) < 0.6
             and x >= last["x1"] - 1
             and x - last["x1"] < 4.5 * size
@@ -102,7 +125,7 @@ def lines(svg: str) -> list[dict]:
             last["x1"] = x
             last["size"] = max(last["size"], size)
         else:
-            grouped.append({"x0": x, "x1": x, "y": y, "size": size, "text": character})
+            grouped.append({"x0": x, "x1": x, "y": y, "size": size, "text": character, "shape": shape})
     return grouped
 
 
@@ -174,7 +197,17 @@ def tail_lines(svg: str, top_px: float, bottom_px: float) -> list[dict]:
 
 
 def _body_lines(svg: str, top_px: float, bottom_px: float) -> list[dict]:
-    return [line for line in lines(svg) if top_px - 1 <= line["y"] <= bottom_px + 2 and line["text"].strip()]
+    """Lines inside the body box, top to bottom (drawing order puts shape text last)."""
+    found = [line for line in lines(svg) if top_px - 1 <= line["y"] <= bottom_px + 2 and line["text"].strip()]
+    return sorted(found, key=lambda line: line["y"])
+
+
+def _last_line(page_lines: list[dict]) -> dict | None:
+    """The body line that ends the page, or None when a shape with text stands below it."""
+    body = [line for line in page_lines if not line["shape"]]
+    if not body or any(line["shape"] and line["y"] > body[-1]["y"] + body[-1]["size"] for line in page_lines):
+        return None
+    return body[-1]
 
 
 def _starts_with_table(svg: str, top_px: float, first_text_y) -> bool:
@@ -263,20 +296,21 @@ def review_pages(hwpx: Path, svgs: list[Path]) -> dict:
     # whole and left a gap, a document of several pages without page numbers.
     texts = [svg_path.read_text(encoding="utf-8") for svg_path in svgs]
     width_px = (area["right"] - area["left"]) * PX_PER_MM
-    for number, svg in enumerate(texts, 1):
-        if number == len(texts):
-            break
-        here = _body_lines(svg, top_px, bottom_px)
-        following = _body_lines(texts[number], top_px, bottom_px)
-        sizes = sorted(line["size"] for line in here)
-        if len(here) >= 2 and following:
+    page_lines = [_body_lines(svg, top_px, bottom_px) for svg in texts]
+    for number, (here, following) in enumerate(zip(page_lines, page_lines[1:]), 1):
+        final = _last_line(here)
+        if len(here) >= 2 and following and final:
+            # a page of diagrams has too few body lines to tell the body size: take the whole document's
+            pool = here if not any(line["shape"] for line in here) else [line for p in page_lines for line in p if not line["shape"]]
+            sizes = sorted(line["size"] for line in pool)
             body_size = sizes[len(sizes) // 2]
+            opening = next((line["text"] for line in following if not line["shape"]), "")
             # a list "1. … / 2. …" that runs on to the next page is not a lone heading
-            if _looks_like_heading(here[-1], body_size, width_px) and not HEADING.match(following[0]["text"]):
+            if _looks_like_heading(final, body_size, width_px) and not HEADING.match(opening):
                 findings.append({
                     "page": number,
                     "code": "heading_at_page_bottom",
-                    "message": f"page {number} ends with the heading '{here[-1]['text'].strip()[:20]}'; "
+                    "message": f"page {number} ends with the heading '{final['text'].strip()[:20]}'; "
                     "keep it with the next paragraph (keep_with_next) or break before it",
                 })
         gap = pages[number - 1]["bottom_gap_mm"]

@@ -3,6 +3,8 @@
 요소 순서와 속성은 한글이 저장한 hwpx의 rect·container를 따른다.
 길이 단위는 mm. 모든 개체는 '글자처럼 취급'으로 넣거나 묶음(container)의 자식으로 넣는다."""
 import math
+import re
+from xml.sax.saxutils import escape
 from hwpx import mm
 
 NOLINE = ('NONE', 0.1, '#000000')
@@ -99,6 +101,69 @@ def bbox(pts):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+# ---------------------------------------------------------------- 값 글자
+def num(fmt, v):
+    """그래프 값 글자. 기본 꼴 '{:g}'는 여섯 자리를 넘는 수를 1.23457e+06으로 쓰거나 반올림하므로, 그런 수는 풀어 쓴다."""
+    if fmt != '{:g}':
+        return fmt.format(v)
+    t = f'{v:g}'
+    if float(t) == v and 'e' not in t or 1e-4 <= abs(v) < 1000:
+        return t
+    return f'{v:.{2 if abs(v) >= 1000 else 10}f}'.rstrip('0').rstrip('.')
+
+
+# ---------------------------------------------------------------- 대체텍스트(hp:shapeComment)
+def alt_plain(t):
+    """대체텍스트에 쓸 글: 줄 안 표기(**굵게**, {b:색:글}, ▸⇥, ⟦아이콘⟧)와 줄바꿈을 뺀 한 줄."""
+    t = str(t)
+    while True:
+        u = re.sub(r'\{[a-z]:[0-9A-Fa-f]{6}:([^{}]*)\}', r'\1', t)
+        if u == t:
+            break
+        t = u
+    t = re.sub(r'⟦[^⟧]*⟧|⟪[^⟫]*⟫', '', t).replace('**', '')
+    return ' '.join(re.sub(r'[▸⇥⇢↵\n]', ' ', t).split())
+
+
+def alt_item(it):
+    """(이름, 짧은 글, …) → '이름(짧은 글)'. 짧은 글이 없으면 이름만."""
+    if isinstance(it, str):
+        return alt_plain(it)
+    short = alt_plain(it[1]) if len(it) > 1 and it[1] else ''
+    return alt_plain(it[0]) + (f'({short})' if short else '')
+
+
+def alt_list(kind, items, center='', sep=', '):
+    """'종류: 가운데 중심, 이름(짧은 글), …'. 명세에 있는 글만 차례대로 잇는다."""
+    c = alt_plain(center) if center else ''
+    return f'{kind}: ' + (f'가운데 {c}, ' if c else '') + sep.join(alt_item(it) for it in items)
+
+
+def with_alt(xml, alt):
+    """xml에서 맨 처음 놓인 바깥 개체(도형·묶음·그림·표)의 대체텍스트를 alt로 바꾼다. 개체가 없으면 None.
+    바깥이 표여도 그 안의 묶음이 하나뿐이거나 꺾은선 그래프 그림이면(옆에 글을 붙인 배치) 표가 아니라 그 개체에 넣는다."""
+    seen = re.sub(r'<hp:ctrl>.*?</hp:ctrl>', lambda m: ' ' * len(m.group()), xml, flags=re.S)      # 머리말 그림은 건너뛴다
+    m = re.search(r'<hp:(container|rect|ellipse|polygon|line|pic|tbl)\b', seen)
+    if not m:
+        return None
+    if m.group(1) == 'tbl':
+        groups = [g for g in re.finditer(r'<hp:container\b', seen) if 'groupLevel="0"' in seen[g.start():seen.index('>', g.start())]]
+        chart = re.search(r'<hp:pic\b(?:(?!</hp:pic>).)*<hp:shapeComment>꺾은선 그래프: ', seen, flags=re.S)
+        m = groups[0] if len(groups) == 1 else chart or m
+    kind = re.match(r'<hp:(\w+)', seen[m.start():]).group(1)
+    comment = f'<hp:shapeComment>{escape(alt_plain(alt))}</hp:shapeComment>'
+    if kind == 'tbl':      # 표는 설명이 없다: 바깥 여백·캡션 뒤, 안 여백 앞
+        i = seen.index('<hp:inMargin', m.start())
+        return xml[:i] + comment + xml[i:]
+    depth = 0
+    for t in re.finditer(rf'<(/?)hp:{kind}\b', seen[m.start():]):
+        depth += -1 if t.group(1) else 1
+        if depth == 0:
+            end = m.start() + t.start()
+            i = seen.rindex('<hp:shapeComment>', 0, end)      # 바깥 개체의 설명은 닫는 꼬리표 바로 앞에 있다
+            return xml[:i] + comment + xml[end:]
+
+
 # ---------------------------------------------------------------- 개체 XML
 class Shapes:
     def __init__(self, D):
@@ -126,10 +191,11 @@ class Shapes:
 
     def el(self, kind, w, h, text=None, fill='#FFFFFF', grad=None, hatch=None, line=('SOLID', 0.12, '#000000'), round_=0, pts=None,
            margin=(0.5, 0.5, 0.3, 0.3), valign='CENTER', shadow=None, at=None, level=0, head='NORMAL', tail='NORMAL', hsz='SMALL_SMALL',
-           closed=True, p1=None, p2=None, extra='', img=None, float_=None):
+           closed=True, p1=None, p2=None, extra='', img=None, float_=None, alt=None):
         """kind: rect | ellipse | polygon | line. at=(x, y)이면 묶음의 자식(자리만 갖고 크기·위치 요소는 없다).
         img: 도형을 그림으로 채운다. shadow=(종류, 색, 거리): 종류 PARELLEL_RIGHTBOTTOM 등.
-        float_: 글자처럼 취급하지 않고 띄운다 {'x': mm, 'y': mm, 'rel': 'PAPER'|'PAGE'|'PARA', 'wrap': 'BEHIND_TEXT'}."""
+        float_: 글자처럼 취급하지 않고 띄운다 {'x': mm, 'y': mm, 'rel': 'PAPER'|'PAGE'|'PARA', 'wrap': 'BEHIND_TEXT'}.
+        alt: 대체텍스트(묶음의 자식에는 쓰지 않는다. 묶음에 준다)."""
         D = self.D
         W_, H_ = max(mm(w), 1), max(mm(h), 1)
         child = at is not None
@@ -182,7 +248,7 @@ class Shapes:
                 f'<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="0" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" '
                 f'vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>')
             tailx = (f'<hp:sz width="{W_}" widthRelTo="ABSOLUTE" height="{H_}" heightRelTo="ABSOLUTE" protect="0"/>{pos}'
-                     f'<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>{cm}</hp:shapeComment>')
+                     f'<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>{escape(alt_plain(alt)) if alt else cm}</hp:shapeComment>')
         return f'<hp:{tag} {common}{attr}>{head_xml}{ls}{fx}{sh}{dt}{geo}{extra}{tailx}</hp:{tag}>'
 
     # 자주 쓰는 모양
@@ -194,8 +260,9 @@ class Shapes:
             at = (at[0] + x0, at[1] + y0)
         return self.el('polygon', x1 - x0, y1 - y0, text=text, pts=pts, at=at, **kw)
 
-    def group(self, w, h, children, at=None, level=0):
-        """children: el(..., at=(x, y), level=1)로 만든 자식 XML들. 글자처럼 취급하는 묶음 개체."""
+    def group(self, w, h, children, at=None, level=0, alt=None):
+        """children: el(..., at=(x, y), level=1)로 만든 자식 XML들. 글자처럼 취급하는 묶음 개체.
+        alt: 대체텍스트(화면낭독기가 읽는다). 명세에 있는 글과 값으로 짓는다."""
         D = self.D
         W_, H_ = mm(w), mm(h)
         oid = D._next_oid()
@@ -208,7 +275,7 @@ class Shapes:
             f'<hp:sz width="{W_}" widthRelTo="ABSOLUTE" height="{H_}" heightRelTo="ABSOLUTE" protect="0"/>'
             f'<hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="0" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="PARA" '
             f'vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>'
-            f'<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>묶음 개체입니다.</hp:shapeComment>')
+            f'<hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:shapeComment>{escape(alt_plain(alt)) if alt else "묶음 개체입니다."}</hp:shapeComment>')
         return (f'<hp:container {idpart} textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="{lvl}" instid="{self._iid()}">'
                 f'<hp:offset x="{ox}" y="{oy}"/><hp:orgSz width="{W_}" height="{H_}"/><hp:curSz width="{W_}" height="{H_}"/><hp:flip horizontal="0" vertical="0"/>'
                 f'<hp:rotationInfo angle="0" centerX="{W_ // 2}" centerY="{H_ // 2}" rotateimage="1"/>'

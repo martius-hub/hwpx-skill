@@ -22,6 +22,7 @@ from art import Art, tint as _tint2, shade as _shade, deepen as _deepen, ink_on 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+COVER_ALT = '표지 바탕 도형입니다.'
 
 
 def load_preset(name_or_path):
@@ -212,7 +213,7 @@ class _Plate:
         if h <= 0:
             return False
         col = self.color or b.C['accent']
-        panel = b.G.el('rect', self.W0, round(h + 2 * self.pad + 1.6, 2), fill=_tint2(col, self.k), line=S.NOLINE, round_=5,
+        panel = b.G.el('rect', self.W0, round(h + 2 * self.pad + 1.6, 2), fill=_tint2(col, self.k), line=S.NOLINE, round_=5, alt='바탕 도형입니다.',
                        float_={'x': 0, 'y': 0, 'rel': 'PARA', 'hrel': 'COLUMN', 'wrap': 'BEHIND_TEXT'})
         panel = re.sub(r'zOrder="\d+"', 'zOrder="0"', panel, count=1)      # 판은 도식 아래에 그린다(나중에 만든 개체가 위에 오므로 순서를 맨 아래로)
         x = b.D.body[self.i]
@@ -335,6 +336,10 @@ class Book(Deco, Blocks, Show, School, Thinking):
 
     # ------------------------------------------------------------------ 기본
     def add(self, xml):
+        if getattr(self, '_alt_pending', None):      # alt=로 받은 설명: 이 부품이 처음 놓는 개체에 넣는다
+            y = S.with_alt(xml, self._alt_pending)
+            if y is not None:
+                xml, self._alt_pending = y, None
         if getattr(self, '_cb_pending', False) and '<hp:p ' in xml:      # column_break()가 예약한 단 나눔
             head = xml[:xml.index('>', xml.index('<hp:p '))]
             if 'columnBreak="1"' not in head:
@@ -535,13 +540,13 @@ class Book(Deco, Blocks, Show, School, Thinking):
             block = bool(getattr(self, '_cover_figures', None)) and not scene      # 숫자 표지: 위쪽을 주색 면으로 깔고 제목을 흰 글자로
             pop = C.get('pop', C['accent'])
             if block:
-                bg = self.G.el('rect', 210, 150, fill=C['accent'], line=S.NOLINE, float_={'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
-                bar = self.G.el('rect', 210, 3.0, fill=pop, line=S.NOLINE, float_={'x': 0, 'y': 150, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
+                bg = self.G.el('rect', 210, 150, fill=C['accent'], line=S.NOLINE, float_={'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt=COVER_ALT)
+                bar = self.G.el('rect', 210, 3.0, fill=pop, line=S.NOLINE, float_={'x': 0, 'y': 150, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt=COVER_ALT)
                 # 색 면 오른쪽에 겹친 원 장식(색 면 안에서만): 옅은 원 면 + 가는 고리 + 강조색 점
-                deco = self.G.el('ellipse', 132, 132, fill=_tint2(C['accent'], 0.08), line=S.NOLINE, float_={'x': 156, 'y': -4, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
-                deco += self.G.el('ellipse', 86, 86, fill=_tint2(C['accent'], 0.16), line=S.NOLINE, float_={'x': 179, 'y': 19, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
-                deco += self.G.el('ellipse', 146, 146, fill=None, line=('SOLID', 0.5, _tint2(C['accent'], 0.34)), float_={'x': 149, 'y': -11, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
-                deco += self.G.el('ellipse', 8, 8, fill=pop, line=S.NOLINE, float_={'x': 166, 'y': 108, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
+                deco = self.G.el('ellipse', 132, 132, fill=_tint2(C['accent'], 0.08), line=S.NOLINE, float_={'x': 156, 'y': -4, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt=COVER_ALT)
+                deco += self.G.el('ellipse', 86, 86, fill=_tint2(C['accent'], 0.16), line=S.NOLINE, float_={'x': 179, 'y': 19, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt=COVER_ALT)
+                deco += self.G.el('ellipse', 146, 146, fill=None, line=('SOLID', 0.5, _tint2(C['accent'], 0.34)), float_={'x': 149, 'y': -11, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt=COVER_ALT)
+                deco += self.G.el('ellipse', 8, 8, fill=pop, line=S.NOLINE, float_={'x': 166, 'y': 108, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt=COVER_ALT)
                 self.add(d.p_obj(bg + deco + bar, pp=d.pp(align='LEFT', line=100)))
             both = bool(scene) and bool(getattr(self, '_cover_figures', None))      # 그림과 숫자를 함께 싣는 표지: 간격을 줄여 한 쪽에 들게
             if both and self.T.get('cover_band', True):
@@ -549,9 +554,9 @@ class Book(Deco, Blocks, Show, School, Thinking):
                 # 면 높이는 제목 줄 수로 정한다: 제목·부제가 면 안에 들고, 그림 윗부분이 면에 8mm쯤 걸친다.
                 nl_ = str(title).replace('↵', '\n').count('\n') + 1
                 hb = 44.0 + nl_ * 12.6 + 10.2 + (7.0 if subtitle else 0.0) + 12.0
-                bg = self.G.el('rect', 210, hb, fill=C['ink'], line=S.NOLINE, float_={'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})      # 먹색 면: 로고 네모의 과제 색이 면과 섞이지 않게
-                deco = self.G.el('ellipse', 120, 120, fill=_tint2(C['ink'], 0.08), line=S.NOLINE, float_={'x': 150, 'y': -38, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
-                deco += self.G.el('ellipse', 136, 136, fill=None, line=('SOLID', 0.5, _tint2(C['ink'], 0.3)), float_={'x': 142, 'y': -46, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'})
+                bg = self.G.el('rect', 210, hb, fill=C['ink'], line=S.NOLINE, float_={'x': 0, 'y': 0, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt=COVER_ALT)      # 먹색 면: 로고 네모의 과제 색이 면과 섞이지 않게
+                deco = self.G.el('ellipse', 120, 120, fill=_tint2(C['ink'], 0.08), line=S.NOLINE, float_={'x': 150, 'y': -38, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt=COVER_ALT)
+                deco += self.G.el('ellipse', 136, 136, fill=None, line=('SOLID', 0.5, _tint2(C['ink'], 0.3)), float_={'x': 142, 'y': -46, 'rel': 'PAPER', 'wrap': 'BEHIND_TEXT'}, alt=COVER_ALT)
                 self.add(d.p_obj(bg + deco, pp=d.pp(align='LEFT', line=100)))
                 block = True
             self.gap(20 if both else 30)
@@ -637,7 +642,7 @@ class Book(Deco, Blocks, Show, School, Thinking):
             col = color or self.series(k)
             lp = self.D.p(ch.upper(), pp=self.D.pp(align='CENTER', line=100), size=ts * 1.75, bold=True, color='#FFFFFF', font=self.F['display'])
             kids.append(self.G.el('rect', ts, ts, text=lp, fill=col, line=S.NOLINE, round_=16, margin=(0, 0, 0, 0), valign='CENTER', at=(k * (ts + tg), 0), level=1))
-        grp = self.G.group(gw, ts, kids)
+        grp = self.G.group(gw, ts, kids, alt=f'상징 표지: {word}')
         return gw + 6.0, [self.D.p_obj(grp, pp=self.D.pp(align='RIGHT', line=100))]
 
     def chapter(self, num, title, page_break=False, lede=''):
@@ -676,7 +681,7 @@ class Book(Deco, Blocks, Show, School, Thinking):
             kids = [self.G.el('rect', 92, 9.8, text=tp, fill=C['plate'], line=('SOLID', 0.4, C.get('line', '#98A8C0')), round_=50,
                               margin=(7.0, 2.0, 0, 0), at=(6.0, 1.1), level=1),
                     self.G.el('ellipse', 12, 12, text=nump, fill=C['accent'], line=('SOLID', 0.5, '#FFFFFF'), margin=(0, 0, 0, 0), at=(0, 0), level=1)]
-            self.add(d.p_obj(self.G.group(98, 12, kids), pp=d.pp(align='CENTER', line=100, prev=0 if top else 3.0 + fx, nxt=1.4, keep_next=True),
+            self.add(d.p_obj(self.G.group(98, 12, kids, alt=f'장 제목: {num} {title}'), pp=d.pp(align='CENTER', line=100, prev=0 if top else 3.0 + fx, nxt=1.4, keep_next=True),
                              page_break=page_break, before=self._before(page_break)))
         elif style == 'band':      # 주색 번호 칸 + 옅은 제목 띠 + 강조색 밑줄
             pop = C.get('pop', C['accent'])
@@ -753,7 +758,7 @@ class Book(Deco, Blocks, Show, School, Thinking):
             else:      # 번호 없는 장: 빈 원을 그리지 않고 띠 왼쪽 끝에 주색 막대만 둔다
                 kids = [self.G.el('rect', self.W, 10.6, text=tp, fill=_tint2(col, 0.86), line=S.NOLINE, round_=50, margin=(8.0, 14.0, 0, 0), at=(0, 1.2), level=1),
                         self.G.el('rect', 2.2, 6.0, fill=col, line=S.NOLINE, round_=50, at=(4.0, 3.5), level=1)]
-            self.add(d.p_obj(self.G.group(self.W, 13, kids), pp=d.pp(align='LEFT', line=100, prev=0 if top else 3.6 + fx, nxt=1.8, keep_next=True),
+            self.add(d.p_obj(self.G.group(self.W, 13, kids, alt=f'장 제목: {num} {title}'), pp=d.pp(align='LEFT', line=100, prev=0 if top else 3.6 + fx, nxt=1.8, keep_next=True),
                              page_break=page_break, before=self._before(page_break)))
         else:      # ribbon
             tp = d.p(f'{num}  {title}', pp=d.pp(align='LEFT', line=100), size=Z['chapter'], bold=True, font=F['head'], color='#FFFFFF')
@@ -1240,7 +1245,7 @@ class Book(Deco, Blocks, Show, School, Thinking):
         top = max_value or (100.0 if unit == '%' else max(x for _, vs in rows_v for x in vs))
         ns = max(len(vs) for _, vs in rows_v)
         colors = [C['accent']] if ns == 1 else ([_tint(C['accent'], 0.55), C['accent']] if ns == 2 else [_tint(C['accent'], 0.6), C['accent'], C.get('pop', C['accent'])])
-        bw = self.W - label_w - 2.4 - 15.0      # 막대가 가장 길 때의 너비: 칸 안쪽 너비에서 값 글자 자리(15mm)를 뺀다
+        bw = self.W - label_w - 2.4 - max(15.0, max(self.D.est_mm(S.num(fmt, x) + unit, size) for _, vs in rows_v for x in vs) * 1.1 + 2.0)      # 막대가 가장 길 때의 너비: 칸 안쪽 너비에서 값 글자 자리(15mm, 값이 길면 그만큼)를 뺀다
         if series:
             leg = '   '.join(f'{{c:{colors[i % len(colors)][1:]}:■}} {s}' for i, s in enumerate(series))
             self.add(d.p(leg, pp=d.pp(align='RIGHT', line=130, prev=0.6), size=size - 0.4, color=C['text']))
@@ -1250,8 +1255,9 @@ class Book(Deco, Blocks, Show, School, Thinking):
             ps = []
             for j, v in enumerate(vs):
                 w = max(0.4, min(float(v), top) / top * bw)
-                bar = self.G.el('rect', w, bar_h, fill=colors[j % len(colors)], line=S.NOLINE)
-                val = f'<hp:run charPrIDRef="{d.cp(size - 0.4, C["ink"], True)}"><hp:t> {escape(fmt.format(v) + unit)}</hp:t></hp:run>'
+                name = f'{series[j]} ' if series and j < len(series) else ''
+                bar = self.G.el('rect', w, bar_h, fill=colors[j % len(colors)], line=S.NOLINE, alt=f'막대: {k} {name}{S.num(fmt, v)}{unit}')
+                val = f'<hp:run charPrIDRef="{d.cp(size - 0.4, C["ink"], True)}"><hp:t> {escape(S.num(fmt, v) + unit)}</hp:t></hp:run>'
                 # 줄 높이는 고정값으로 둔다(비율로 두면 쪽 채움 배율에 따라 한글과 렌더러의 줄 높이가 달라진다)
                 ps.append(d.p_obj(bar, pp=d.pp(align='LEFT', line=(bar_h + 1.0) * 2.835, line_type='FIXED'), after=val))
             last = i == n - 1
@@ -1417,9 +1423,41 @@ def _figure_parts():
         w.__signature__ = sig.replace(parameters=ps)
         w.__doc__ = (fn.__doc__ or '') + ' caption=: 그림 아래 캡션([그림 n] …), source=: 자료 줄.'
         return w
-    for name in ('bars', 'likert', 'prepost', 'donuts', 'linechart', 'cycle', 'system', 'swot', 'acronym'):
+    for name in ('bars', 'colchart', 'likert', 'prepost', 'donuts', 'linechart', 'cycle', 'system', 'swot', 'acronym'):
         if hasattr(Book, name):
             setattr(Book, name, wrap(getattr(Book, name)))
 
 
+# alt=(대체텍스트)를 받는 도식·그래프 부품
+ALT_PARTS = ('org', 'swot', 'swot_circle', 'swot_petal', 'roadmap', 'gantt', 'flow', 'cards', 'cycle', 'pyramid', 'matrix', 'venn', 'chevrons',
+             'funnel', 'stack', 'pillars', 'bars', 'colchart', 'radial', 'ring', 'hexagons', 'combine', 'system', 'timeline', 'compare', 'steps',
+             'icon_cards', 'tiles', 'acronym', 'linechart', 'donuts', 'likert', 'prepost', 'bar_table', 'venn_blank', 'idea_web', 'viewpoints')
+
+
+def _alt_parts():
+    """도식·그래프 부품에 alt=(대체텍스트)를 붙인다. 주지 않으면 도형마다 명세의 글과 값으로 지은 설명이 들어간다."""
+    import functools, inspect
+
+    def wrap(fn):
+        @functools.wraps(fn)
+        def w(self, *a, alt=None, **k):
+            if not alt:
+                return fn(self, *a, **k)
+            self._alt_pending = alt
+            try:
+                r = fn(self, *a, **k)
+                if self._alt_pending:
+                    raise ValueError(f'{fn.__name__}: alt를 넣을 도형이나 표가 없습니다')
+            finally:
+                self._alt_pending = None
+            return r
+        sig = inspect.signature(fn)
+        w.__signature__ = sig.replace(parameters=[*sig.parameters.values(), inspect.Parameter('alt', inspect.Parameter.KEYWORD_ONLY, default=None)])
+        w.__doc__ = (fn.__doc__ or '') + ' alt=: 대체텍스트(없으면 명세의 글과 값으로 짓는다).'
+        return w
+    for name in ALT_PARTS:
+        setattr(Book, name, wrap(getattr(Book, name)))
+
+
 _figure_parts()
+_alt_parts()
