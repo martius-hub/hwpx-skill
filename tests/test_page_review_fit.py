@@ -47,6 +47,28 @@ class PageFit(unittest.TestCase):
         listed = self.codes({'blocks': lines + ['1. 첫 항목입니다.', '2. 둘째 항목입니다.', '3. 셋째 항목입니다.']}, 'l')
         self.assertNotIn('heading_at_page_bottom', listed)
 
+    def diagram_findings(self, blocks, name):
+        doc = self.dir / (name + '.hwpx')
+        path = self.dir / (name + '.json')
+        path.write_text(json.dumps({'output': str(doc), 'blocks': blocks}, ensure_ascii=False), encoding='utf-8')
+        r = run('hwpx_diagrams.py', path)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        r = run('render_hwpx.py', doc, '--output-dir', self.dir / ('r-' + name), '--no-png', '--engine', 'rhwp')
+        review = json.loads(r.stdout)['page_review']
+        self.assertGreaterEqual(len(review['pages']), 2)
+        return [f['message'] for f in review['findings'] if f['code'] == 'heading_at_page_bottom']
+
+    def test_text_in_shapes_is_not_a_heading_at_page_bottom(self):
+        venn = {'type': 'venn', 'items': [['자율성', '설명'], ['유능감', '설명'], ['관계성', '설명']], 'center': '글자 수정', 'caption': '[그림 1] 겹치는 일'}
+        after = [{'type': 'para', 'text': LONG, 'page_break': True}, {'type': 'para', 'text': LONG}]
+        body = [{'type': 'para', 'text': LONG}] * 3
+        self.assertEqual(self.diagram_findings(body + [venn] + after, 'venn'), [])
+        self.assertEqual(self.diagram_findings(body + [{**venn, 'caption': None}] + after, 'bare'), [])
+        # 도형이 있는 쪽이라도 제목만 홀로 남으면 알린다
+        lone = self.diagram_findings(body + [venn, {'type': 'para', 'text': '2. 추진 계획'}] + after, 'lone')
+        self.assertEqual(len(lone), 1)
+        self.assertIn("'2.추진계획'", lone[0])
+
     def test_one_page_has_no_fit_findings(self):
         self.assertEqual(self.codes({'blocks': ['짧은 문서.']}, 'one'), [])
 

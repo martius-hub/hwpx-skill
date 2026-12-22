@@ -55,7 +55,7 @@ python3 scripts/render_hwpx.py 결과.hwpx --output-dir 렌더링결과/ --highl
 - 실제 파일 목록은 render.json의 `page_images`에 있다.
 - render.json의 `page_review`에 쪽 채움률·꼬리줄 같은 권고 지표가 들어 있다. `findings`의 `code`:
   - `page_underfull`(마지막이 아닌 쪽이 75% 아래로 참), `page_tight`(아래 여유 3mm 미만), `tail_line`(1~3자만 다음 줄로), `last_page_nearly_empty`(마지막 쪽 8% 아래)
-  - `heading_at_page_bottom`: 쪽 맨 끝 줄이 제목(Ⅰ.·1.·가.·□ 꼴이나 본문보다 큰 글자)이고 본문은 다음 쪽에서 시작한다. 그 제목에 `keep_with_next`를 주거나 제목 앞에서 쪽을 나눈다. 다음 쪽도 `2.` 같은 항목으로 시작하면(목록이 이어짐) 알리지 않는다.
+  - `heading_at_page_bottom`: 쪽 맨 끝 줄(실제 세로 위치로 고른다)이 제목(Ⅰ.·1.·가.·□ 꼴이나 본문보다 큰 글자)이고 본문은 다음 쪽에서 시작한다. 도형 안 글은 제목으로 보지 않고, 줄 아래에 글이 든 도형이 있어도 알리지 않는다. 그 제목에 `keep_with_next`를 주거나 제목 앞에서 쪽을 나눈다. 다음 쪽도 `2.` 같은 항목으로 시작하면(목록이 이어짐) 알리지 않는다.
   - `table_pushed_whole`: 쪽이 35mm 이상 비었는데 다음 쪽이 표로 시작한다. 표가 통째로 넘어간 것이다. 표가 행 사이에서 나뉘게(글자처럼 취급 끔, 머리 행 반복; 새 문서는 `typeset.py`, 받은 문서는 `table_flow_hwpx.py`) 하거나 앞 문단을 옮긴다. 한 행이 아주 높으면 행을 나눈다.
   - `table_overflow`: 표 칸(쪽 SVG의 `cell-clip` 사각형)의 아래 끝이 본문 아래 경계보다 1mm 넘게 내려가 행이 잘린 쪽. `overflow_mm`에 넘친 길이가 있다. 글자처럼 취급 표가 한 쪽보다 길 때 생긴다. `table_flow_hwpx.py 문서.hwpx 결과.hwpx --tables S0.Tn`(주소는 `layout_lint.py`의 `inline_table_too_tall`)이나 `--long`으로 흐름 표로 바꾼다.
   - `page_number_missing`: 두 쪽 이상인데 쪽 번호가 없다. 공문서는 아래 가운데에 둔다(`make_hwpx_blocks.py`의 `"page_number": true`).
