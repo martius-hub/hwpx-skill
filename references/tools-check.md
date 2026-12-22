@@ -25,7 +25,7 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,layout,numb
 1. `python3 scripts/verify_hwpx.py FILE.hwpx`(표준 라이브러리만): `VALID HWPX`가 나와야 한다. zip 구조, mimetype(맨 앞·무압축), 필수 파트, XML 파싱, 본문 텍스트를 확인한다. 도식 문서는 `hwpx_diagrams.py`의 lint 결과도 함께 본다.
 2. `python3 scripts/check_hwpx.py FILE.hwpx [원본.hwpx]`: `확인 통과`가 나와야 한다.
    - 서식 번호(charPr·paraPr·borderFill·style) 참조가 header.xml에 모두 있는지, 표 칸 수가 맞는지 본다(verify·validate로는 잡히지 않는 서식 번호 오류).
-   - 남은 `○○` 자리도 목록으로 나온다. 양식을 채웠으면 원본을 함께 주어 서식·표 구조가 바뀌지 않았는지 비교한다.
+   - 남은 `○○` 자리(날짜·요일·기간·시각·단위 자리의 한 글자 `○` 포함)도 목록으로 나온다. 양식을 채웠으면 원본을 함께 주어 서식·표 구조가 바뀌지 않았는지 비교한다.
    - 빈 ZIP, UTF-8이 아닌 mimetype, 칸 주소(`cellAddr`)가 없는 표 칸도 멈추지 않고 `오류:`로 보고한다.
    - `check_hwpx.py FILE.hwpx --json`은 같은 결과를 JSON 하나(`ok`, `errors`, `placeholders`, `alt_text`, `notes`)로 낸다. `qa_hwpx.py`는 이 JSON을 그대로 읽는다.
 
@@ -55,8 +55,10 @@ python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--let
   - severity가 `error`인 지적: 공문 표기(`official`), 예산 식·표 합계(`budget`, 예: `BUDGET_TOTAL_MISMATCH` + `"suggest": "900,000 → 800,000"`), 윤문·구성(`slop`·`logic`), AI 친화(`ai-friendly`)
   - 렌더 `page_review`의 `table_overflow`(표 아래 행이 잘림). 주소는 `2쪽`처럼 쪽
   - 양식(`--origin`): 남은 필수 칸 `form_required`, 본인이 직접 쓸 칸에 글이 들어간 `personal_filled`, 쪽이 늘어날 수 있는 `page_spill`
-  - 패키지가 없거나 실행에 실패한 점검 `tool_error`(돌리지 못한 점검을 통과로 오해하지 않게)
-- `holes`: `placeholders`와 같은 `○○` 자리를 블록 주소와 함께 낸다. `{"address": "S0.P3", "block": "para", "text": …}`, 표 칸이면 칸마다 `{"address": "S0.T1.R2.C1", "block": "cell", …}`. 채울 곳 목록을 사용자에게 알리거나 `fill_cells_hwpx.py fill`의 `"cells"`에 그대로 넣는다.
+  - 패키지가 없거나 실행에 실패한 점검 `tool_error`(돌리지 못한 점검을 통과로 오해하지 않게). 도구가 도중에 멈춘 경우, 렌더 실패, 쪽 그림(PNG)을 못 만든 경우도 들어간다
+  - `--render` 폴더는 새 폴더나 빈 폴더여야 한다. 비어 있지 않으면 있던 파일을 건드리지 않고 `tool_error`로 알린다. 그때 폴더에 있는 쪽 그림은 이번 결과가 아니므로 보지 말고, 다른 폴더를 주어 다시 돌린다
+  - 렌더는 됐지만 `--expected-pages`와 쪽 수가 다름 `page_count`
+- `holes`: `placeholders`와 같은 빈자리를 블록 주소와 함께 낸다. `○○`는 어디에 있든, 한 글자 `○`는 날짜·요일·기간·시각·단위 자리(`2027. ○. ○.`, `(○)`, `○박 ○일`, `○시`, `○명`)일 때만 빈자리로 본다. 줄 첫머리 글머리표(`○ 추진 배경`)와 표 칸의 `○` 표시는 뺀다. `{"address": "S0.P3", "block": "para", "text": …}`, 표 칸이면 칸마다 `{"address": "S0.T1.R2.C1", "block": "cell", …}`. 채울 곳 목록을 사용자에게 알리거나 `fill_cells_hwpx.py fill`의 `"cells"`에 그대로 넣는다.
 
 ## AI 친화 보고서 (행정안전부, 2026. 8.)
 
@@ -194,7 +196,7 @@ python3 scripts/munche_lint.py 본문.txt              # 문체(종결·사역·
 
 | 도구 | 보는 것 | 종료 코드 |
 |---|---|---|
-| `slop_lint.py` | 결론적으로·요컨대(error), 시사하는 바가·게임체인저(error), 획기적·극대화, 급변하는·중요성이 날로, 만족도 향상·체감도 높은, 번역투 반복, "A, B, 그리고 C", 줄 첫머리 이는·이를 통해 반복, 이모지, 숫자 없이 강화·제고로 끝나는 줄이 15% 이상 | error 있으면 2 |
+| `slop_lint.py` | 결론적으로·요컨대(error), 시사하는 바가·게임체인저(error), 획기적·극대화, 급변하는·중요성이 날로, 만족도 향상·체감도 높은, 번역투 반복, "A, B, 그리고 C", 줄 첫머리 이는·이를 통해 반복, 도모하고자·혁신적인·중요한 역할(한 번이라도), 다양한·효과적으로·체계적인·적극적으로·한층·더불어·나아가·줄 첫머리 이에·~를 통해(문서 안 합계 3회 이상), 이모지, 숫자 없이 강화·제고로 끝나는 줄이 15% 이상 | error 있으면 2 |
 | `logic_lint.py` | 장 이름에 역할(배경·현황·문제·방안·실행·효과)을 매겨 왜 → 무엇을 → 어떻게 흐름을 본다. 서론·본론·결론 장 이름(error), 방안만 있고 배경·근거가 없음(error), 일정·예산 장 없음, 배경에 수치·법령·날짜·○○ 없음, 짝 없는 문제점, 기대효과에 목표치 없음 | error 있으면 2 |
 | `budget_lint.py` | `단가 × 수량 × 기간 = 금액` 식 검산, 표 합계 행 = 항목(또는 소계) 합(비율·단가 열 제외), $·USD 표기, 원화 없는 달러, 환율 기준 누락, 증감 기준(본예산·추경) 누락 | error 있으면 1 |
 | `number_lint.py` | 표 앞뒤 본문의 수치("218억원", "1,250명")가 근처 표에 있는지. 기준·목표값("이상", "목표")은 뺀다. 오류가 아니라 확인 목록 | 늘 0 |

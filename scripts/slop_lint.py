@@ -21,6 +21,10 @@ kordoc(MIT, chrisryugj/kordoc) src/hwpx/slop-lint.ts 의 규칙을 옮겼다. �
   SLOP_TRIAD          warning  "A, B, 그리고 C"
   SLOP_META_LEAD      warning  줄 첫머리 이는·이를 통해·이러한 (문서 안 2회 이상)
   SLOP_AI_JARGON      warning  As-Is·To-Be·소결 같은 AI 초안 말
+  SLOP_STOCK_PHRASE   warning  도모하고자·혁신적인·중요한 역할 (한 번이라도)
+  SLOP_FILLER         warning  다양한·효과적으로·체계적인·적극적으로·한층·더불어·나아가·줄 첫머리 이에·~를 통해
+                               (문서 안 합계 3회 이상). 더불어민주당·"앞으로 나아가"(동사)와
+                               SLOP_META_LEAD 가 보는 "이에 따라"·줄 첫머리 "이를 통해"는 세지 않는다
   SLOP_EMOJI          warning  그림 문자
   SLOP_COLON_HEADING  warning  "제목: 부제" 꼴 Markdown 헤딩
   SLOP_YEAR_QUOTE_MIX warning  연도 약칭 따옴표('26 와 ’26)를 섞어 씀
@@ -72,12 +76,24 @@ RULES = [
     ("SLOP_AI_JARGON", "warning",
      re.compile(r"As-Is|To-Be|환각 차단|온톨로지|근거 그래프|(?<![가-힣])소결(?![가-힣])"),
      "생성형 AI 초안에 흔한 말(사람이 쓴 보고서에는 드묾)", "현행·개선안, 결론 줄(⇒) 등 기관에서 쓰는 말로", 0),
+    # 아래 두 규칙의 낱말은 사람이 쓴 공문에도 나오므로 error 로 올리지 않는다.
+    ("SLOP_STOCK_PHRASE", "warning", re.compile(r"도모하고자|혁신적인|중요한 역할"),
+     "흔한 상투어: 무엇을 하는지 드러나지 않음", "할 일·대상·수치로 바꿔 씀", 0),
+    ("SLOP_FILLER", "warning",
+     re.compile(r"(?<![가-힣])(?:다양한|체계적인|한층)(?![가-힣])|(?<![가-힣])(?:효과적으로|적극적으로)|"
+                r"(?<![가-힣])더불어(?=[ \t,]|$)(?![ \t]*(?:민주당|시민당|사는|살아|잘 사는))|"
+                r"(?<![가-힣])(?<!로 )(?<!향해 )(?<!길을 )(?<!걸음 )(?<!발 )(?<!함께 )나아가(?:서는)?(?=[ \t,])|"
+                r"^[ \t]*(?:(?:[-□○ㅇ❍◦ㆍ·•*>]|\d+[.)]|[가-하][.)])[ \t]*)?이에(?=[ \t,])"
+                r"(?![ \t,]*(?:따라|따른|따르|대한|대하|대해|관한|관하|준하|준한|해당|의거|근거|반해|반하|불구|비해))|"
+                r"[을를] 통(?:해|하여)(?:서)?(?![가-힣])"),
+     "상투어 반복(문서 안 합계 3회 이상)", "지우거나 종류·방법·수치로: 다양한 활동→독서 토론 등 3종", 3),
     ("SLOP_EMOJI", "warning", re.compile("[✅✨❌⭐\U0001F300-\U0001FAFF]"),
      "그림 문자는 공문서에 쓰지 않음", "지움 또는 □·ㅇ·※ 부호로", 0),
     ("SLOP_COLON_HEADING", "warning", re.compile(r"^#{1,6}[ \t]+[^\n:：]{1,19}[^\s:：][:：][ \t]+\S"),
      "'제목: 부제' 꼴 헤딩: 장 이름은 명사구 하나", "예) Ⅱ. 현황 및 문제점", 0),
 ]
 
+META_LEAD = next(rx for code, _, rx, *_ in RULES if code == "SLOP_META_LEAD")
 VAGUE_END = re.compile(r"(?:강화|제고|도모|증진|향상|활성화|구축|기여|확립|정착|내실화|극대화|선도|실현|조성|"
                        r"확산|고도화)[ \t]*(?:필요|추진|도모|기대)?[.。]?$")
 CONCRETE = re.compile(r"\d|○○|「|[A-Z]{2,}")
@@ -94,8 +110,11 @@ def lint(text_lines):
     for no, line, skip in doc_lines.fenced(text_lines):
         if skip:
             continue
+        lead = META_LEAD.match(line)
         for code, sev, rx, msg, fix, min_count in RULES:
             for m in rx.finditer(line):
+                if code == "SLOP_FILLER" and lead and m.start() < lead.end():
+                    continue                    # 줄 첫머리 "이를 통해"는 SLOP_META_LEAD 몫
                 hit = {"line": no, "match": m.group(0).strip() or m.group(0), "rule": code,
                        "severity": sev, "message": msg, "suggest": fix}
                 (pending.setdefault(code, []) if min_count else findings).append(hit)

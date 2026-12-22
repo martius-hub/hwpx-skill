@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """만든 .hwpx가 깨지지 않았는지 확인하고, 비워 둔 ○○ 자리를 알려 준다.
 템플릿의 {{…}} 자리가 남아 있으면 채우다 만 문서이므로 오류로 본다(○○는 일부러 비운 자리라 목록만).
+한 글자 ○는 날짜·요일·기간·시각·단위 자리(2027. ○. ○., (○), ○박 ○일, ○시, ○명)일 때만 빈자리로 본다.
 대체텍스트(개체 설명)가 비었거나 "그림입니다." 같은 기본값인 그림·도형도 알려 준다(오류는 아님).
 
 사용: python3 check_hwpx.py 파일.hwpx [원본.hwpx] [--json]
@@ -18,7 +19,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zip_gate
 
-from hwpx_common import MIMETYPE, alt_text_issues, section_names, t_preview_text, utf8_stdio
+from hwpx_common import MIMETYPE, alt_text_issues, has_placeholder, section_names, t_preview_text, utf8_stdio
 
 HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 HH = "{http://www.hancom.co.kr/hwpml/2011/head}"
@@ -276,7 +277,7 @@ def main():
     if stubs:
         shown = ", ".join(dict.fromkeys(stubs))
         err(f"채우지 않은 템플릿 자리 {len(stubs)}군데: {shown[:200]} (fill_hwpx.py로 모두 바꾸고, 모르는 값은 ○○)")
-    holes = [l.strip()[:60] for l in all_text if "○○" in l]
+    holes = [l.strip()[:60] for l in all_text if has_placeholder(l)]
     report.update(paragraphs=len(all_text), chars=sum(len(l) for l in all_text), placeholders=holes,
                   alt_text=[{"kind": k, "why": why, "text": (t.splitlines()[0][:40] if t else "")}
                             for k, t, why in alt_issues])
