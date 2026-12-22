@@ -101,6 +101,17 @@ def bbox(pts):
     return min(xs), min(ys), max(xs), max(ys)
 
 
+# ---------------------------------------------------------------- 값 글자
+def num(fmt, v):
+    """그래프 값 글자. 기본 꼴 '{:g}'는 여섯 자리를 넘는 수를 1.23457e+06으로 쓰거나 반올림하므로, 그런 수는 풀어 쓴다."""
+    if fmt != '{:g}':
+        return fmt.format(v)
+    t = f'{v:g}'
+    if float(t) == v and 'e' not in t or 1e-4 <= abs(v) < 1000:
+        return t
+    return f'{v:.{2 if abs(v) >= 1000 else 10}f}'.rstrip('0').rstrip('.')
+
+
 # ---------------------------------------------------------------- 대체텍스트(hp:shapeComment)
 def alt_plain(t):
     """대체텍스트에 쓸 글: 줄 안 표기(**굵게**, {b:색:글}, ▸⇥, ⟦아이콘⟧)와 줄바꿈을 뺀 한 줄."""

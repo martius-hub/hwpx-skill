@@ -183,5 +183,63 @@ class AltTextTest(Base):
         self.assertEqual(self.issues(xml), [])
 
 
+
+class DetailTest(Base):
+    def test_unknown_top_level_key_stops(self):
+        result, out = self.make([CYCLE], presett='casual', _메모='x')
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn('명세 맨 위: 모르는 키 "presett" (혹시 "preset"?)', result.stderr)
+        self.assertNotIn('_메모', result.stderr)
+        self.assertFalse(out.exists())
+
+    def test_swot_labels_in_every_style(self):
+        for style in (None, 'circle', 'petal'):
+            for labels in ({'S': '잘함', 'W': '아쉬움'}, {'S': ['잘함', 'Good'], 'W': ['아쉬움']}):
+                with self.subTest(style=style, labels=labels):
+                    xml = self.xml([{'type': 'swot', **SWOT, 'style': style, 'labels': labels}], 'swot')
+                    for want in ('잘함', '아쉬움', '기회', '위협'):      # 빠진 칸은 기본 이름
+                        self.assertIn(want, xml)
+                    self.assertNotIn('강점', xml)
+
+    def test_large_numbers_are_written_out(self):
+        big = 1234567
+        xml = self.xml([{'type': 'linechart', 'labels': ['가', '나'], 'series': [[big, 123456.7]]},
+                        {'type': 'colchart', 'labels': ['가', '나'], 'series': [[big, 2]], 'unit': '원'},
+                        {'type': 'colchart', 'labels': ['가', '나'], 'series': [[big, 1300000]], 'kind': 'line', 'ymin': 1000000},
+                        {'type': 'bars', 'items': [['가', big], ['나', 46.0]], 'unit': '명'},
+                        {'type': 'prepost', 'items': [['가', big, 2345678]], 'unit': '원'}])
+        self.assertNotRegex(xml, r'\d+e\+\d+')
+        for want in ('1234567', '123456.7', '1234567명', '46명', '1111111원'):
+            self.assertIn(want, xml)
+
+    def test_line_value_at_the_axis_top_stays_inside(self):
+        for more in ({}, {'ymin': 100}, {'ymin': 100, 'unit': '건'}):
+            with self.subTest(more=more):
+                self.xml([{'type': 'colchart', 'labels': ['가', '나'], 'series': [[123, 130]], 'kind': 'line', **more}])
+
+    def test_lint_uses_the_circle_not_its_corners(self):
+        self.xml([{'type': 'ring', 'items': P3, 'center': '중심'}])      # lint OK 까지 본다
+
+    def test_lint_still_finds_overlapping_circles(self):
+        xml = self.xml([{'type': 'radial', 'center': '독서', 'items': P3}])
+        box = [m for m in re.finditer(r'<hp:ellipse .*?</hp:ellipse>', xml, re.S) if '<hp:t>' in m.group()]
+        at = [re.search(r'<hp:offset [^>]*>', m.group()).group() for m in box]
+        moved = box[0].group().replace(at[0], at[1])
+        out, src = self.dir / 'hit.hwpx', self.dir / 'doc.hwpx'
+        with zipfile.ZipFile(src) as a, zipfile.ZipFile(out, 'w') as b:
+            for n in a.namelist():
+                data = a.read(n)
+                b.writestr(n, xml.replace(box[0].group(), moved).encode('utf-8') if n == 'Contents/section0.xml' else data)
+        self.assertIn('서로 겹친 글 도형', run('gosu/tools/lint_hwpx.py', out).stdout)
+
+    def test_preview_text_leaves_alt_text_out(self):
+        _, out = self.make([{'type': 'bars', 'items': [['학생', 46]], 'unit': '%'}, {'type': 'para', 'text': '본문 글'}])
+        with zipfile.ZipFile(out) as z:
+            text = z.read('Preview/PrvText.txt').decode('utf-8')
+        self.assertIn('본문 글', text)
+        self.assertIn('46%', text)
+        self.assertNotIn('막대:', text)
+
+
 if __name__ == '__main__':
     unittest.main()

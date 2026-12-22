@@ -258,15 +258,20 @@ class Blocks:
         self._head_end = self._n_added
 
     # ------------------------------------------------------------------ SWOT
+    @staticmethod
+    def _swot_label(labels, k):
+        """SWOT 칸 이름 (한글, 영문). labels = {'S': '강점'} 또는 {'S': ('강점', 'Strength')}. 빠진 칸은 기본 이름, 글 하나면 영문 없이."""
+        v = (labels or {}).get(k) or {'S': ('강점', 'Strength'), 'W': ('약점', 'Weakness'), 'O': ('기회', 'Opportunity'), 'T': ('위협', 'Threat')}[k]
+        return (v, '') if isinstance(v, str) else (v[0], v[1] if len(v) > 1 else '')
+
     def swot(self, S=(), W=(), O=(), T=(), strategy=None, size=None, labels=None, style=None):
         """SWOT 분석(2×2) + 전략(SO·ST·WO·WT). 각 칸은 짧은 항목 2~4개. style='petal'이면 꽃잎형, 'circle'이면 원형(engine/show.py)."""
         if (style or self.T.get('swot')) == 'petal':
-            return self.swot_petal(S, W, O, T, strategy=strategy, size=size)
+            return self.swot_petal(S, W, O, T, strategy=strategy, size=size, labels=labels)
         if (style or self.T.get('swot')) == 'circle':      # 넷으로 나눈 원 + 양옆 항목
-            return self.swot_circle(S, W, O, T, strategy=strategy, size=size)
+            return self.swot_circle(S, W, O, T, strategy=strategy, size=size, labels=labels)
         d, C, F = self.D, self.C, self.F
         size = size or self.Z['table']
-        labels = labels or {'S': '강점', 'W': '약점', 'O': '기회', 'T': '위협'}
         cols = {'S': C['accent'], 'O': C['accent2'], 'W': self.T.get('swot_warm', '#9A5B13'), 'T': self.T.get('swot_risk', '#8A3B2E')}
         if self.look == 'formal':
             cols = {'S': C['accent'], 'O': C['accent2'], 'W': '#5A6577', 'T': '#5A6577'}
@@ -279,7 +284,7 @@ class Blocks:
 
         def cell(k, xs, j):
             col = cols[k]
-            ps = [d.p(f'{{b:{shade(col, 0.18)[1:]}:{k}}}  {labels[k]}', pp=d.pp(align='LEFT', line=110, nxt=1.0), size=size + 2.4, bold=True, font=F['head'], color=C['ink'])]
+            ps = [d.p(f'{{b:{shade(col, 0.18)[1:]}:{k}}}  {self._swot_label(labels, k)[0]}', pp=d.pp(align='LEFT', line=110, nxt=1.0), size=size + 2.4, bold=True, font=F['head'], color=C['ink'])]
             for x in xs:
                 ps.append(d.p('·⇥' + x, pp=d.pp(align='LEFT', line=self.T['line']['table'], left=2.6, indent=-2.6, tab=1, keep_word=True), size=size, color=C['text'], font=F['table']))
             return Cell(ps, bfid=d.bf(fill=tint(col, 0.91), t=('SOLID', 0.8, col), b=ln, l=ln if j else None, r=None), va='TOP', margin=(2.6, 2.0, 1.8, 1.4))      # 칸마다 그 색의 굵은 윗선과 옅은 바탕(회색 일색으로 보이지 않게)
@@ -590,7 +595,7 @@ class Blocks:
         cols_ = ['#C3CAD4', C['accent']]      # 사전은 중립 회색, 사후는 주색
         label_w = min(label_w, self.W * 0.18)
         dw = min(22.0, self.W * 0.13)
-        bw = self.W - label_w - dw - 2.4 - min(15.0, self.W * 0.1)
+        bw = self.W - label_w - dw - 2.4 - max(min(15.0, self.W * 0.1), max(self.D.est_mm(S.num(fmt, v) + unit, size) for it in items for v in it[1:3]) * 1.1 + 2.0)
         leg = '   '.join(f'{{c:{cols_[i][1:]}:■}} {s}' for i, s in enumerate(labels))
         self.add(d.p(leg, pp=d.pp(align='RIGHT', line=128, prev=0.0 if self._top() else 0.8), size=size - 0.6, color=C['text'], font=F['body']))
         out = []
@@ -600,12 +605,13 @@ class Blocks:
             ps = []
             for j, v in enumerate((a, b)):
                 w = max(0.4, min(float(v), top) / top * bw)
-                bar = self.G.el('rect', w, bar_h, fill=cols_[j], line=S.NOLINE, alt=f'막대: {k} {labels[j]} {fmt.format(v)}{unit}')
-                val = f'<hp:run charPrIDRef="{d.cp(size - 0.6, C["ink"] if j else C["muted"], bool(j), None, F["num"])}"><hp:t> {_esc(fmt.format(v) + unit)}</hp:t></hp:run>'
+                bar = self.G.el('rect', w, bar_h, fill=cols_[j], line=S.NOLINE, alt=f'막대: {k} {labels[j]} {S.num(fmt, v)}{unit}')
+                val = f'<hp:run charPrIDRef="{d.cp(size - 0.6, C["ink"] if j else C["muted"], bool(j), None, F["num"])}"><hp:t> {_esc(S.num(fmt, v) + unit)}</hp:t></hp:run>'
                 ps.append(d.p_obj(bar, pp=d.pp(align='LEFT', line=(bar_h + 0.9) * 2.835, line_type='FIXED'), after=val))
             diff = float(b) - float(a)
             sign = '▲' if diff > 0 else ('▼' if diff < 0 else '')
-            dtext = f'{sign} {abs(diff):g}{"%p" if unit == "%" else unit}'
+            dv = S.num('{:g}', round(abs(diff), 10))
+            dtext = f'{sign} {dv}{"%p" if unit == "%" else unit}'
             t_ = self._ln(0.3, C['ink']) if i == 0 else hl
             b_ = self._ln(0.3, C['ink']) if i == n - 1 else hl
             out.append([Cell(k, bfid=d.bf(t=t_, b=b_, r=self._ln(0.3, C['ink'])), align='RIGHT', va='CENTER', size=size, bold=True, font=F['head'], color=C['ink'], line=118,

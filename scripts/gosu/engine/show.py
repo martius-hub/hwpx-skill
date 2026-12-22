@@ -253,7 +253,6 @@ class Show:
         """가운데로 모이는 꽃잎 네 장(S·W·O·T 큰 글자) + 양옆 항목 + 색 머리 전략 칸."""
         d, C, F, G = self.D, self.C, self.F, self.G
         size = size or self.Z['table']
-        labels = labels or {'S': ('강점', 'Strength'), 'W': ('약점', 'Weakness'), 'O': ('기회', 'Opportunity'), 'T': ('위협', 'Threat')}
         cols = {'S': self.series(0), 'W': self.series(1), 'O': self.series(2), 'T': self.series(3)}
         if getattr(self, '_ckeys', None):      # 색 열쇠가 있는 문서: 과제 색과 뜻이 겹치지 않는 짝(강점·기회 먹색 계열, 약점·위협 갈색 계열)
             cols = {'S': C['ink'], 'O': mix(C['ink'], '#5E8FB8', 0.55), 'W': '#9A6A3C', 'T': '#7D4F55'}
@@ -269,8 +268,8 @@ class Show:
 
         def txt(k, xs, right):
             col = cols[k]
-            ko, en = labels[k]
-            ps = [d.p(f'{{b:{shade(col, 0.1)[1:]}:{ko}}} {{s:{mix(col, C["muted"], 0.5)[1:]}:{en}}}', pp=d.pp(align='LEFT', line=115, nxt=0.8),
+            ko, en = self._swot_label(labels, k)
+            ps = [d.p(f'{{b:{shade(col, 0.1)[1:]}:{ko}}}' + (f' {{s:{mix(col, C["muted"], 0.5)[1:]}:{en}}}' if en else ''), pp=d.pp(align='LEFT', line=115, nxt=0.8),
                       size=size + 1.4, bold=True, font=F['head'], color=C['ink'])]
             ps += self._bul_ps(xs, size + 0.4)
             ln = ('SOLID', 0.4, col)
@@ -455,7 +454,6 @@ class Show:
         """원을 넷으로 나눈 SWOT(조각마다 큰 글자) + 양옆 항목 칸 + 전략 칸. 항목은 원 쪽으로 붙어 읽는 차례가 원과 같다."""
         d, C, F, G = self.D, self.C, self.F, self.G
         size = size or self.Z['table']
-        labels = labels or {'S': ('강점', 'Strength'), 'W': ('약점', 'Weakness'), 'O': ('기회', 'Opportunity'), 'T': ('위협', 'Threat')}
         cols = {'S': self.series(0), 'W': self.series(1), 'O': self.series(2), 'T': self.series(3)}
         D = 50.0
         pad = 1.0
@@ -474,13 +472,13 @@ class Show:
         kids.append(G.el('ellipse', cd, cd, text=tp, fill='#FFFFFF', line=('SOLID', 0.6, tint(C['accent'], 0.3)), margin=(0, 0, 0, 0),
                          at=(cx - cd / 2, cy - cd / 2), level=1, valign='CENTER'))
         Wg = Hg = D + 2 * pad
-        grp = G.group(Wg, Hg, kids, alt=S.alt_list('원형 도식', [f'{k} {labels[k][0]}' for k in 'SWOT'], center))
+        grp = G.group(Wg, Hg, kids, alt=S.alt_list('원형 도식', [f'{k} {self._swot_label(labels, k)[0]}' for k in 'SWOT'], center))
         tw = round((self.W - Wg - 6.0) / 2, 2)
 
         def txt(k, xs, right):
             col = cols[k]
-            ko, en = labels[k]
-            ps = [d.p(f'{{b:{shade(col, 0.1)[1:]}:{ko}}} {{s:{mix(col, C["muted"], 0.5)[1:]}:{en}}}', pp=d.pp(align='LEFT', line=115, nxt=0.8),
+            ko, en = self._swot_label(labels, k)
+            ps = [d.p(f'{{b:{shade(col, 0.1)[1:]}:{ko}}}' + (f' {{s:{mix(col, C["muted"], 0.5)[1:]}:{en}}}' if en else ''), pp=d.pp(align='LEFT', line=115, nxt=0.8),
                       size=size + 1.4, bold=True, font=F['head'], color=C['ink'])]
             ps += self._bul_ps(xs, size + 0.2)
             ln = ('SOLID', 0.5, col)
@@ -523,7 +521,7 @@ class Show:
             r0.append(Cell(ptxt if inside else '', bfid=d.bf(fill=col, r=('SOLID', 0.6, '#FFFFFF')), align='CENTER', va='CENTER',
                            size=size + 0.6, bold=True, color=ink_on(col), margin=(0.2, 0.2, 0, 0), font=F['num']))
             nb = chr(160)
-            ent = f'{{c:{col[1:]}:■}}{nb}{{b:{shade(col, 0.15)[1:]}:{name.replace(" ", nb)}}}{nb}{fmt.format(v)}{unit.replace(" ", nb)}'
+            ent = f'{{c:{col[1:]}:■}}{nb}{{b:{shade(col, 0.15)[1:]}:{name.replace(" ", nb)}}}{nb}{S.num(fmt, v)}{unit.replace(" ", nb)}'
             if not inside:
                 ent += f'{nb}({ptxt})'
             legend.append(ent)
@@ -955,7 +953,7 @@ class Show:
             cx = Fw / 2
             kids.append(G.poly([(cx - wt / 2, y0), (cx + wt / 2, y0), (cx + wb / 2, y1), (cx - wb / 2, y1)], fill=cols[i], line=S.NOLINE, at=(0, 0), level=1))
             tc = ink_on(cols[i])
-            lab = f'{name}  {{b:{tc[1:]}:{fmt.format(v)}{unit}}}'
+            lab = f'{name}  {{b:{tc[1:]}:{S.num(fmt, v)}{unit}}}'
             bw = wb * 0.9
             ls_ = size + (1.4 if i == n - 1 else 0.6)      # 마지막 단계는 최종 성과: 한 단계 크게
             tp = d.p(lab, pp=d.pp(align='CENTER', line=110), size=ls_, bold=True, color=tc, font=F['head'])
@@ -975,7 +973,7 @@ class Show:
                 dp = d.p(short, pp=d.pp(align='LEFT', line=125, keep_word=True), size=size, color=C['text'], font=F['body'])
                 dh = self._th(short, dw - rwid, size, 125) + 0.4
                 texts.append(self._tbox(dp, dw - rwid, dh, Fw + 6.5 + rwid, yc - dh / 2))
-        grp = G.group(W, H, kids + texts, alt='깔때기 도식: ' + ' → '.join(S.alt_item((it[0] + ' ' + fmt.format(it[1]) + unit, *it[2:3])) for it in items))
+        grp = G.group(W, H, kids + texts, alt='깔때기 도식: ' + ' → '.join(S.alt_item((it[0] + ' ' + S.num(fmt, it[1]) + unit, *it[2:3])) for it in items))
         self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.0)))
         if note:
             self.add(d.p(note, pp=d.pp(align='LEFT', line=125, prev=0.6, keep_word=True), size=size - 0.6, color=C['muted'], font=F['body']))
@@ -1007,7 +1005,7 @@ class Show:
             np_ = d.p(name, pp=d.pp(align='RIGHT', line=110), size=ls_, bold=True, color=C['ink'] if not last else shade(col, 0.15), font=F['head'])
             th = self._lh(ls_, 110) + 0.6
             texts.append(self._tbox(np_, lw - 2.6, th, 0.0, yc - th / 2))
-            vt = f'{fmt.format(v)}{unit}'
+            vt = f'{S.num(fmt, v)}{unit}'
             vw = self.D.est_mm(vt, ls_) * 1.1 + 3.0
             inside = bw >= vw + 1.0
             vp = d.p(vt, pp=d.pp(align='RIGHT' if inside else 'LEFT', line=110), size=ls_, bold=True, color=ink_on(col) if inside else shade(col, 0.2), font=F['num'])
@@ -1024,7 +1022,7 @@ class Show:
                 dh = self._th(short, rw - rwid, size, 125) + 0.4
                 texts.append(self._tbox(dp, rw - rwid, dh, W - rw + rwid, yc - dh / 2))
         kids.append(G.el('line', 0.3, H, line=('SOLID', 0.5, C['ink']), p1=(0, 0), p2=(0, H), at=(lw, 0), level=1))      # 막대가 시작하는 기준선
-        grp = G.group(W, H, kids + texts, alt='단계별 막대 그래프: ' + ' → '.join(S.alt_item((it[0] + ' ' + fmt.format(it[1]) + unit, *it[2:3])) for it in items))
+        grp = G.group(W, H, kids + texts, alt='단계별 막대 그래프: ' + ' → '.join(S.alt_item((it[0] + ' ' + S.num(fmt, it[1]) + unit, *it[2:3])) for it in items))
         self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.0)))
         if note:
             self.add(d.p(note, pp=d.pp(align='LEFT', line=125, prev=0.6, keep_word=True), size=size - 0.6, color=C['muted'], font=F['body']))
@@ -1315,22 +1313,26 @@ class Show:
         top = lg_h + vh + 0.6
         vmax = ymax or max(max(sv) for sv in series) or 1.0
         lo = (ymin if (kind == 'line' and ymin is not None) else 0.0)
+        if kind == 'line' and lo:
+            span = vmax - lo
+            step = next(st for st in (0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000, *(m * 10 ** e for e in range(4, 15) for m in (1, 2, 2.5, 5))) if span / st <= 4)
+            vmax = math.ceil(vmax / step) * step
+        if kind == 'line':      # 가장 높은 점의 값 글자가 묶음 위로 나가면 그만큼 위를 띄운다
+            over = vh + 1.6 - (top + h - h * (max(max(sv) for sv in series) - lo) / max(vmax - lo, 1e-9))
+            top += over if over > 0.6 else 0.0
         H = top + h + lab_h
         y0 = top + h      # 바닥선
         kids, texts = [], []
         ax = 0.0
         if kind == 'line' and lo:      # 0에서 시작하지 않는 꺾은선: 왼쪽에 눈금 값과 옅은 눈금선을 둔다(어디서 시작하는지 보이게)
-            span = vmax - lo
-            step = next(st for st in (0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000) if span / st <= 4)
-            vmax = math.ceil(vmax / step) * step
-            ax = max(self.D.est_mm(fmt.format(vmax), ls) * 1.1 + 2.0, 7.0)
+            ax = max(self.D.est_mm(S.num(fmt, vmax), ls) * 1.1 + 2.0, 7.0)
             t = lo
             while t <= vmax + 1e-9:
                 yy = y0 - h * (t - lo) / (vmax - lo)
                 if t > lo:
                     kids.append(G.el('line', Wc - ax, 0.3, line=('DOT', 0.2, C['line']), p1=(0, 0), p2=(Wc - ax, 0), at=(ax, yy), level=1))
                 lh_ = self._lh(ls, 105) + 0.4
-                texts.append(self._tbox(d.p(fmt.format(t) if t % 1 else f'{t:g}', pp=d.pp(align='RIGHT', line=105), size=ls - 0.4, color=C['muted'], font=F['num']),
+                texts.append(self._tbox(d.p(S.num(fmt, t) if t % 1 else S.num('{:g}', t), pp=d.pp(align='RIGHT', line=105), size=ls - 0.4, color=C['muted'], font=F['num']),
                                         ax - 1.6, lh_, 0.0, yy - lh_ / 2))
                 t += step
         Y = lambda v: y0 - h * (v - lo) / max(vmax - lo, 1e-9)
@@ -1353,7 +1355,7 @@ class Show:
                         continue
                     dd = 3.4 if last else 2.6
                     kids.append(G.el('ellipse', dd, dd, fill=col if last else '#FFFFFF', line=('SOLID', 0.7, col), at=(x - dd / 2, y - dd / 2), level=1))
-                    vt = fmt.format(v) + suffix
+                    vt = S.num(fmt, v) + suffix
                     tp = d.p(vt, pp=d.pp(align='CENTER', line=105), size=vs_ + (0.8 if last else 0), bold=True, color=shade(col, 0.15) if last else C['text'],
                              font=F['num'])
                     tw = self.D.est_mm(vt, vs_ + 1.0) * 1.15 + 2.0
@@ -1376,7 +1378,7 @@ class Show:
                         col = base_ if k == m - 1 else tint(base_, 0.55 - 0.15 * k)
                     kids.append(G.el('rect', bw, bh, fill=col, line=S.NOLINE, at=(x, y0 - bh), level=1))
                     lead = k == m - 1
-                    vt = fmt.format(v) + suffix
+                    vt = S.num(fmt, v) + suffix
                     tp = d.p(vt, pp=d.pp(align='CENTER', line=105), size=vs_ + (0.6 if lead else 0), bold=lead, color=shade(col, 0.2) if lead else C['muted'],
                              font=F['num'])
                     tw = max(bw + gp * 2, self.D.est_mm(vt, vs_ + 0.6) * 1.15 + 1.0)

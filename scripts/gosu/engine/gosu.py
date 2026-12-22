@@ -1245,7 +1245,7 @@ class Book(Deco, Blocks, Show, School, Thinking):
         top = max_value or (100.0 if unit == '%' else max(x for _, vs in rows_v for x in vs))
         ns = max(len(vs) for _, vs in rows_v)
         colors = [C['accent']] if ns == 1 else ([_tint(C['accent'], 0.55), C['accent']] if ns == 2 else [_tint(C['accent'], 0.6), C['accent'], C.get('pop', C['accent'])])
-        bw = self.W - label_w - 2.4 - 15.0      # 막대가 가장 길 때의 너비: 칸 안쪽 너비에서 값 글자 자리(15mm)를 뺀다
+        bw = self.W - label_w - 2.4 - max(15.0, max(self.D.est_mm(S.num(fmt, x) + unit, size) for _, vs in rows_v for x in vs) * 1.1 + 2.0)      # 막대가 가장 길 때의 너비: 칸 안쪽 너비에서 값 글자 자리(15mm, 값이 길면 그만큼)를 뺀다
         if series:
             leg = '   '.join(f'{{c:{colors[i % len(colors)][1:]}:■}} {s}' for i, s in enumerate(series))
             self.add(d.p(leg, pp=d.pp(align='RIGHT', line=130, prev=0.6), size=size - 0.4, color=C['text']))
@@ -1256,8 +1256,8 @@ class Book(Deco, Blocks, Show, School, Thinking):
             for j, v in enumerate(vs):
                 w = max(0.4, min(float(v), top) / top * bw)
                 name = f'{series[j]} ' if series and j < len(series) else ''
-                bar = self.G.el('rect', w, bar_h, fill=colors[j % len(colors)], line=S.NOLINE, alt=f'막대: {k} {name}{fmt.format(v)}{unit}')
-                val = f'<hp:run charPrIDRef="{d.cp(size - 0.4, C["ink"], True)}"><hp:t> {escape(fmt.format(v) + unit)}</hp:t></hp:run>'
+                bar = self.G.el('rect', w, bar_h, fill=colors[j % len(colors)], line=S.NOLINE, alt=f'막대: {k} {name}{S.num(fmt, v)}{unit}')
+                val = f'<hp:run charPrIDRef="{d.cp(size - 0.4, C["ink"], True)}"><hp:t> {escape(S.num(fmt, v) + unit)}</hp:t></hp:run>'
                 # 줄 높이는 고정값으로 둔다(비율로 두면 쪽 채움 배율에 따라 한글과 렌더러의 줄 높이가 달라진다)
                 ps.append(d.p_obj(bar, pp=d.pp(align='LEFT', line=(bar_h + 1.0) * 2.835, line_type='FIXED'), after=val))
             last = i == n - 1

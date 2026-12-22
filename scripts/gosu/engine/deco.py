@@ -614,12 +614,12 @@ class Deco:
 
     # ------------------------------------------------------------------ 그래프
     @staticmethod
-    def _chart_alt(kind, labels, series, names=None, fmt='{}', suffix='', unit=''):
+    def _chart_alt(kind, labels, series, names=None, fmt='{:g}', suffix='', unit=''):
         """그래프 대체텍스트: 가로 이름마다 값과 단위. 계열이 둘 이상이면 계열 이름을 앞에 붙인다."""
         u = suffix or (unit and _usp(unit) * (len(unit) > 1) + unit)
         rows = []
         for k, sv in enumerate(series):
-            vals = ', '.join(f'{x} {fmt.format(v)}{u}' for x, v in zip(labels, sv))
+            vals = ', '.join(f'{x} {S.num(fmt, v)}{u}' for x, v in zip(labels, sv))
             name = names[k] if names and k < len(names) else (f'계열 {k + 1}' if len(series) > 1 else '')
             rows.append(f'{name} - {vals}' if name else vals)
         return f'{kind}: ' + ' / '.join(rows) + (f' (단위: {unit})' if unit and suffix and unit != suffix else '')
@@ -665,7 +665,7 @@ class Deco:
                 col = colors[k % len(colors)]
                 rows.append(([Cell(f'{{c:{col[1:]}:●}} ' + (names[k] if names else ''), align='LEFT', va='CENTER', size=size, bold=True, color=C['ink'], line=110,
                                    bfid=d.bf(t=self._ln(0.12, C['line'])), font=F['head'])] if lw else []) +
-                            [Cell(f'{v:g}', bfid=d.bf(t=self._ln(0.12, C['line'])), align='CENTER', va='CENTER', size=size, color=C['text'], line=110, font=F['num']) for v in sv])
+                            [Cell(S.num('{:g}', v), bfid=d.bf(t=self._ln(0.12, C['line'])), align='CENTER', va='CENTER', size=size, color=C['text'], line=110, font=F['num']) for v in sv])
                 hs.append(5.0)
         self._obj(d.table(cols, rows, heights=hs, grid=False, margin=(0.6, 0.6, 0.3, 0.3)), prev=1.2, nxt=1.2)
 
