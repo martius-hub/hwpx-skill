@@ -232,6 +232,53 @@ class Swimlanes(unittest.TestCase):
         self.assertEqual(ys, sorted(ys))
         self.assertEqual(td['lanes'][0]['head'][1], 0)                       # 세로 띠는 머리 칸이 위
 
+    def assert_labels_clear(self, d, avail=None):
+        s, _, pt = mermaid_hwpx._fit(d, avail)
+        seen = 0
+        for e in d['edges']:
+            if not e.get('label'):
+                continue
+            seen += 1
+            _, tw, th = mermaid_hwpx._label_box(mermaid_hwpx._lines(e['label']), pt)      # draw() 가 그리는 글 상자(mm)
+            x, y, w, h = *e['label_at'], tw / s, th / s
+            for n in d['nodes']:
+                gap = max(abs(n['x'] - x) - (n['w'] + w) / 2, abs(n['y'] - y) - (n['h'] + h) / 2)
+                self.assertGreater(gap, 3, (d['direction'], e['label'], n['label']))
+            self.assertTrue(w / 2 <= x <= d['width'] - w / 2 and h / 2 <= y <= d['height'] - h / 2, e)
+            self.assertTrue(any(min(a[0], b[0]) - .1 <= x <= max(a[0], b[0]) + .1 and min(a[1], b[1]) - .1 <= y <= max(a[1], b[1]) + .1
+                                for a, b in zip(e['points'], e['points'][1:])), '글은 제 선 위에 앉는다')
+        self.assertTrue(seen)
+
+    def test_return_line_label_clears_every_node(self):
+        def node(i, label, group, w, h=40.1, shape='square'):
+            return {'id': i, 'label': label, 'group': group, 'w': w, 'h': h, 'shape': shape}
+        # flowchart TD / AI: C, G / 저장소 도구: D, E / C-->D-->E, E-->|예| G, E-.->|아니오| C 를 Mermaid 가 잰 크기
+        data = {**LANES, 'groups': [{'id': 'S2', 'title': 'AI', 'parent': None}, {'id': 'S3', 'title': '저장소 도구', 'parent': None}],
+                'nodes': [node('C', '명세 작성', 'S2', 152), node('G', '파일 전달', 'S2', 152), node('D', '문서 생성', 'S3', 152),
+                          node('E', '검증 통과?', 'S3', 166.1, 166.1, 'diamond')]}
+        for back in ('아니오', '고쳐서 다시 만들기', '고쳐서<br>다시 만들기'):
+            data['edges'] = [{'id': 'a', 'from': 'C', 'to': 'D'}, {'id': 'b', 'from': 'D', 'to': 'E'},
+                             {'id': 'c', 'from': 'E', 'to': 'G', 'label': '예'},
+                             {'id': 'd', 'from': 'E', 'to': 'C', 'label': back, 'pattern': 'dotted'}]
+            for direction in ('TB', 'LR', 'BT', 'RL'):
+                for avail in (170, 60):                                          # 60: 글자가 최소 크기로 남아 상자가 커진다
+                    with self.subTest(back=back, direction=direction, avail=avail):
+                        self.assert_labels_clear(mermaid_hwpx.swimlanes({**data, 'direction': direction}, avail), avail)
+
+    def test_same_step_and_skipping_labels_clear_every_node(self):
+        nodes = [{'id': k, 'label': k, 'shape': 'square', 'group': g, 'w': 120, 'h': 40}
+                 for k, g in (('A', 'S1'), ('B', 'S1'), ('C', 'S1'), ('D', 'S2'))]
+        edges = [{'id': '1', 'from': 'A', 'to': 'B'}, {'id': '2', 'from': 'B', 'to': 'C'},
+                 {'id': '3', 'from': 'A', 'to': 'C', 'label': '바로 결재'}, {'id': '4', 'from': 'A', 'to': 'D'},
+                 {'id': '5', 'from': 'C', 'to': 'A', 'label': '반려'}, {'id': '6', 'from': 'D', 'to': 'B', 'label': '의견 회신'}]
+        for direction in ('TB', 'LR'):
+            with self.subTest(direction=direction):
+                self.assert_labels_clear(mermaid_hwpx.swimlanes({**LANES, 'direction': direction, 'nodes': nodes, 'edges': edges}, 170), 170)
+
+    def test_layout_without_label_trouble_is_unchanged(self):
+        data = {**LANES, 'direction': 'LR'}
+        self.assertEqual(mermaid_hwpx.swimlanes(data, 170), mermaid_hwpx._swimlanes(data))
+
     def test_needs_subgraph(self):
         with self.assertRaises(mermaid_hwpx.MermaidError):
             mermaid_hwpx.swimlanes({**LANES, 'groups': []})

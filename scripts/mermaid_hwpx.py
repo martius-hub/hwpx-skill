@@ -126,6 +126,38 @@ def describe(data, limit=12):
     return f"흐름도: {' → '.join(names[:limit])}{more}"
 
 
+DRAW_PAD = 4.0             # px: 그림 둘레 여백(선 두께·화살촉이 잘리지 않게)
+
+
+def _fit(data, avail, size=None):
+    """본문 폭(avail, mm; None 이면 제한 없음)에 맞춘 비율(mm/px), 비율대로 줄인 글자 크기, 실제로 쓸 글자 크기(pt)."""
+    s = PX_MM * 0.9                                      # 크게 키우지 않는다(원래 크기의 0.9배까지)
+    if avail:
+        s = min(avail / (data["width"] + 2 * DRAW_PAD), s)
+    pt_auto = FONT_PX * s / 0.3528 * 0.92                # Mermaid 가 잰 글 폭보다 약간 작게(한컴 글꼴 폭 차이)
+    return s, pt_auto, size or max(round(pt_auto, 1), MIN_PT)
+
+
+def _label_box(lines, pt):
+    """연결선 글 상자: (글자 크기 pt, 너비 mm, 높이 mm)."""
+    lpt = max(round(pt * 0.9, 1), MIN_PT)
+    return lpt, max(len(x) for x in lines) * lpt * 0.3528 + 2.0, len(lines) * lpt * 0.3528 * 1.25 + 0.8
+
+
+def label_hits(data, avail=None, size=None, room=0.0):
+    """연결선 글 상자가 노드와 겹치는(room px 보다 가까운) (연결선 id, 노드 id) 목록. draw() 와 같은 상자 크기로 잰다."""
+    s, _, pt = _fit(data, avail, size)
+    hits = []
+    for e in data.get("edges", []):
+        if not e.get("label") or not e.get("label_at"):
+            continue
+        _, tw, th = _label_box(_lines(e["label"]), pt)
+        x, y = e["label_at"]
+        hits += [(e.get("id"), n["id"]) for n in data["nodes"]
+                 if abs(n["x"] - x) < (n["w"] + tw / s) / 2 + room and abs(n["y"] - y) < (n["h"] + th / s) / 2 + room]
+    return hits
+
+
 def draw(b, data, width_mm=None, size=None, alt=None):
     """배치 JSON 을 본문 폭(width_mm, 기본 본문 폭)에 맞춰 줄여 묶음 개체 한 문단으로 넣는다.
     글자 크기(size, pt)를 주지 않으면 줄인 비율에 맞춘다(작게 줄면 MIN_PT 까지, 그보다 작으면 경고).
@@ -136,12 +168,10 @@ def draw(b, data, width_mm=None, size=None, alt=None):
     d, G, C, F = b.D, b.G, b.C, b.F
     if not data.get("nodes"):
         raise MermaidError("흐름도에 노드가 없습니다")
-    pad = 4.0                                            # px: 선 두께·화살촉이 잘리지 않게
+    pad = DRAW_PAD
     W_px, H_px = data["width"] + 2 * pad, data["height"] + 2 * pad
     avail = min(width_mm or b.W, b.W)
-    s = min(avail / W_px, PX_MM * 0.9)                   # 크게 키우지 않는다(원래 크기의 0.9배까지)
-    pt_auto = FONT_PX * s / 0.3528 * 0.92                # Mermaid 가 잰 글 폭보다 약간 작게(한컴 글꼴 폭 차이)
-    pt = size or max(round(pt_auto, 1), MIN_PT)
+    s, pt_auto, pt = _fit(data, avail, size)
     warn = (f"흐름도가 넓어 글자가 {pt_auto:.1f}pt 로 작아질 자리라 {MIN_PT}pt 로 두었습니다(글이 도형을 넘칠 수 있음). "
             "방향을 TD 로 바꾸거나 노드를 줄이세요") if not size and pt_auto < MIN_PT else None
     X = lambda v: (v + pad) * s                          # noqa: E731 - px -> mm
@@ -221,9 +251,7 @@ def draw(b, data, width_mm=None, size=None, alt=None):
         if not e.get("label") or not e.get("label_at"):
             continue
         lines = _lines(e["label"])
-        lpt = max(round(pt * 0.9, 1), MIN_PT)
-        tw = max(len(x) for x in lines) * lpt * 0.3528 + 2.0
-        th = len(lines) * lpt * 0.3528 * 1.25 + 0.8
+        lpt, tw, th = _label_box(lines, pt)
         cx, cy = X(e["label_at"][0]), X(e["label_at"][1])
         kids.append(G.el("rect", tw, th, text=tp(lines, color=shade(accent, 0.3), psize=lpt), fill="#FFFFFF", line=S.NOLINE,
                          margin=(0, 0, 0, 0), valign="CENTER", at=(cx - tw / 2, cy - th / 2), level=1))
@@ -238,15 +266,61 @@ def draw(b, data, width_mm=None, size=None, alt=None):
 LANE_GAP = 44        # px: 이웃한 단계(열) 사이
 STACK_GAP = 22       # px: 한 칸 안에 겹쳐 놓는 노드 사이
 LANE_PAD = 14        # px: 띠 안쪽 여백
+LABEL_GAP = 4        # px: 연결선 글 상자와 노드 사이
 
 
 def _text_px(text, px=FONT_PX):
     return sum(px if ord(ch) > 0x2E7F else px * 0.55 for ch in text)
 
 
-def swimlanes(data):
+def swimlanes(data, avail=None, size=None):
+    """담당 띠로 다시 놓은 배치. 연결선 글이 노드와 겹치거나 거의 닿으면(LABEL_GAP) 글 상자만큼 여백을 넓히고 빈자리로 옮겨 다시 놓는다.
+    avail(그림이 들어갈 폭 mm)·size(글자 pt): 줄여 그릴 때의 글 상자 크기를 재는 데 쓴다."""
+    out, best = _swimlanes(data), None
+    for _ in range(8):                                       # 넓히면 더 줄여 그리므로 글 상자가 다시 커진다
+        near = len(label_hits(out, avail, size, LABEL_GAP - 0.1))
+        cost = (len(label_hits(out, avail, size)) if near else 0, near)
+        if best is None or cost < best[0]:
+            best = (cost, out)
+        if not near:
+            break
+        s, _, pt = _fit(out, avail, size)
+        s *= 0.98
+        boxes = {}
+        for e in data.get("edges", []):
+            if e.get("label"):
+                _, tw, th = _label_box(_lines(e["label"]), pt)
+                boxes[e["id"]] = (tw / s, th / s)
+        out = _swimlanes(data, boxes)
+    return best[1]                                           # 폭이 모자라 끝내 겹치면 가장 덜 겹친 배치
+
+
+def _spot(pts, box, nodes, heads, labels, size):
+    """연결선 글 가운데 자리: 긴 도막부터, 도막 가운데에서 바깥으로 옮기며 노드와 겹치지 않는 첫 자리를 고른다.
+    되도록 머리 칸·다른 글도 피하고 그림 안에 든다. nodes·heads·labels: (가운데 x, 가운데 y, 너비, 높이)."""
+    (w, h), best = box, None
+
+    def hits(others, x, y, room=0.0):
+        return sum(abs(ox - x) < (ow + w) / 2 + room and abs(oy - y) < (oh + h) / 2 + room for ox, oy, ow, oh in others)
+    segs = sorted(zip(pts, pts[1:]), key=lambda q: -abs(q[1][0] - q[0][0]) - abs(q[1][1] - q[0][1]))
+    for (ax, ay), (bx, by) in segs:
+        n = max(int((abs(bx - ax) + abs(by - ay)) / 4), 1)       # 가운데에서 2px 씩
+        for i in range(n + 1):
+            for t in {0.5 + i / n / 2, 0.5 - i / n / 2}:
+                x, y = ax + (bx - ax) * t, ay + (by - ay) * t
+                out = x < w / 2 or y < h / 2 or x > size[0] - w / 2 or y > size[1] - h / 2
+                cost = (hits(nodes, x, y), hits(nodes, x, y, LABEL_GAP - 0.1) + hits(heads, x, y) + out, hits(labels, x, y))
+                if best is None or cost < best[0]:
+                    best = (cost, [round(x, 2), round(y, 2)])
+                if not any(cost):
+                    return best[1]
+    return best[1]
+
+
+def _swimlanes(data, boxes=None):
     """맨 바깥 subgraph 하나하나를 담당 띠로 보고, 연결 순서대로 단계(열)를 매겨 다시 놓는다.
-    가로 흐름(LR·RL)이면 띠가 가로, 세로 흐름(TB·TD·BT)이면 띠가 세로다. 노드 크기는 Mermaid 가 잰 대로 쓴다."""
+    가로 흐름(LR·RL)이면 띠가 가로, 세로 흐름(TB·TD·BT)이면 띠가 세로다. 노드 크기는 Mermaid 가 잰 대로 쓴다.
+    boxes({연결선 id: 글 상자 (너비, 높이) px})를 주면 그 글이 노드와 겹치지 않게 여백과 자리를 잡는다."""
     groups = data.get("groups") or []
     parent = {g["id"]: g.get("parent") for g in groups}
     top = [g for g in groups if not g.get("parent")]
@@ -310,6 +384,9 @@ def swimlanes(data):
     csz = (lambda n: n["h"]) if lr else (lambda n: n["w"])      # noqa: E731 - 띠 폭 방향 크기
     head = (max(64, min(132, max(_text_px(t) for ln in lanes for t in _lines(ln["title"])) + 20)) if lr
             else FONT_PX * 2.4)
+    boxes = boxes or {}
+    mbox = lambda e: boxes[e["id"]][0 if lr else 1] if e["id"] in boxes else 0      # noqa: E731 - 글 상자의 흐름 방향 크기
+    cbox = lambda e: boxes[e["id"]][1 if lr else 0] if e["id"] in boxes else 0      # noqa: E731 - 띠 폭 방향 크기
     cells = {}
     for k in order:
         cells.setdefault((lane_of[k], rank[k]), []).append(k)
@@ -319,7 +396,7 @@ def swimlanes(data):
         if e.get("label") and rank0[e["to"]] > rank0[e["from"]]:
             lw = max(_text_px(t, FONT_PX * 0.9) for t in _lines(e["label"])) + 12
             r = rank[e["to"]] if not rev else rank[e["to"]] + 1
-            gap[r] = max(gap[r], LANE_GAP + lw)
+            gap[r] = max(gap[r], LANE_GAP + lw, mbox(e) + 2 * LABEL_GAP)
     rank_at, pos = [], head
     for r in range(last + 1):
         pos += gap[r] if r else gap[r] / 2
@@ -327,8 +404,15 @@ def swimlanes(data):
         pos += rank_sz[r]
     main_total = pos + LANE_GAP / 2
 
+    level = [e for e in edges if e["from"] != e["to"] and rank0[e["to"]] == rank0[e["from"]] and cbox(e)]     # 같은 단계끼리
+    space = {}                                               # 칸마다 겹쳐 놓는 노드 사이(글이 앉으면 넓힌다)
+    for e in level:
+        if lane_of[e["from"]] == lane_of[e["to"]]:
+            cell = (lane_of[e["from"]], rank[e["from"]])
+            space[cell] = max(space.get(cell, STACK_GAP), cbox(e) + 2 * LABEL_GAP)
+
     def stack(ks):
-        return sum(csz(nodes[k]) for k in ks) + STACK_GAP * (len(ks) - 1)
+        return sum(csz(nodes[k]) for k in ks) + space.get((lane_of[ks[0]], rank[ks[0]]), STACK_GAP) * (len(ks) - 1)
     backs = [e for e in edges if e["from"] != e["to"] and rank0[e["to"]] < rank0[e["from"]]]
     # 되돌아가는 선은 앞 노드의 띠 안에서 돈다: 뒤 노드가 아래 띠면 위로, 아니면 아래로(그 자리를 띠에 더한다)
     over = {e["id"]: lane_of[e["from"]] < lane_of[e["to"]] for e in backs}
@@ -336,6 +420,15 @@ def swimlanes(data):
               for i in range(len(lanes))]
     ex_bot = [STACK_GAP + 6 if any(not over[e["id"]] and lane_of[e["from"]] == i for e in backs) else 0
               for i in range(len(lanes))]
+    turn = {e["id"]: max(STACK_GAP / 2 + 3, cbox(e) / 2 + LABEL_GAP) for e in backs}      # 되돌아가는 선과 노드 사이
+    for e in backs:
+        ex = ex_top if over[e["id"]] else ex_bot
+        ex[lane_of[e["from"]]] = max(ex[lane_of[e["from"]]], turn[e["id"]] + cbox(e) / 2)
+    for e in level:                                          # 띠를 건너는 글은 앞 노드의 띠에서 뒤 노드 쪽 여백에 앉는다
+        i, j = lane_of[e["from"]], lane_of[e["to"]]
+        if i != j:
+            ex = ex_bot if j > i else ex_top
+            ex[i] = max(ex[i], cbox(e) + 2 * LABEL_GAP)
     lane_sz = [max([stack(ks) for (li, _), ks in cells.items() if li == i] or [40]) + 2 * LANE_PAD
                + ex_top[i] + ex_bot[i] for i in range(len(lanes))]
     lane_at, pos = [], 0.0
@@ -349,7 +442,7 @@ def swimlanes(data):
         for k in ks:
             n = nodes[k]
             n["m"], n["c"] = rank_at[r] + rank_sz[r] / 2, c + csz(n) / 2
-            c += csz(n) + STACK_GAP
+            c += csz(n) + space.get((li, r), STACK_GAP)
 
     def xy(m, c):
         return [round(m, 2), round(c, 2)] if lr else [round(c, 2), round(m, 2)]
@@ -378,12 +471,14 @@ def swimlanes(data):
         else:                                                 # 되돌아가는 선: 두 노드 바깥으로 돌아서
             li = lane_of[a["id"]]
             lo, hi = sorted((rank[a["id"]], rank[b["id"]]))
-            near = [n for n in nodes.values() if lane_of[n["id"]] == li and lo <= rank[n["id"]] <= hi]
+            half = mbox(e) / 2 + LABEL_GAP if mbox(e) else 0
+            near = [n for n in nodes.values() if lane_of[n["id"]] == li
+                    and (lo <= rank[n["id"]] <= hi or half and abs(n["m"] - (am + bm) / 2) < msz(n) / 2 + half)]
             sg = -1 if over[e["id"]] else 1
             if sg < 0:
-                ch = min(n["c"] - csz(n) / 2 for n in near) - STACK_GAP / 2 - 3
+                ch = min(n["c"] - csz(n) / 2 for n in near) - turn[e["id"]]
             else:
-                ch = max(n["c"] + csz(n) / 2 for n in near) + STACK_GAP / 2 + 3
+                ch = max(n["c"] + csz(n) / 2 for n in near) + turn[e["id"]]
             p = [(am, ac + sg * csz(a) / 2), (am, ch), (bm, ch), (bm, bc + sg * csz(b) / 2)]
         pts = [xy(m, c) for m, c in p]
         lab = None
@@ -405,6 +500,14 @@ def swimlanes(data):
             box, hd = [lane_at[i], 0, lane_sz[i], main_total], [lane_at[i], 0, lane_sz[i], head]
         out_lanes.append({"title": ln["title"], "box": box, "head": hd})
     w, h = (main_total, cross_total) if lr else (cross_total, main_total)
+    if boxes:
+        at = [(n["x"], n["y"], n["w"], n["h"]) for n in out_nodes]
+        heads = [(x + hw / 2, y + hh / 2, hw, hh) for x, y, hw, hh in (ln["head"] for ln in out_lanes)]
+        placed = []
+        for e in out_edges:
+            if e["label_at"]:
+                e["label_at"] = _spot(e["points"], boxes[e["id"]], at, heads, placed, (w, h))
+                placed.append((*e["label_at"], *boxes[e["id"]]))
     return {**data, "width": round(w, 2), "height": round(h, 2), "nodes": out_nodes, "edges": out_edges,
             "groups": [], "lanes": out_lanes}
 
@@ -596,7 +699,7 @@ def render(b, block):
         return draw_ishikawa(b, parse_ishikawa(block["source"]), **opts)
     data = lay or layout(block.get("source"))
     if block.get("lanes"):
-        data = swimlanes(data)
+        data = swimlanes(data, min(block.get("width_mm") or b.W, b.W), block.get("size"))
     info = draw(b, data, **opts)
     info["kind"] = "swimlane" if block.get("lanes") else "flowchart"
     return info
