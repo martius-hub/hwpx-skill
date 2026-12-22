@@ -1061,7 +1061,8 @@ class Doc:
         open(os.path.join(work, 'Contents/section0.xml'), 'w', encoding='utf-8').write(xml)
         # 미리보기 글
         import html as _html
-        txt = _html.unescape(re.sub(r'<[^>]+>', '', ''.join(self.body)))[:1000]
+        txt = re.sub(r'<hp:shapeComment>.*?</hp:shapeComment>', '', ''.join(self.body), flags=re.S)      # 대체텍스트는 본문 글이 아니다
+        txt = _html.unescape(re.sub(r'<[^>]+>', '', txt))[:1000]
         os.makedirs(os.path.join(work, 'Preview'), exist_ok=True)      # 빈 폴더는 저장소·압축에서 빠지므로 여기서 만든다
         open(os.path.join(work, 'Preview/PrvText.txt'), 'w', encoding='utf-8').write(txt)
         # 묶기: mimetype 먼저, 무압축
