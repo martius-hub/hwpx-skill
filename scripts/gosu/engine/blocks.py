@@ -440,7 +440,7 @@ class Blocks:
             nm, nsz = (name, ns_) if fit1(name, ns_) else self._fitname(name, nw * 0.96, ns_, min_size=8.0, maxl=3)
             tp += d.p(nm, pp=d.pp(align='CENTER', line=108, keep_word=True), size=nsz, bold=True, color='#FFFFFF', font=F['head'])
             kids.append(G.el('ellipse', dn, dn, text=tp, fill=col, line=('SOLID', 0.6, '#FFFFFF'), margin=(0.6, 0.6, 0.3, 0.3), at=(x - dn / 2, y - dn / 2), level=1))
-        grp = G.group(size, size, kids)
+        grp = G.group(size, size, kids, alt=S.alt_list('순환 도식', [s_[0] for s_ in steps], center, ' → '))
         if not side:
             return self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.0, nxt=1.0)))
         tw = self.W - size - 6.0
@@ -565,7 +565,7 @@ class Blocks:
                     txt = d.p(f'{v:g}', pp=d.pp(align='CENTER', line=100), size=max(size - 0.8, 8.0), bold=True, color='#FFFFFF' if light else C['ink'], font=F['num'])
                 kids.append(G.el('rect', w, bar_h, text=txt, fill=palette[j], line=S.NOLINE, margin=(0, 0, 0, 0), at=(x, 0), level=1))
                 x += w
-            grp = G.group(bw, bar_h, kids)
+            grp = G.group(bw, bar_h, kids, alt=f'누적 막대: {q} - ' + ', '.join(f'{s_} {v:g}%' for s_, v in zip(labels, vals)))
             t = (f'{{b:{C["accent"][1:]}:{sum(vals[:2]):g}%}}') if positive else ''
             top = self._ln(0.3, C['ink']) if i == 0 else hl
             bot = self._ln(0.3, C['ink']) if i == n - 1 else hl
@@ -600,7 +600,7 @@ class Blocks:
             ps = []
             for j, v in enumerate((a, b)):
                 w = max(0.4, min(float(v), top) / top * bw)
-                bar = self.G.el('rect', w, bar_h, fill=cols_[j], line=S.NOLINE)
+                bar = self.G.el('rect', w, bar_h, fill=cols_[j], line=S.NOLINE, alt=f'막대: {k} {labels[j]} {fmt.format(v)}{unit}')
                 val = f'<hp:run charPrIDRef="{d.cp(size - 0.6, C["ink"] if j else C["muted"], bool(j), None, F["num"])}"><hp:t> {_esc(fmt.format(v) + unit)}</hp:t></hp:run>'
                 ps.append(d.p_obj(bar, pp=d.pp(align='LEFT', line=(bar_h + 0.9) * 2.835, line_type='FIXED'), after=val))
             diff = float(b) - float(a)
@@ -640,7 +640,8 @@ class Blocks:
                 row.append(Cell('', bfid=d.bf(b=bb, l=hl), va='CENTER', margin=(1.4, 1.4, 0.4, 0.4)))
             else:
                 w = max(0.4, min(vals[i], top) / top * bwid)
-                bar = self.G.el('rect', w, 3.0, fill=C['accent'] if self.look != 'formal' else C['accent2'], line=S.NOLINE)
+                bar = self.G.el('rect', w, 3.0, fill=C['accent'] if self.look != 'formal' else C['accent2'], line=S.NOLINE,
+                                alt=f'막대: {r[0]} {header[value_col]} {r[value_col]}' + (unit if unit and not str(r[value_col]).endswith(unit) else ''))
                 row.append(Cell([d.p_obj(bar, pp=d.pp(align='LEFT', line=100))], bfid=d.bf(b=bb, l=hl), va='CENTER', margin=(1.4, 1.4, 0.4, 0.4)))
             out.append(row)
         cap = d.p(caption, pp=d.pp(align='CENTER', line=130), size=size, bold=True, font=F['head'], color=C['ink']) if caption else None

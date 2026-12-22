@@ -8,12 +8,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from xml.etree import ElementTree
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 import hwpx_diagrams  # noqa: E402
+from hwpx_common import alt_text_issues  # noqa: E402
 
 CYCLE = {'type': 'cycle', 'steps': [['가', 'a'], ['나', 'b'], ['다', 'c']]}
 
@@ -35,10 +37,11 @@ class Base(unittest.TestCase):
         spec.write_text(json.dumps({'output': str(out), 'blocks': blocks, **top}, ensure_ascii=False), encoding='utf-8')
         return run('hwpx_diagrams.py', spec), out
 
-    def xml(self, blocks, name='doc', **top):
+    def xml(self, blocks, name='doc', lint=True, **top):
         result, out = self.make(blocks, name, **top)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads(result.stdout)['lint'], 'OK', result.stdout)
+        if lint:
+            self.assertEqual(json.loads(result.stdout)['lint'], 'OK', result.stdout)
         with zipfile.ZipFile(out) as z:
             return z.read('Contents/section0.xml').decode('utf-8')
 
@@ -94,6 +97,90 @@ class BlockKeysTest(Base):
         for path in paths:
             with self.subTest(path=path.name):
                 self.assertEqual(hwpx_diagrams.spec_problems(json.loads(path.read_text(encoding='utf-8'))), [])
+
+
+P3 = [['가', '짧은 글'], ['나', '둘'], ['다', '셋']]
+SWOT = {'s': ['강'], 'w': ['약'], 'o': ['기'], 't': ['위']}
+# 도식·그래프 블록마다 하나씩(옆 설명·다른 꼴 포함)
+DIAGRAMS = [
+    {'type': 'cycle', 'steps': [['만들기', ''], ['점검', ''], ['보기', ''], ['고치기', '']]},
+    {'type': 'pyramid', 'items': [['비전', '', '설명'], ['목표', '70%', '설명']]},
+    {'type': 'venn', 'items': P3, 'center': '한가운데', 'overlaps': ['ㄱ', 'ㄴ', 'ㄷ']},
+    {'type': 'venn', 'items': P3[:2], 'side': [['머리', '글'], ['머리', '글']]},
+    {'type': 'colchart', 'labels': ['0.1.0', '0.2.0'], 'series': [[5, 9]], 'unit': '건'},
+    {'type': 'colchart', 'labels': ['1월', '2월'], 'series': [[1, 2], [2, 3]], 'names': ['가반', '나반'], 'kind': 'line', 'suffix': '%'},
+    {'type': 'bars', 'items': [['학생', [46, 63]]], 'unit': '%', 'series': ['3월', '12월']},
+    {'type': 'roadmap', 'phases': [['1월', '준비', ['a'], '협의'], ['2월', '운영', ['b'], '공개']]},
+    {'type': 'radial', 'center': '독서', 'items': P3},
+    {'type': 'radial', 'center': '독서', 'items': [[*x, '설명'] for x in P3], 'side': True},
+    {'type': 'ring', 'items': P3, 'center': '중심'},
+    {'type': 'hexagons', 'items': P3, 'center': ['중', '심']},
+    {'type': 'funnel', 'items': [['신청', 300, '공고'], ['선발', 120, '면담']], 'unit': '명'},
+    {'type': 'funnel', 'items': [['신청', 300, '공고'], ['선발', 120, '면담']], 'unit': '명', 'kind': 'bars'},
+    {'type': 'matrix', 'items': [['과제', 0.6, 0.8]], 'x_title': '비용', 'y_title': '효과'},
+    {'type': 'combine', 'parts': P3, 'result': ['결과', '짧은']},
+    {'type': 'swot', **SWOT}, {'type': 'swot', **SWOT, 'style': 'circle'}, {'type': 'swot', **SWOT, 'style': 'petal'},
+    {'type': 'swot_circle', 'S_': ['강'], 'T_': ['위']}, {'type': 'swot_petal', 'S_': ['강'], 'T_': ['위']},
+    {'type': 'linechart', 'labels': ['1월', '2월'], 'series': [[1, 2]], 'unit': '건'},
+    {'type': 'likert', 'items': [['문항', [40, 30, 20, 5, 5]], ['문항2', [40, 30, 20, 5, 5]]]},
+    {'type': 'prepost', 'items': [['문항', 40, 60]]},
+    {'type': 'bar_table', 'header': ['학급', '권'], 'rows': [['1반', 30], ['2반', 20]], 'value_col': 1},
+    {'type': 'pillars', 'items': [['과제', '담당', ['세부'], '지표']] * 2, 'top': '위', 'bottom': '아래'},
+    {'type': 'org', 'top': ['위원회', '교장'], 'children': [['실행', '할 일'], ['지원', '할 일']], 'icons': ['users', 'book-open']},
+    {'type': 'icon_cards', 'items': [['users', 'ㄱ', 'ㄴ'], ['users', 'ㄱ', 'ㄴ']]},
+    {'type': 'compare', 'left': ['전', ['ㄱ']], 'right': ['후', ['ㄴ']]},
+    {'type': 'venn_blank'}, {'type': 'idea_web', 'center': '중심'}, {'type': 'viewpoints', 'topic': '주제', 'who': ['ㄱ', 'ㄴ']},
+    {'type': 'gantt', 'months': ['3', '4'], 'rows': [['준비', '협의체', ['3']]]},
+    {'type': 'flow', 'steps': P3}, {'type': 'cards', 'items': P3}, {'type': 'chevrons', 'items': P3}, {'type': 'steps', 'items': P3},
+    {'type': 'stack', 'items': [['ㄱ', 360], ['ㄴ', 40]], 'unit': '원'},
+    {'type': 'system', 'rows': [['투입', ['ㄱ', 'ㄴ']], ['산출', ['ㄷ']]]},
+    {'type': 'acronym', 'items': [['A', '낱말', '설명'], ['B', '낱말', '설명']]},
+    {'type': 'donuts', 'items': [[40, 'ㄱ'], [50, 'ㄴ']]}, {'type': 'tiles', 'items': [['120', '권', '대출'], ['35', '회', '행사']]},
+    {'type': 'timeline', 'items': [['1월', '가', '나'], ['2월', '다', '라']]},
+]
+
+
+class AltTextTest(Base):
+    def issues(self, xml):
+        return [t for _, t, _ in alt_text_issues(ElementTree.fromstring(xml.encode('utf-8')))]
+
+    def comments(self, xml):
+        return re.findall(r'<hp:shapeComment>(.*?)</hp:shapeComment>', xml)
+
+    def test_no_default_alt_text_in_any_diagram(self):
+        for preset in ('formal', 'casual', 'refined', 'report-box', 'school'):
+            with self.subTest(preset=preset):
+                self.assertEqual(self.issues(self.xml(DIAGRAMS, preset, lint=False, preset=preset)), [])
+
+    def test_alt_text_is_built_from_the_spec(self):
+        got = self.comments(self.xml(DIAGRAMS, lint=False))
+        for want in ('순환 도식: 만들기 → 점검 → 보기 → 고치기', '피라미드(위에서 아래로): 비전, 목표(70%)',
+                     '벤 다이어그램: 가운데 한가운데, 가(짧은 글), 나(둘), 다(셋), 겹친 곳 가·나 ㄱ, 가·다 ㄴ, 나·다 ㄷ',
+                     '세로 막대 그래프: 0.1.0 5건, 0.2.0 9건', '꺾은선 그래프: 가반 - 1월 1%, 2월 2% / 나반 - 1월 2%, 2월 3%',
+                     '막대: 학생 3월 46%', '막대: 학생 12월 63%', '단계 로드맵: 1월 준비(협의) → 2월 운영(공개)',
+                     '방사형 도식: 가운데 독서, 가(짧은 글), 나(둘), 다(셋)', '깔때기 도식: 신청 300명(공고) → 선발 120명(면담)',
+                     '2×2 매트릭스(가로 비용(낮음~높음), 세로 효과(낮음~높음)): 과제(가로 0.6, 세로 0.8)',
+                     '결합 모형: 가(짧은 글) + 나(둘) + 다(셋) → 결과(짧은)', '꺾은선 그래프: 1월 1건, 2월 2건'):
+            self.assertIn(want, got)
+
+    def test_special_characters_and_inline_marks(self):
+        xml = self.xml([{'type': 'cycle', 'steps': [['A&B', ''], ['<나>', ''], ['**다**', '']]},
+                        {'type': 'bars', 'items': [['가 & <나>', 3]]}])
+        self.assertIn('순환 도식: A&amp;B → &lt;나&gt; → 다', self.comments(xml))
+        self.assertIn('막대: 가 &amp; &lt;나&gt; 3', self.comments(xml))
+
+    def test_alt_key_replaces_the_description(self):
+        from gosu import Book
+        parts = {n for n in dir(Book) if not n.startswith('_') and callable(getattr(Book, n))
+                 and 'alt' in inspect.signature(getattr(Book, n)).parameters} - {'mermaid'}
+        self.assertLessEqual({b['type'] for b in DIAGRAMS}, parts)
+        xml = self.xml([{**b, 'alt': f'설명{i:02d} A&B <다>'} for i, b in enumerate(DIAGRAMS)], lint=False)
+        got = self.comments(xml)
+        for i, b in enumerate(DIAGRAMS):
+            with self.subTest(block=b['type'], i=i):
+                self.assertEqual(got.count(f'설명{i:02d} A&amp;B &lt;다&gt;'), 1)
+        self.assertFalse([c for c in got if c.startswith(('순환 도식', '피라미드', '벤 ', '세로 막대', '꺾은선', '단계 로드맵', '방사형'))])
+        self.assertEqual(self.issues(xml), [])
 
 
 if __name__ == '__main__':

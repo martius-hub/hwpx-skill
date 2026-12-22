@@ -185,7 +185,7 @@ class Show:
         h = round(max(self._th(text, self.W - w0 - 5.0, size, 135) + 3.0, 9.0), 1)
         if mark == '★':      # 글자(그림 문자) 대신 한글 도형으로 그린 별
             sp = [(2.5 + (2.5 if k % 2 == 0 else 1.05) * math.cos(math.radians(-90 + 36 * k)), 2.4 + (2.5 if k % 2 == 0 else 1.05) * math.sin(math.radians(-90 + 36 * k))) for k in range(10)]
-            mk = Cell([d.p_obj(G.poly(sp, fill='#FFFFFF', line=S.NOLINE), pp=d.pp(align='CENTER', line=100))], bfid=d.bf(fill=col), va='CENTER', margin=(0, 0, 0, 0))
+            mk = Cell([d.p_obj(G.poly(sp, fill='#FFFFFF', line=S.NOLINE, alt='별표입니다.'), pp=d.pp(align='CENTER', line=100))], bfid=d.bf(fill=col), va='CENTER', margin=(0, 0, 0, 0))
         else:
             mk = Cell(mark, bfid=d.bf(fill=col), align='CENTER', va='CENTER', size=size + 1.0, bold=True, color='#FFFFFF', margin=(0, 0, 0, 0))
         t = d.table([w0, self.W - w0], [[mk,
@@ -226,7 +226,7 @@ class Show:
             r2.append(Cell(self._bul_ps(bl, size + 0.4), bfid=d.bf(l=ln, r=ln, b=ln), va='TOP', margin=(2.2, 1.8, 1.4, 1.2)))
             hb = max(hb, self._bul_h(bl, w - 4.0, size + 0.4) + 2.8)
             if arrow:
-                r3.append(Cell([d.p_obj(G.poly([(0, 0), (8.0, 0), (4.0, 4.4)], fill=tint(col, 0.25), line=S.NOLINE), pp=d.pp(align='CENTER', line=100))],
+                r3.append(Cell([d.p_obj(G.poly([(0, 0), (8.0, 0), (4.0, 4.4)], fill=tint(col, 0.25), line=S.NOLINE, alt='아래쪽 화살표입니다.'), pp=d.pp(align='CENTER', line=100))],
                                va='CENTER', margin=(0, 0, 0, 0)))
             r4.append(Cell(res, bfid=d.bf(fill=col), align='CENTER', va='CENTER', size=size + 0.2, bold=True, color='#FFFFFF', line=125, margin=(1.6, 1.6, 1.0, 1.0),
                            font=F['head'], word=True))
@@ -369,7 +369,7 @@ class Show:
             tp += d.p(sub, pp=d.pp(align='CENTER', line=112, prev=0.4), size=size - 0.4, color=C['muted'], font=F['table'])
         kids.append(G.el('ellipse', cd, cd, text=tp, fill='#FFFFFF', line=('SOLID', 0.8, tint(C['accent'], 0.25)), margin=(1.0, 1.0, 0.4, 0.4),
                          at=(cx - cd / 2, cy - cd / 2), level=1, valign='CENTER'))
-        grp = G.group(Wg, Hg, kids)
+        grp = G.group(Wg, Hg, kids, alt=S.alt_list('고리 모형', items, f'{center}({sub})' if sub else center))
         if not side:
             return self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
         self._with_side(grp, Wg, Hg, side, size, numbered=True)
@@ -442,7 +442,7 @@ class Show:
                 texts.append(self._tbox(tp, bw, bh + 0.8, px - bw / 2, top + 6.6))
             else:
                 texts.append(self._tbox(tp, bw, bh + 0.8, px - bw / 2, py - (bh + 0.8) / 2))
-        grp = G.group(Wg, Hg, kids + texts)
+        grp = G.group(Wg, Hg, kids + texts, alt=S.alt_list('벌집 모형', items[:6], S.alt_item(center) if center else ''))
         if not side:
             return self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
         hcols = None
@@ -474,7 +474,7 @@ class Show:
         kids.append(G.el('ellipse', cd, cd, text=tp, fill='#FFFFFF', line=('SOLID', 0.6, tint(C['accent'], 0.3)), margin=(0, 0, 0, 0),
                          at=(cx - cd / 2, cy - cd / 2), level=1, valign='CENTER'))
         Wg = Hg = D + 2 * pad
-        grp = G.group(Wg, Hg, kids)
+        grp = G.group(Wg, Hg, kids, alt=S.alt_list('원형 도식', [f'{k} {labels[k][0]}' for k in 'SWOT'], center))
         tw = round((self.W - Wg - 6.0) / 2, 2)
 
         def txt(k, xs, right):
@@ -684,7 +684,9 @@ class Show:
             tp = d.p(center, pp=d.pp(align='CENTER', line=110, keep_word=True), size=cs, bold=True, color='#FFFFFF', font=F['head'])
             kids.append(G.el('rect', cw, ch_, text=tp, fill=C['ink'], line=('SOLID', 0.8, '#FFFFFF'), round_=40 if nl > 1 else 50, margin=(0.4, 0.4, 0, 0),
                              at=(cx - cw / 2, cy - ch_ / 2), level=1, valign='CENTER'))
-        grp = G.group(Wg, Hg, kids)
+        alt = S.alt_list('벤 다이어그램', items, center)
+        lap = [f'{S.alt_plain(items[i][0])}·{S.alt_plain(items[j][0])} {t}' for (i, j), t in zip(pairs, overlaps or []) if t]
+        grp = G.group(Wg, Hg, kids, alt=alt + (f', 겹친 곳 {", ".join(lap)}' if lap else ''))
         if not side:
             return self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
         tw = self.W - Wg - 5.0
@@ -748,7 +750,7 @@ class Show:
             if desc:
                 tp += d.p(self._balance(desc, dn * 0.8, size - 1.4), pp=d.pp(align='CENTER', line=115, prev=0.3), size=size - 1.4, color=shade(col, 0.5), font=F['table'])
             kids.append(G.el('ellipse', dn, dn, text=tp, fill=tint(col, 0.86), line=('SOLID', 0.7, col), margin=(0.8, 0.8, 0.3, 0.3), at=(x - dn / 2, y - dn / 2), level=1))
-        grp = G.group(Sz, Sz, kids)
+        grp = G.group(Sz, Sz, kids, alt=S.alt_list('방사형 도식', items, center))
         return self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
 
     def _spokes(self, center, items, size, icons=None):
@@ -822,7 +824,7 @@ class Show:
         tp = self._hub_text(center, hub, size)      # 다섯 화살이 모이는 이름: 카드 제목보다 크게
         kids.append(G.el('ellipse', hub, hub, text=tp, fill=C['ink'], line=('SOLID', 1.2, '#FFFFFF'), margin=(1.0, 1.0, 0.4, 0.4),
                          at=(hx - hub / 2, hy - hub / 2), level=1, valign='CENTER'))
-        grp = G.group(W, H, kids)
+        grp = G.group(W, H, kids, alt=S.alt_list('방사형 도식', items, center))
         self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
 
     # ------------------------------------------------------------------ 말풍선 목소리
@@ -922,7 +924,7 @@ class Show:
                 dp += d.p(desc, pp=d.pp(align='LEFT', line=140, prev=0.6, keep_word=True), size=size + 1.2 if i == 0 else size, bold=(i == 0),
                           color=C['ink'] if i == 0 else C['text'], font=F['head'] if i == 0 else F['body'])
             texts.append(self._tbox(dp, dw, dh[i] + 0.6, Pw + lead + 1.0, yc - (dh[i] + 0.6) / 2))
-        grp = G.group(W, H, kids + texts)
+        grp = G.group(W, H, kids + texts, alt=S.alt_list('피라미드(위에서 아래로)', items))
         self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
         if caption:
             self.caption(caption)
@@ -973,7 +975,7 @@ class Show:
                 dp = d.p(short, pp=d.pp(align='LEFT', line=125, keep_word=True), size=size, color=C['text'], font=F['body'])
                 dh = self._th(short, dw - rwid, size, 125) + 0.4
                 texts.append(self._tbox(dp, dw - rwid, dh, Fw + 6.5 + rwid, yc - dh / 2))
-        grp = G.group(W, H, kids + texts)
+        grp = G.group(W, H, kids + texts, alt='깔때기 도식: ' + ' → '.join(S.alt_item((it[0] + ' ' + fmt.format(it[1]) + unit, *it[2:3])) for it in items))
         self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.0)))
         if note:
             self.add(d.p(note, pp=d.pp(align='LEFT', line=125, prev=0.6, keep_word=True), size=size - 0.6, color=C['muted'], font=F['body']))
@@ -1022,7 +1024,7 @@ class Show:
                 dh = self._th(short, rw - rwid, size, 125) + 0.4
                 texts.append(self._tbox(dp, rw - rwid, dh, W - rw + rwid, yc - dh / 2))
         kids.append(G.el('line', 0.3, H, line=('SOLID', 0.5, C['ink']), p1=(0, 0), p2=(0, H), at=(lw, 0), level=1))      # 막대가 시작하는 기준선
-        grp = G.group(W, H, kids + texts)
+        grp = G.group(W, H, kids + texts, alt='단계별 막대 그래프: ' + ' → '.join(S.alt_item((it[0] + ' ' + fmt.format(it[1]) + unit, *it[2:3])) for it in items))
         self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.0)))
         if note:
             self.add(d.p(note, pp=d.pp(align='LEFT', line=125, prev=0.6, keep_word=True), size=size - 0.6, color=C['muted'], font=F['body']))
@@ -1072,7 +1074,7 @@ class Show:
                 cp += d.p(f'·⇥{t}', pp=d.pp(align='LEFT', line=130, left=2.4, indent=-2.4, tab=1, prev=0.6 if t == p[2][0] else 0.2, keep_word=True), size=size,
                           color=C['text'], font=F['table'])
             texts.append(G.el('rect', cw, ch - 1.6, text=cp, fill=None, line=S.NOLINE, margin=(2.6, 2.4, 1.6, 1.0), at=(x0, yc0 + 1.6), level=1, valign='TOP'))
-        grp = G.group(W, H, kids + texts)
+        grp = G.group(W, H, kids + texts, alt=S.alt_list('단계 로드맵', [(f'{p[0]} {p[1]}', p[3] if len(p) > 3 else '') for p in phases], sep=' → '))
         self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
 
     # ------------------------------------------------------------------ 2×2 매트릭스(우선순위·위치 짓기)
@@ -1135,7 +1137,10 @@ class Show:
             left = over_r and ((px - 2.6 - nw > ax + 0.8) if px < mid else (px - 2.6 - nw > mid + 0.8))
             tp = d.p(name, pp=d.pp(align='RIGHT' if left else 'LEFT', line=110), size=size, bold=True, color=shade(col, 0.1), font=F['head'])
             texts.append(self._tbox(tp, nw, self._lh(size, 110) + 0.6, (px - 2.6 - nw) if left else (px + 2.6), py - (self._lh(size, 110) + 0.6) / 2))
-        grp = G.group(W, H, kids + texts)
+        ends = lambda t, lab: f'{t}({lab[0]}~{lab[1]})' if any(lab) else t
+        alt = f'2×2 매트릭스(가로 {ends(x_title, x_label)}, 세로 {ends(y_title, y_label)}): '
+        alt += ', '.join(f'{it[0]}(가로 {it[1]:g}, 세로 {it[2]:g})' for it in items)
+        grp = G.group(W, H, kids + texts, alt=alt + (f', 칸 이름 {", ".join(q for q in quads if q)}' if quads else ''))
         if not side:
             return self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
         qmap = {q: qcols[k] for k, q in enumerate(quads or []) if q}
@@ -1283,7 +1288,7 @@ class Show:
                 fp = d.p(str(f[0]), pp=d.pp(align='CENTER', line=100), size=fv, bold=True, color=fc, font=F['num'])
                 fp += d.p(str(f[1]), pp=d.pp(align='CENTER', line=110, prev=0.8), size=fl, color=tint(C['ink'], 0.85), font=F['table'])
                 texts.append(self._tbox(fp, fw_, fh, rx + 2.0 + j * fw_, fy))
-        grp = G.group(W, H, kids + texts)
+        grp = G.group(W, H, kids + texts, alt='결합 모형: ' + ' + '.join(S.alt_item(p) for p in parts) + ' → ' + S.alt_item(result))
         self.add(d.p_obj(grp, pp=d.pp(align='CENTER', line=100, prev=1.2, nxt=1.2)))
 
     # ------------------------------------------------------------------ 세로 막대·꺾은선 그래프(한글 도형)
@@ -1399,7 +1404,7 @@ class Show:
                 x -= 3.6
                 kids.append(G.el('rect', 2.6, 2.6, fill=colors[k % len(colors)], line=S.NOLINE, at=(x, (lg_h - 1.6) / 2 - 1.3), level=1))
                 x -= 4.0
-        grp = G.group(Wc, H, kids + texts)
+        grp = G.group(Wc, H, kids + texts, alt=self._chart_alt('꺾은선 그래프' if kind == 'line' else '세로 막대 그래프', labels, series, names, fmt, suffix, unit))
         self.add(d.p_obj(grp, pp=d.pp(align=align, line=100, prev=1.2, nxt=1.0)))
         if note:
             self.add(d.p(note, pp=d.pp(align='LEFT', line=125, prev=0.6, keep_word=True), size=size - 0.6, color=C['muted'], font=F['body']))

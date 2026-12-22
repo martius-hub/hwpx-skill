@@ -99,6 +99,9 @@ Keys: every engine argument shown by --parts works as a key, also for the block 
 ({"type": "cycle", "size": 40, "source": "..."}). A key nobody reads stops the run with exit code 2 and
 the block number, type and key; no file is written. Keys starting with "_" or "$" are notes.
 
+Alt text: diagrams and charts get a description built from their own labels and values
+("순환 도식: 만들기 → 점검 → 고치기"). "alt": "설명" on the block replaces it.
+
 Inline marks inside any text: **굵게**, {b:1D4E89:굵은 색 글자}, {c:1D4E89:색 글자},
 "▸⇥" (bullet + hanging tab), "\\n" inside a cell string = line break.
 

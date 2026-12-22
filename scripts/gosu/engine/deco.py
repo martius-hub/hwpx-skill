@@ -388,14 +388,14 @@ class Deco:
                 inner = cw - (10.0 if style == 'soft' else 2.0 if style == 'line' else 5.0)
                 th = self._th(body, inner, size, 142)
                 if style == 'soft':
-                    pic = self._pic(self.A.icon(ic, col, isz, bg=tint(col, 0.86), shape='circle'), isz, isz)
+                    pic = self._pic(self.A.icon(ic, col, isz, bg=tint(col, 0.86), shape='circle'), isz, isz, alt='아이콘입니다.')
                     hs.append(5.0 + isz + 1.6 + self._lh(size + 1.2, 125) + 0.8 + th + 4.6)
                     ps = [d.p_obj(pic, pp=d.pp(align='LEFT', line=100, nxt=1.6)),
                           d.p(title, pp=d.pp(align='LEFT', line=125, nxt=0.8, keep_word=True), size=size + 1.2, bold=True, color=C['ink'], font=F['head']),
                           d.p(body, pp=d.pp(align='LEFT', line=142, keep_word=True), size=size, color=C['text'], font=F['body'])]
                     cells.append(Cell(ps, va='TOP', margin=(5.0, 5.0, 5.0, 3.0), bfid=None))
                 elif style == 'line':
-                    pic = self._pic(self.A.icon(ic, C['accent'], isz), isz, isz)
+                    pic = self._pic(self.A.icon(ic, C['accent'], isz), isz, isz, alt='아이콘입니다.')
                     hs.append(2.2 + isz + 1.2 + self._lh(size + 1.2, 125) + 0.8 + th + 1.6)
                     ps = [d.p_obj(pic, pp=d.pp(align='LEFT', line=100, nxt=1.2)),
                           d.p(title, pp=d.pp(align='LEFT', line=125, nxt=0.8, keep_word=True), size=size + 1.2, bold=True, color=C['ink'], font=F['head']),
@@ -526,7 +526,7 @@ class Deco:
                 return Cell(ps, bfid=d.bf(t=('SOLID', 0.6, col), fill=C['tint'] if on else None), va='TOP', margin=(3.0, 3.0, 2.4, 1.6))
             ln = self._ln(0.25, C['ink'])
             return Cell(ps, bfid=d.bf(all=ln, fill=C['label_fill'] if on else None), va='TOP', margin=(3.0, 3.0, 2.4, 1.6))
-        arrow = self._pic(self.A.icon(icon, C['accent'], 7.0), 7.0, 7.0)
+        arrow = self._pic(self.A.icon(icon, C['accent'], 7.0), 7.0, 7.0, alt='아이콘입니다.')
         t = d.table([cw, mid, round(self.W - cw - mid, 2)],
                     [[cell(left[0], lb, False), Cell([d.p_obj(arrow, pp=d.pp(align='CENTER', line=100))], va='CENTER', margin=(0, 0, 0, 0)), cell(right[0], rb, True)]],
                     heights=[hh], grid=False)
@@ -613,6 +613,17 @@ class Deco:
                      f'styleIDRef="0" pageBreak="0" columnBreak="0" merged="0">{rr}</hp:p>')
 
     # ------------------------------------------------------------------ 그래프
+    @staticmethod
+    def _chart_alt(kind, labels, series, names=None, fmt='{}', suffix='', unit=''):
+        """그래프 대체텍스트: 가로 이름마다 값과 단위. 계열이 둘 이상이면 계열 이름을 앞에 붙인다."""
+        u = suffix or (unit and _usp(unit) * (len(unit) > 1) + unit)
+        rows = []
+        for k, sv in enumerate(series):
+            vals = ', '.join(f'{x} {fmt.format(v)}{u}' for x, v in zip(labels, sv))
+            name = names[k] if names and k < len(names) else (f'계열 {k + 1}' if len(series) > 1 else '')
+            rows.append(f'{name} - {vals}' if name else vals)
+        return f'{kind}: ' + ' / '.join(rows) + (f' (단위: {unit})' if unit and suffix and unit != suffix else '')
+
     def donuts(self, items, size=None, color=None):
         """도넛 줄. items = [(백분율, 이름[, 덧붙임]), …] (1~4개). 가운데 숫자는 칸의 글이다. 값은 확인한 것만."""
         d, C, F = self.D, self.C, self.F
@@ -644,7 +655,7 @@ class Deco:
         cols = ([lw] if lw else []) + [cw] * (n - 1) + [round(cwid - cw * (n - 1), 2)]
         colors = colors or ([C['accent'], '#9AA3AD'] + self.P)      # 견주는 계열(지난해 등)은 회색으로 물러나게
         img = self.A.linechart(series, cwid, h, colors=colors, centers=True, ymin=ymin, ymax=ymax, area=area)
-        rows = [([Cell('', margin=(0, 0, 0, 0))] if lw else []) + [Cell([self._picp(img, cwid, h, align='LEFT')], cs=n, margin=(0, 0, 0, 0))]]
+        rows = [([Cell('', margin=(0, 0, 0, 0))] if lw else []) + [Cell([self._picp(img, cwid, h, align='LEFT', alt=self._chart_alt('꺾은선 그래프', labels, series, names, unit=unit))], cs=n, margin=(0, 0, 0, 0))]]
         size = self.Z['table'] - 0.2
         rows.append(([Cell(unit and f'({unit})', align='CENTER', va='CENTER', size=size - 0.6, color=C['muted'], line=110, bfid=d.bf(t=self._ln(0.3, C['ink'])))] if lw else []) +
                     [Cell(x, bfid=d.bf(t=self._ln(0.3, C['ink'])), align='CENTER', va='CENTER', size=size, bold=True, color=C['ink'], line=110, font=F['head']) for x in labels])
@@ -754,7 +765,7 @@ class Deco:
         pad = 4.0 if style == 'soft' else 0.0
         for i, r in enumerate(rows):
             col = self.hue(i) if self._mh() else C['accent']
-            pic = self._pic(self.A.icon(r[0], col, 5.6, bg=tint(col, 0.86) if style == 'soft' else None), 5.6, 5.6)
+            pic = self._pic(self.A.icon(r[0], col, 5.6, bg=tint(col, 0.86) if style == 'soft' else None), 5.6, 5.6, alt='아이콘입니다.')
             under = None if (i == n - 1 or style == 'soft') else self._ln(0.15, C['line'], 'DOT')
             fill = tint(self.hue(0), 0.94) if style == 'soft' else None
             mk = lambda **kw: d.bf(fill=fill, b=under, **kw)
@@ -786,7 +797,7 @@ class Deco:
     def cutline(self, text='자르는 선'):
         """절취선: 가위 아이콘 + 점선."""
         d, C = self.D, self.C
-        pic = self._pic(self.A.icon('scissors', C['muted'], 4.2), 4.2, 4.2)
+        pic = self._pic(self.A.icon('scissors', C['muted'], 4.2), 4.2, 4.2, alt='아이콘입니다.')
         dash = ('DASH', 0.2, C['muted'])
         lw = d.est_mm(text, 8.5) + 4.0
         side = round((self.W - 7.0 - lw) / 2, 2)
