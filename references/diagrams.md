@@ -33,7 +33,7 @@ python3 scripts/hwpx_diagrams.py spec.json
 ```
 
 - 도식 블록마다 `"caption": "[그림 1] ..."`을 달면 아래에 캡션이 붙는다.
-- `hwpx_diagrams.py --parts`에 나오는 인자는 모두 키로 쓴다(`"size"`, `"source"` 등). 모르는 키가 있으면 블록 번호·유형·키 이름을 알리고 파일 없이 exit 2로 끝난다. 메모는 `_`나 `$`로 시작하는 키에 적는다.
+- `hwpx_diagrams.py --parts`에 나오는 인자는 모두 키로 쓴다(`"size"`, `"source"` 등). 모르는 키가 있으면 블록 번호·유형·키 이름을 알리고 파일 없이 exit 2로 끝난다. 명세 맨 위의 키(`output`, `preset` 등)도 같다. 메모는 `_`나 `$`로 시작하는 키에 적는다.
 - `"source"`는 그림 아래 "자료: …" 줄이 된다(`cycle`·`bars`·`colchart`·`linechart` 등). `colchart`의 `"note"`는 따로 붙는 주석 줄이라 둘을 함께 쓸 수 있다.
 - 도식·그래프의 대체텍스트는 명세의 글과 값으로 짓는다("순환 도식: 만들기 → 점검 → 고치기", "세로 막대 그래프: 2025 41.3%, 2026 40.2%"). `"alt": "설명"`으로 바꾼다. 표로 그리는 도식(`swot`·`gantt`·`bars` 등)은 `"alt"`를 주면 표의 설명이 된다.
 - `roadmap`의 `phases`와 `colchart`의 `labels`는 2개 이상이어야 한다.

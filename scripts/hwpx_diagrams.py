@@ -56,6 +56,7 @@ Block types (one JSON object each):
   {"type": "swot", "s": ["강점 1", "강점 2"], "w": ["약점"], "o": ["기회"], "t": ["위협"],
    "strategy": {"SO": "...", "ST": "...", "WO": "...", "WT": "..."},   # optional
    "style": "circle"}                                                 # optional: "circle"|"petal"
+   - "labels": {"S": "잘하는 점"} or {"S": ["잘하는 점", "Good"]} renames the headings in every style
   {"type": "roadmap", "phases": [["1~2월", "준비", ["할 일", "할 일"], "이정표"], ...]}  # 3~5단계
   {"type": "gantt", "months": ["1", "2", ..., "12"],
    "rows": [["준비", "협의체 구성", ["1", "2"]], ...], "caption": "<표 2> 월별 일정"}  # [분류, 내용, [달]] 또는 [내용, [달]]
@@ -97,7 +98,8 @@ Block types (one JSON object each):
 
 Keys: every engine argument shown by --parts works as a key, also for the block types above
 ({"type": "cycle", "size": 40, "source": "..."}). A key nobody reads stops the run with exit code 2 and
-the block number, type and key; no file is written. Keys starting with "_" or "$" are notes.
+the block number, type and key; no file is written. The top level of the spec
+is checked the same way. Keys starting with "_" or "$" are notes.
 
 Alt text: diagrams and charts get a description built from their own labels and values
 ("순환 도식: 만들기 → 점검 → 고치기"). "alt": "설명" on the block replaces it.
@@ -156,6 +158,8 @@ _EXPLICIT = {"cover", "toc", "chapter", "section", "sub", "para", "bullets", "no
 # the paragraph writer, mermaid is drawn by mermaid_hwpx.py.
 _SWOT = ("s", "w", "o", "t")
 _EXTRA_KEYS = {"para": ("bold", "font", "page_break")}
+_TOP_KEYS = {"output", "blocks", "preset", "theme", "running_head", "fonts", "margins", "page_number", "toc_pages", "lint",
+             "overrides", "tabs", "toc_state"}
 _MERMAID_KEYS = {"source", "layout", "lanes", "width_mm", "size", "alt"}
 
 
@@ -201,11 +205,12 @@ def _conv(x, key=None):
 
 
 def spec_problems(spec):
-    """Block keys nobody reads (typos, wrong names): [message, ...]. They used to vanish without a word.
+    """Spec and block keys nobody reads (typos, wrong names): [message, ...]. They used to vanish without a word.
     Keys starting with "_" or "$" are notes and are left out, as in make_hwpx_blocks.py."""
     from gosu import Book
     from make_hwpx_blocks import _unknown
     problems = []
+    _unknown(spec, _TOP_KEYS, "명세 맨 위", problems)
     names = parts()
     for i, blk in enumerate(spec["blocks"]):
         if isinstance(blk, dict):
