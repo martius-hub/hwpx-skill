@@ -28,7 +28,7 @@ SPEC JSON:
   "blocks": [ ... ]                       # content, in order
 }
 
-Block types (one JSON object each; extra keys are passed as options):
+Block types (one JSON object each):
 
   For school worksheets and formative assessments, see references/school-worksheets.md.
 
@@ -77,6 +77,7 @@ Block types (one JSON object each; extra keys are passed as options):
    "names": ["계열 이름"], "unit": "천 명", "kind": "line", "ymin": 30, "fmt": "{:.1f}",
    "caption": "[그림 1] ...", "source": "자료 출처"}
    - kind "bar"(기본, 세로 막대, 0부터) / "line"(꺾은선, ymin 가능)
+   - "source" becomes a "자료: ..." line under the chart; "note" is a separate line above it.
 
   Flowchart / swimlane / fishbone from Mermaid text (flowchart needs Node.js 20+; Mermaid 13.0.0)
   {"type": "mermaid", "source": ["flowchart TD", "  A[신청 접수] --> B{요건 검토}",
@@ -93,6 +94,10 @@ Block types (one JSON object each; extra keys are passed as options):
 
 "caption" works on every diagram/chart block: it is printed below the block as
 "[그림 n] ..." (for table and gantt it is a table caption in the engine's own place).
+
+Keys: every engine argument shown by --parts works as a key, also for the block types above
+({"type": "cycle", "size": 40, "source": "..."}). A key nobody reads stops the run with exit code 2 and
+the block number, type and key; no file is written. Keys starting with "_" or "$" are notes.
 
 Inline marks inside any text: **굵게**, {b:1D4E89:굵은 색 글자}, {c:1D4E89:색 글자},
 "▸⇥" (bullet + hanging tab), "\\n" inside a cell string = line break.
@@ -123,8 +128,18 @@ def _pairs(x):
     return [tuple(v) if isinstance(v, list) else v for v in x]
 
 
-def _kw(spec, *names):
-    return {k: spec[k] for k in names if k in spec}
+def _params(name):
+    """Keyword names the engine block accepts (self and **kw left out)."""
+    from gosu import Book
+    return [p.name for p in inspect.signature(getattr(Book, name)).parameters.values()
+            if p.name != "self" and p.kind is not inspect.Parameter.VAR_KEYWORD]
+
+
+def _kw(blk, *used):
+    """The keys of an _EXPLICIT block that go to the engine as they are: every engine argument except
+    the ones build() places itself (used) and "caption" (printed below the block by build())."""
+    allowed = _params(blk["type"]) + list(_EXTRA_KEYS.get(blk["type"], ()))
+    return {k: blk[k] for k in allowed if k in blk and k not in used and k != "caption"}
 
 
 # Book methods that are not document blocks (helpers, state, context managers).
@@ -134,6 +149,11 @@ _ART_KEYS = {"art", "scene", "fallback"}
 # Block types with their own JSON shape below (older, documented keys). Every other engine block
 # goes through _generic(), which maps JSON keys onto the method's parameter names.
 _EXPLICIT = {"cover", "toc", "chapter", "section", "sub", "para", "bullets", "note", "caption", "page_break", "page", "table", "keyvalue", "callout", "org", "swot", "roadmap", "gantt", "flow", "cards", "cycle", "pyramid", "matrix", "venn", "chevrons", "funnel", "stack", "pillars", "bars", "sheet_head", "goal", "step_head", "work_table", "thinking_frame", "passage", "question", "write_area", "colchart", "mermaid"}
+# JSON names that are not engine arguments: swot takes s/w/o/t as well as S/W/O/T, para hands these to
+# the paragraph writer, mermaid is drawn by mermaid_hwpx.py.
+_SWOT = ("s", "w", "o", "t")
+_EXTRA_KEYS = {"para": ("bold", "font", "page_break")}
+_MERMAID_KEYS = {"source", "layout", "lanes", "width_mm", "size", "alt"}
 
 
 def parts():
@@ -177,14 +197,52 @@ def _conv(x, key=None):
     return x
 
 
+def spec_problems(spec):
+    """Block keys nobody reads (typos, wrong names): [message, ...]. They used to vanish without a word.
+    Keys starting with "_" or "$" are notes and are left out, as in make_hwpx_blocks.py."""
+    from gosu import Book
+    from make_hwpx_blocks import _unknown
+    problems = []
+    names = parts()
+    for i, blk in enumerate(spec["blocks"]):
+        if isinstance(blk, dict):
+            name, keys = blk.get("type"), blk
+        elif blk and isinstance(blk[-1], dict) and len(blk) > 1:
+            name, keys = blk[0], blk[-1]
+        else:
+            continue
+        found = []
+        if name == "mermaid":
+            _unknown(keys, _MERMAID_KEYS | {"type", "caption"}, f'block {i} "mermaid"', found)
+            problems += found
+        if name not in names:          # unknown block type: build() says so
+            continue
+        params = inspect.signature(getattr(Book, name)).parameters.values()
+        explicit = isinstance(blk, dict) and name in _EXPLICIT
+        if not explicit and any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params):
+            continue
+        allowed = set(_params(name)) | {"caption"}
+        if isinstance(blk, dict):
+            allowed |= {"type"} if explicit else {"type", "args"}
+        if explicit:
+            allowed |= set(_EXTRA_KEYS.get(name, ())) | (set(_SWOT) if name == "swot" else set())
+        _unknown(keys, allowed, f'block {i} "{name}"', found)
+        problems += [f"{line}. Form: {name}{names[name][0]}" for line in found]
+    return problems
+
+
+def _notes_out(d):
+    return {k: v for k, v in d.items() if not k.startswith(("_", "$"))}
+
+
 def _generic(b, i, blk, names):
     """Call any engine block by name: {"type": name, param: value, ...} or [name, arg, ..., {param: value}]."""
     if isinstance(blk, dict):
-        kwargs = {k: v for k, v in blk.items() if k != "type"}
+        kwargs = {k: v for k, v in _notes_out(blk).items() if k != "type"}
         name, args = blk["type"], kwargs.pop("args", [])
     else:
         name, args = blk[0], list(blk[1:])
-        kwargs = args.pop() if args and isinstance(args[-1], dict) else {}
+        kwargs = _notes_out(args.pop()) if args and isinstance(args[-1], dict) else {}
     if name not in names:
         raise SystemExit(f"block {i}: unknown block type: {name} (list them: hwpx_diagrams.py --parts)")
     sig = names[name][0]
@@ -231,92 +289,61 @@ def build(spec):
         t = blk["type"]
         cap_after = blk.get("caption") if t not in ("table", "gantt") else None
         if t == "cover":
-            b.cover(blk["title"], **_kw(blk, "subtitle", "org", "date", "tag"))
+            b.cover(blk["title"], **_kw(blk, "title"))
         elif t == "toc":
-            b.toc(**_kw(blk, "title", "levels"))
+            b.toc(**_kw(blk))
         elif t == "chapter":
-            b.chapter(blk["num"], blk["title"], **_kw(blk, "lede"))
+            b.chapter(blk["num"], blk["title"], **_kw(blk, "num", "title"))
         elif t == "section":
-            b.section(blk["num"], blk["title"])
-        elif t == "sub":
-            b.sub(blk["text"])
-        elif t == "para":
-            b.para(blk["text"], **_kw(blk, "size"))
+            b.section(blk["num"], blk["title"], **_kw(blk, "num", "title"))
+        elif t in ("sub", "para", "note", "caption", "goal"):
+            getattr(b, t)(blk["text"], **_kw(blk, "text"))
         elif t == "bullets":
-            b.bullets(blk["items"])
-        elif t == "note":
-            b.note(blk["text"])
-        elif t == "caption":
-            b.caption(blk["text"])
+            b.bullets(blk["items"], **_kw(blk, "items"))
         elif t == "page_break":
             b.page_break()
         elif t == "page":
             b.page(blk["n"])
         elif t == "table":
             b.table(blk["cols"], blk["header"], _pairs(blk["rows"]),
-                    **_kw(blk, "aligns", "unit", "source", "note", "total", "zebra", "caption", "row_h"))
+                    **_kw(blk, "cols", "header", "rows"), caption=blk.get("caption"))
         elif t == "keyvalue":
-            b.keyvalue(_pairs(blk["pairs"]))
+            b.keyvalue(_pairs(blk["pairs"]), **_kw(blk, "pairs"))
         elif t == "callout":
-            b.callout(blk["label"], blk["text"])
+            b.callout(blk["label"], blk["text"], **_kw(blk, "label", "text"))
         elif t == "org":
-            b.org(tuple(blk["top"]), _pairs(blk["children"]), **_kw(blk, "colors", "icons"))
+            b.org(tuple(blk["top"]), _pairs(blk["children"]), **_kw(blk, "top", "children"))
         elif t == "swot":
-            b.swot(S=blk.get("s", ()), W=blk.get("w", ()), O=blk.get("o", ()), T=blk.get("t", ()),
-                   **_kw(blk, "strategy", "style", "labels"))
-        elif t == "roadmap":
-            b.roadmap(_pairs(blk["phases"]), **_kw(blk, "icons"))
+            b.swot(*[blk.get(k, blk.get(k.upper(), ())) for k in _SWOT], **_kw(blk, "S", "W", "O", "T"))
         elif t == "gantt":
-            kw = _kw(blk, "cat_w", "task_w", "row_h", "caption", "terms")
+            kw = _kw(blk, "months", "rows")
             # [분류, 추진 내용, [달]] 행은 분류 칸이 있어야 한다. cat_w가 없으면
             # 엔진이 '추진 내용'을 달 목록으로 읽으므로 기본 너비를 준다.
             if "cat_w" not in kw and any(len(r) >= 3 and isinstance(r[2], list) for r in blk["rows"]):
                 kw["cat_w"] = 24.0
-            b.gantt(blk["months"], _pairs(blk["rows"]), **kw)
-        elif t == "flow":
-            b.flow(_pairs(blk["steps"]))
-        elif t == "cards":
-            b.cards(_pairs(blk["items"]))
-        elif t == "cycle":
-            b.cycle(_pairs(blk["steps"]), **_kw(blk, "center"))
-        elif t == "pyramid":
-            b.pyramid(_pairs(blk["items"]))
-        elif t == "matrix":
-            b.matrix(_pairs(blk["items"]), **_kw(blk, "x_label", "y_label", "x_title", "y_title", "quads"))
-        elif t == "venn":
-            b.venn(_pairs(blk["items"]), **_kw(blk, "center", "overlaps"))
-        elif t == "chevrons":
-            b.chevrons(_pairs(blk["items"]))
-        elif t == "funnel":
-            b.funnel(_pairs(blk["items"]), **_kw(blk, "unit", "kind", "note"))
-        elif t == "stack":
-            b.stack(_pairs(blk["items"]), **_kw(blk, "total", "unit", "label", "fmt"))
-        elif t == "pillars":
-            b.pillars(_pairs(blk["items"]), **_kw(blk, "top", "bottom"))
-        elif t == "bars":
-            b.bars(_pairs(blk["items"]), **_kw(blk, "unit", "series", "max_value", "fmt", "label_w", "source"))
+            b.gantt(blk["months"], _pairs(blk["rows"]), caption=blk.get("caption"), **kw)
+        elif t in ("cycle", "flow"):
+            getattr(b, t)(_pairs(blk["steps"]), **_kw(blk, "steps"))
+        elif t == "roadmap":
+            b.roadmap(_pairs(blk["phases"]), **_kw(blk, "phases"))
+        elif t in ("cards", "pyramid", "matrix", "venn", "chevrons", "funnel", "stack", "pillars", "bars"):
+            getattr(b, t)(_pairs(blk["items"]), **_kw(blk, "items"))
         elif t == "sheet_head":
-            b.sheet_head(blk["kind"], blk["title"], **_kw(blk, "subtitle", "fields", "kind_w"))
-        elif t == "goal":
-            b.goal(blk["text"], **_kw(blk, "label"))
+            b.sheet_head(blk["kind"], blk["title"], **_kw(blk, "kind", "title"))
         elif t == "step_head":
-            b.step_head(blk["num"], blk["title"], **_kw(blk, "subtitle", "page_break", "style"))
+            b.step_head(blk["num"], blk["title"], **_kw(blk, "num", "title"))
         elif t == "work_table":
-            b.work_table(blk["header"], **_kw(blk, "rows", "n", "cols", "number", "example",
-                                              "row_h", "label_col", "size"))
+            b.work_table(blk["header"], **_kw(blk, "header"))
         elif t == "thinking_frame":
-            b.thinking_frame(**_kw(blk, "kind", "heads", "prompts", "h", "example", "title", "rows"))
+            b.thinking_frame(**_kw(blk))
         elif t == "passage":
-            b.passage(blk.get("text", ""), **_kw(blk, "title", "source", "sections", "verse"))
+            b.passage(blk.get("text", ""), **_kw(blk, "text"))
         elif t == "question":
-            b.question(blk["num"], blk["text"], **_kw(blk, "kind", "choices", "lines", "h", "ruled",
-                                                       "size", "layout", "points", "bogi", "conditions"))
+            b.question(blk["num"], blk["text"], **_kw(blk, "num", "text"))
         elif t == "write_area":
-            b.write_area(**_kw(blk, "lines", "h", "ruled", "nxt", "label"))
+            b.write_area(**_kw(blk))
         elif t == "colchart":
-            b.colchart(blk["labels"], blk["series"],
-                       **_kw(blk, "names", "unit", "suffix", "kind", "ymin", "ymax", "h", "w", "fmt",
-                              "note", "colors"))
+            b.colchart(blk["labels"], blk["series"], **_kw(blk, "labels", "series"))
         elif t == "mermaid":
             import mermaid_hwpx
             try:
@@ -346,6 +373,12 @@ def main():
     spec = json.loads(sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read())
     toc_pages = toc_pages or bool(spec.get("toc_pages"))
     out = spec["output"]
+    problems = spec_problems(spec)
+    if problems:
+        print("명세에 문제가 있어 만들지 않았습니다:", file=sys.stderr)
+        for line in problems:
+            print("  - " + line, file=sys.stderr)
+        sys.exit(2)
 
     def build_and_save():
         return build(spec).save(out)

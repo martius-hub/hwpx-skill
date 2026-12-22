@@ -1417,7 +1417,7 @@ def _figure_parts():
         w.__signature__ = sig.replace(parameters=ps)
         w.__doc__ = (fn.__doc__ or '') + ' caption=: 그림 아래 캡션([그림 n] …), source=: 자료 줄.'
         return w
-    for name in ('bars', 'likert', 'prepost', 'donuts', 'linechart', 'cycle', 'system', 'swot', 'acronym'):
+    for name in ('bars', 'colchart', 'likert', 'prepost', 'donuts', 'linechart', 'cycle', 'system', 'swot', 'acronym'):
         if hasattr(Book, name):
             setattr(Book, name, wrap(getattr(Book, name)))
 
