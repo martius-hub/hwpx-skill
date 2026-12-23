@@ -6,7 +6,7 @@
 
 첫 쪽 그림은 rhwp로 그린 참고용이다(한컴 화면과 몇 mm 다를 수 있다). 예시를 고치면 `python3 examples/make_previews.py [이름 ...]`로 그림을 다시 만든다(Node.js 18+·Pillow 필요).
 
-`forms/` 안 15개. 유형별 설명과 작성 규칙은 [서식 문서](../references/forms.md).
+`forms/` 안 18개. 유형별 설명과 작성 규칙은 [서식 문서](../references/forms.md).
 
 ```bash
 cp examples/forms/quote.json 작업/견적서.json
@@ -30,6 +30,9 @@ python3 scripts/make_hwpx_blocks.py 작업/견적서.json 견적서.hwpx
 | `labor-contract.json` | 근로계약서 | <img src="previews/labor-contract.png" width="160" alt="labor-contract 첫 쪽"> |
 | `application.json` | 신청서(별표4 일반 서식) | <img src="previews/application.png" width="160" alt="application 첫 쪽"> |
 | `gajeong.json` | 가정통신문과 회신서 | <img src="previews/gajeong.png" width="160" alt="gajeong 첫 쪽"> |
+| `press-release.json` | 부처형 보도자료와 붙임 | <img src="previews/press-release.png" width="160" alt="press-release 첫 쪽"> |
+| `press-agenda.json` | 보도자료에 붙는 안건(표지·목차·본문) | <img src="previews/press-agenda.png" width="160" alt="press-agenda 첫 쪽"> |
+| `compare.json` | 현행·개정 대비표 | <img src="previews/compare.png" width="160" alt="compare 첫 쪽"> |
 
 ## 그 밖의 입력
 

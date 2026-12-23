@@ -301,7 +301,8 @@ def _render_rhwp(source: Path, output: Path, highlights=None, png=True) -> dict:
         return report
     svgs = [output / name for name in report["svgs"]]
     report["page_svgs"] = [str(p) for p in svgs]
-    report["page_review"] = review_pages(source, svgs)   # 형광펜을 칠하기 전 그림으로 본다
+    report["page_review"] = review_pages(
+        source, svgs, [d.get("section") for d in report.get("page_details") or []])   # 형광펜을 칠하기 전 그림으로 본다
     if highlights:
         from highlight import highlight_rhwp
         report["highlights"] = highlight_rhwp(output, report["svgs"], report.get("html"), highlights)

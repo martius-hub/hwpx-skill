@@ -2,14 +2,14 @@
 
 한컴 한글에서 열리는 진짜 `.hwpx` 문서를 다루는 에이전트 스킬.
 
-- **만들기** — 기안문·보고서·계획서·회의록·서식 문서 15종, Markdown 원고, 예시 문서 모양 그대로, 사진·스캔으로 받은 양식 다시 짜기
+- **만들기** — 기안문·보고서·계획서·회의록·서식 문서 18종, Markdown 원고, 예시 문서 모양 그대로, 사진·스캔으로 받은 양식 다시 짜기
 - **채우기** — 받은 양식의 빈칸·표 칸·누름틀, 도장·그림 넣기
 - **점검하기** — 구조 검증, 공문서 표기·문체·수치·예산 검수, 계획서 근거 번호, 채운 뒤 쪽 밀림 예측, 개인정보 가리기, 쪽 렌더
 - **도식 넣기** — SWOT·조직도·간트·그래프 등을 그림이 아닌 한글 표·도형으로(받는 사람이 고칠 수 있음)
 
 에이전트는 [`SKILL.md`](SKILL.md)를 따르고, 세부 내용은 [`references/`](references/)에 있다.
 
-현재 버전은 `0.10.0`이다(`SKILL.md` 머리말 `metadata.version` 기준). 바뀐 내용은 [`CHANGELOG.md`](CHANGELOG.md)에 적는다.
+현재 버전은 `0.11.0`이다(`SKILL.md` 머리말 `metadata.version` 기준). 바뀐 내용은 [`CHANGELOG.md`](CHANGELOG.md)에 적는다.
 
 ## 목차
 
@@ -173,7 +173,7 @@ vendor 없이 부르면 두 도구가 이 명령을 알려 주고, `convert_hwp.
 | [fill.md](references/fill.md) | 양식 채우기(`fill_hwpx.py`, `fill_cells_hwpx.py`, `fill_fields_hwpx.py`, `batch_fill.py`)와 표준 기안문 서식 상세 동작 |
 | [official-rules.md](references/official-rules.md) | 공문서 작성 규칙 전체, 보도자료 구조 |
 | [gongmun.md](references/gongmun.md) | 기안문·가정통신문·계획서·보고서·회의록 뼈대와 명세 예시 |
-| [forms.md](references/forms.md) | 서식 문서 15종(회의록·이력서·견적서·청구서·재직/경력증명서·품의서·지출결의서·출장 신청서/복명서·위임장·근로계약서·신청서·개인정보 동의서·가정통신문) 명세와 작성 규칙 |
+| [forms.md](references/forms.md) | 서식 문서 18종(회의록·이력서·견적서·청구서·재직/경력증명서·품의서·지출결의서·출장 신청서/복명서·위임장·근로계약서·신청서·개인정보 동의서·가정통신문·보도자료·안건·대비표) 명세와 작성 규칙 |
 | [make-hwpx-spec.md](references/make-hwpx-spec.md) | `make_hwpx.py`의 정식 공문·내부 보고(`doc_type`) 명세 |
 | [gongmun-typography.md](references/gongmun-typography.md) | 글꼴·크기·여백·표 모양: 법정값과 실제 결재 문서 실측값, 두문·결문 표 |
 | [diagrams.md](references/diagrams.md) | 도식·그래프 종류와 명세 뼈대 |
@@ -261,7 +261,7 @@ references/       도구 상세·양식 채우기·공문서 규칙·서식 문�
 scripts/          도구(아래 목록)
 templates/        문서 양식
 assets/           Skeleton.hwpx, 문제-답안지 참조 문서
-examples/         활동지·형성평가지 JSON, forms/ 서식 문서 명세 15종·견적 검산·누름틀 예시 값,
+examples/         활동지·형성평가지 JSON, forms/ 서식 문서 명세 18종·견적 검산·누름틀 예시 값,
                   plan/ 계획서 원고·근거 기록, previews/ 예시마다 첫 쪽 그림(make_previews.py로 다시 만듦)
 tests/            회귀 테스트(python -m unittest discover -s tests)
 evals/            라우팅 평가 세트(대표 요청 → 기대 도구·옵션)와 자동 채점(run_routing.py)
@@ -371,7 +371,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 
 </details>
 
-테스트는 `python -m unittest discover -s tests`. Node가 있으면 서식 예시 15종의 렌더 쪽 수도 고정해 본다. SKILL.md의 라우팅 표를 고쳤으면 [라우팅 평가 세트](evals/routing.md)의 요청 29개로 고른 도구·옵션을 확인한다. `python3 evals/run_routing.py`가 Claude Code CLI(`claude -p`)로 모델에 돌려 채점한다(29건 87점 만점, `--skill 다른판.md`로 두 판 견주기).
+테스트는 `python -m unittest discover -s tests`. Node가 있으면 서식 예시 18종의 렌더 쪽 수도 고정해 본다. SKILL.md의 라우팅 표를 고쳤으면 [라우팅 평가 세트](evals/routing.md)의 요청 29개로 고른 도구·옵션을 확인한다. `python3 evals/run_routing.py`가 Claude Code CLI(`claude -p`)로 모델에 돌려 채점한다(29건 87점 만점, `--skill 다른판.md`로 두 판 견주기).
 
 ## 라이선스·출처
 

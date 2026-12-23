@@ -55,14 +55,14 @@ HEADING = re.compile(
 )
 
 
-def body_area(hwpx: Path) -> dict:
-    """Body box of the first section in millimetres (top, bottom, left, right)."""
+def body_area(hwpx: Path, section_index: int = 0) -> dict:
+    """Body box of one section (the first by default) in millimetres (top, bottom, left, right)."""
     with zip_gate.open_zip(hwpx) as archive:
-        section = archive.read("Contents/section0.xml").decode("utf-8")
+        section = archive.read(f"Contents/section{section_index}.xml").decode("utf-8")
     page = re.search(r'<hp:pagePr[^>]*width="(\d+)"[^>]*height="(\d+)"', section)
     margin = re.search(r"<hp:margin[^>]*/>", section)
     if not page or not margin:
-        raise ValueError("section0.xml has no page definition")
+        raise ValueError(f"section{section_index}.xml has no page definition")
 
     def value(name: str) -> int:
         found = re.search(name + r'="(\d+)"', margin.group(0))
@@ -75,6 +75,27 @@ def body_area(hwpx: Path) -> dict:
         "left": value("left") / HWPUNIT_PER_MM,
         "right": (width - value("right")) / HWPUNIT_PER_MM,
     }
+
+
+def page_areas(hwpx: Path, sections: list | None, count: int) -> list[dict]:
+    """Body box of every page: that of the section the page belongs to.
+
+    Sections may carry their own margins (a press release followed by its agenda
+    paper), so the first section's box must not be used for the whole document.
+    A page whose section is unknown or has no page definition uses the first one.
+    """
+    first = body_area(hwpx)
+    known: dict = {0: first}
+    areas = []
+    for index in range(count):
+        section = sections[index] if sections and index < len(sections) else 0
+        if section not in known:
+            try:
+                known[section] = body_area(hwpx, section)
+            except (KeyError, ValueError):
+                known[section] = first
+        areas.append(known[section])
+    return areas
 
 
 def glyphs(svg: str) -> list[tuple[float, float, float, str]]:
@@ -235,13 +256,17 @@ def _has_page_number(hwpx: Path) -> bool:
     return "<hp:pageNum" in text or 'numType="PAGE"' in text
 
 
-def review_pages(hwpx: Path, svgs: list[Path]) -> dict:
-    """Per-page facts plus advisory findings. Never a visual approval."""
-    area = body_area(hwpx)
-    top_px, bottom_px = area["top"] * PX_PER_MM, area["bottom"] * PX_PER_MM
-    body_height = area["bottom"] - area["top"]
+def review_pages(hwpx: Path, svgs: list[Path], sections: list | None = None) -> dict:
+    """Per-page facts plus advisory findings. Never a visual approval.
+
+    sections: section index of every page (rhwp page_details "section").
+    """
+    areas = page_areas(hwpx, sections, len(svgs))
+    boxes = [(area["top"] * PX_PER_MM, area["bottom"] * PX_PER_MM) for area in areas]
     pages, findings = [], []
     for number, svg_path in enumerate(svgs, 1):
+        area, (top_px, bottom_px) = areas[number - 1], boxes[number - 1]
+        body_height = area["bottom"] - area["top"]
         svg = svg_path.read_text(encoding="utf-8")
         used = max(content_bottom(svg, top_px, bottom_px) - top_px, 0) / PX_PER_MM
         tails = tail_lines(svg, top_px, bottom_px)
@@ -295,10 +320,10 @@ def review_pages(hwpx: Path, svgs: list[Path]) -> dict:
     # gongmun profile checks: a heading alone at a page bottom, a table that moved
     # whole and left a gap, a document of several pages without page numbers.
     texts = [svg_path.read_text(encoding="utf-8") for svg_path in svgs]
-    width_px = (area["right"] - area["left"]) * PX_PER_MM
-    page_lines = [_body_lines(svg, top_px, bottom_px) for svg in texts]
+    page_lines = [_body_lines(svg, *box) for svg, box in zip(texts, boxes)]
     for number, (here, following) in enumerate(zip(page_lines, page_lines[1:]), 1):
         final = _last_line(here)
+        width_px = (areas[number - 1]["right"] - areas[number - 1]["left"]) * PX_PER_MM
         if len(here) >= 2 and following and final:
             # a page of diagrams has too few body lines to tell the body size: take the whole document's
             pool = here if not any(line["shape"] for line in here) else [line for p in page_lines for line in p if not line["shape"]]
@@ -315,7 +340,7 @@ def review_pages(hwpx: Path, svgs: list[Path]) -> dict:
                 })
         gap = pages[number - 1]["bottom_gap_mm"]
         if gap >= PUSHED_TABLE_GAP_MM and _starts_with_table(
-            texts[number], top_px, following[0]["y"] - following[0]["size"] if following else None
+            texts[number], boxes[number][0], following[0]["y"] - following[0]["size"] if following else None
         ):
             findings.append({
                 "page": number,
@@ -342,7 +367,7 @@ def review_pages(hwpx: Path, svgs: list[Path]) -> dict:
         )
     return {
         "engine": "rhwp",
-        "body_height_mm": round(body_height, 1),
+        "body_height_mm": round(areas[0]["bottom"] - areas[0]["top"], 1) if areas else None,
         "pages": pages,
         "findings": findings,
     }
