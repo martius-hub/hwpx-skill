@@ -21,6 +21,7 @@ python3 scripts/convert_hwp.py 입력.hwp [-o 출력.hwpx] [--engine auto|hancom
 | `rhwp` | Node.js 18+, `scripts/vendor/rhwp` | 저장소의 rhwp WASM. 샘플 비교에서 차트를 빠뜨리거나 qa에 걸린 일이 있어 맨 뒤에 둔다 |
 
 - 기본 `--engine auto`는 위 차례로 쓸 수 있는 첫 엔진을 고르고, 변환이나 구조 검증에 실패하면 다음 엔진으로 넘어간다. 고른 엔진과 건너뛴 엔진·이유를 출력(`--json`이면 `engine`, `skipped`)에 남긴다.
+- python-hwpx 엔진은 원본에서 옮기지 못한 내용을 `옮기지 못한 내용: 바탕쪽 1, 변경 추적 1`처럼 알린다(`--json`이면 `lost`: 없으면 빈 글, 이것을 알 수 없는 다른 엔진은 `null`). 이 줄이 나오면 원본 `.hwp`와 견주어 보고, 필요한 내용이면 한글에서 HWPX로 저장해 달라고 한다. 문서 모양과 글에 나타나지 않는 정보(인쇄 설정, 표 이름 등)는 알리지 않는다.
 - 엔진을 직접 고르면 넘어가지 않고 실패로 알린다.
 - 어느 엔진이든 `validate.py`·`verify_hwpx.py`와 `check_hwpx.py` 참조 검사(서식 번호 참조·itemCnt·표 칸)를 통과해야 결과를 쓴다. 없는 `borderFillIDRef`를 가리키는 결과처럼 앞의 둘은 통과해도 한글에서 모양이 깨지는 결과를 거른다. 원본에 든 `{{…}}` 자리는 변환 잘못이 아니므로 이 검사에서 막지 않는다.
 - 폴더 안 `.hwp`를 한꺼번에 바꿀 때는 `powershell -File scripts/convert_hwp_hancom.ps1 폴더 -Recurse -OutputDirectory 출력폴더`를 직접 쓴다.

@@ -56,7 +56,7 @@ from hwpx_common import doc_info_from, set_doc_info
 from atomic_io import replace_file
 
 SKELETON_CACHE = os.path.expanduser("~/.cache/hwpx-skill/Skeleton.hwpx")
-# 저장소에 함께 넣은 뼈대(python-hwpx 7.3.1, Apache-2.0; THIRD_PARTY_NOTICES.md). 네트워크 없이 쓴다.
+# 저장소에 함께 넣은 뼈대(python-hwpx 7.4.0, Apache-2.0; THIRD_PARTY_NOTICES.md). 네트워크 없이 쓴다.
 SKELETON_BUNDLED = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "assets", "Skeleton.hwpx")
 SKELETON_SHA256 = "c91fb77a9933a3e5645a25778e2d2b99e98137ed99572a5d1dd29ef0c0fd4c98"
 HP = "http://www.hancom.co.kr/hwpml/2011/paragraph"
@@ -67,7 +67,7 @@ STYLES = {"body": ("0", "9"), "title": ("20", "7"), "bold": ("0", "8"), "center"
 
 
 SKELETON_MEMBER = "hwpx/data/Skeleton.hwpx"
-SKELETON_PYPI = "python-hwpx==7.3.1"  # 이 버전의 Skeleton으로 서식 ID(STYLES)를 검증함
+SKELETON_PYPI = "python-hwpx==7.4.0"  # 이 버전의 Skeleton으로 서식 ID(STYLES)를 검증함
 
 
 def _valid_skeleton(path):
@@ -120,7 +120,7 @@ def _bundled_ok():
 def get_skeleton():
     """저장소의 assets/Skeleton.hwpx(sha256 확인)를 먼저 쓴다. 없거나 바뀌었으면
     캐시 → 설치된 python-hwpx → PyPI wheel(고정 버전) 순서로 구한다.
-    모두 같은 파일(python-hwpx 7.3.1의 Skeleton.hwpx)이므로 결과는 바뀌지 않는다."""
+    모두 같은 파일(python-hwpx 7.4.0의 Skeleton.hwpx)이므로 결과는 바뀌지 않는다."""
     if _bundled_ok():
         return os.path.normpath(SKELETON_BUNDLED)
     if _valid_skeleton(SKELETON_CACHE):

@@ -39,6 +39,8 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 RHWP_CONVERTER = SCRIPT_DIR / "rhwp_convert.mjs"
 RHWP_WASM = SCRIPT_DIR / "vendor" / "rhwp" / "rhwp_bg.wasm"
 HANCOM_CONVERTER = SCRIPT_DIR / "convert_hwp_hancom.ps1"
+LOST_MARK = "옮기지 못한 내용:"      # hwp2hwpx.py가 찍는 줄
+LOST_FILE = "lost.txt"
 PYTHON_HWPX_CONVERTER = SCRIPT_DIR / "gosu" / "tools" / "hwp2hwpx.py"
 # rhwp는 맨 뒤: 샘플 .hwp 비교에서 python-hwpx·kordoc보다 차트를 빠뜨리거나 qa(borderFillIDRef=0)에서 실패한 일이 있었다.
 ENGINES = ("hancom", "python-hwpx", "kordoc", "rhwp")
@@ -236,9 +238,12 @@ def _export_hancom(source: Path, staging: Path) -> Path:
 
 def _export_python_hwpx(source: Path, staging: Path) -> Path:
     produced = staging / "python-hwpx.hwpx"
-    _ = _run_checked([sys.executable, str(PYTHON_HWPX_CONVERTER), str(source.resolve()), str(produced)])
+    log = _run_checked([sys.executable, str(PYTHON_HWPX_CONVERTER), str(source.resolve()), str(produced)])
     if not produced.is_file():
         raise ConversionError("python-hwpx 변환이 결과 파일을 만들지 않았습니다")
+    for line in log.splitlines():
+        if line.startswith(LOST_MARK):
+            (staging / LOST_FILE).write_text(line[len(LOST_MARK):].strip(), encoding="utf-8")
     return produced
 
 
@@ -273,7 +278,9 @@ def convert_report(
     output_path: str | os.PathLike[str] | None = None,
     engine: str = "auto",
 ) -> dict[str, object]:
-    """HWP 파일을 HWPX로 변환하고 {"output", "engine", "skipped": [[엔진, 이유], ...]}를 돌려준다.
+    """HWP 파일을 HWPX로 변환하고 {"output", "engine", "skipped": [[엔진, 이유], ...], "lost"}를 돌려준다.
+
+    lost: 원본에서 옮기지 못한 내용(python-hwpx 엔진만 안다. 없으면 빈 글, 다른 엔진은 None).
 
     engine="auto"면 hancom → python-hwpx → kordoc → rhwp 차례로 쓸 수 있는 엔진을 고르고, 변환이나 구조 검증에
     실패하면 다음 엔진으로 넘어간다. 엔진을 직접 고르면 넘어가지 않고 ConversionError를 낸다.
@@ -302,6 +309,8 @@ def convert_report(
                 _ = _run_checked([sys.executable, str(VALIDATOR), str(temporary)])
                 _ = _run_checked([sys.executable, str(STRICT_CHECKER), str(temporary)])
                 _check_references(temporary)
+                note = Path(staging_name) / LOST_FILE
+                lost = note.read_text(encoding="utf-8") if note.exists() else "" if name == "python-hwpx" else None
                 os.chmod(temporary, mode)
                 replace_file(temporary, destination)
         except (ConversionError, OSError, ValueError) as e:
@@ -310,7 +319,7 @@ def convert_report(
             last = (str(e).strip().splitlines() or [""])[-1]
             skipped.append([name, f"변환 실패: {last}"[:300]])
             continue
-        return {"output": str(destination), "engine": name, "skipped": skipped}
+        return {"output": str(destination), "engine": name, "skipped": skipped, "lost": lost}
     detail = "; ".join(f"{n}: {r}" for n, r in skipped)
     raise ConversionError(f"쓸 수 있는 변환 엔진이 없습니다 ({detail}). "
                           "한글에서 '다른 이름으로 저장 → HWPX'로 저장해 달라고 하세요")
@@ -472,6 +481,7 @@ def main() -> int:
                             "size": os.path.getsize(output),
                             "engine": report["engine"],
                             "skipped": report["skipped"],
+                            "lost": report["lost"],
                         },
                         ensure_ascii=False,
                     )
@@ -481,6 +491,8 @@ def main() -> int:
                 print(f"  엔진: {report['engine']}")
                 for name, reason in cast(list, report["skipped"]):
                     print(f"  건너뜀 {name}: {reason}")
+                if report["lost"]:
+                    print(f"  {LOST_MARK} {report['lost']} (원본 .hwp와 견주어 보세요)")
                 print(f"  크기: {os.path.getsize(output):,} bytes")
     except (ConversionError, OSError) as e:
         print(f"오류: {e}", file=sys.stderr)
