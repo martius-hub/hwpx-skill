@@ -8,7 +8,7 @@
 
 | 무엇 | 쓰는 법 |
 |---|---|
-| 문단 | 문자열은 본문 한 문단. 제목 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`, 항목 깊이 `"level"`, 빈 줄 `{"blank": 1}`, 쪽 나눔 `{"page_break": true}`. 제목·짧은 굵은 줄은 다음 문단과 같은 쪽에 놓인다(`"keep_with_next": false`로 끈다) |
+| 문단 | 문자열은 본문 한 문단. 제목 `{"text":..., "align":"center", "size":18, "bold":true, "font":1}`, 항목 깊이 `"level"`, 빈 줄 `{"blank": 1}`, 쪽 나눔 `{"page_break": true}`. 제목·짧은 굵은 줄과, 표·그림 바로 앞의 소개 줄("아래 표는 …", "다음과 같음", `(단위: 천원)`, `<표 1> …`, `…:`)은 다음 문단과 같은 쪽에 놓인다(`"keep_with_next": false`로 끈다) |
 | 표 | `{"table": {"widths": [...], "header_row": true, "rows": [[...]]}}`. 칸 합치기 `colspan`·`rowspan`, 표 너비·자리·행 높이 `width_mm`·`position`·`heights_mm`, 칸 글자색·바탕색·세로 정렬 `color`·`fill`·`valign`, 별표 서식 선 `"lines": "form"`([표 선택 키](forms.md#표-선택-키)). 긴 표는 쪽마다 나뉘고 머리 행이 되풀이된다 |
 | 쪽 번호 | `"page_number": true`(아래 가운데 `1`), 자리는 `"bottom_right"`·`"top_right"` 등, 보고서 꼴 `- 1 -`은 `"page_number_style": "dash"` |
 | 머리말·꼬리말 | `"header": "기관 · 문서 제목"`, `"footer": "대외비"`(또는 `{"text":..., "align":"left", "size":9}`). 쪽 번호가 아래 가운데면 꼬리말은 왼쪽에 놓인다 |

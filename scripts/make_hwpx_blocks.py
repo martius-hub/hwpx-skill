@@ -593,6 +593,32 @@ COLUMN_KEYS = {"count", "gap_mm", "line"}
 IMAGE_KEYS = {"path", "width_mm", "height_mm", "align", "alt", "caption", "space_before", "space_after"}
 MARGIN_KEYS = {"top", "bottom", "left", "right", "header", "footer"}
 RUN_KEYS = {"text", "bold", "size", "font", "underline", "color"}
+# 표·그림 바로 앞에서 그것을 소개하는 줄: "아래 표는 …", "… 다음과 같음", "(단위: 천원)", "<표 1> …", "…:"
+INTRO_RE = re.compile(r"(?:아래|다음)\s*(?:의\s*)?(?:표|그림|도표|사진)|(?:다음과|아래와)\s*같|[:：]\s*$"
+                      r"|^\s*[(（\[]\s*단위\s*[:：]|^\s*[<〈＜\[［【]\s*(?:표|그림|도표|사진)\s*\d")
+INTRO_MAX = 120      # 글자. 이보다 긴 문단은 소개 줄로 보지 않는다
+
+
+def keep_table_intro(blocks):
+    """표·그림을 소개하는 줄이 쪽 끝에 홀로 남지 않게 keep_with_next 를 켠 사본을 돌려준다(직접 적은 값은 그대로).
+
+    BlackBuddle/hwpx-docs RD08 의 착상(코드는 새로 썼다)."""
+    out, held = list(blocks), False      # held: 바로 뒤가 표·그림이거나 그것에 붙인 소개 줄
+    for i in range(len(out) - 1, -1, -1):
+        b = out[i]
+        if isinstance(b, dict) and ("table" in b or "image" in b or "mermaid" in b):
+            held = True
+            continue
+        text = b if isinstance(b, str) else b.get("text") if isinstance(b, dict) else None
+        if isinstance(text, list):
+            text = "".join(r.get("text", "") for r in text if isinstance(r, dict))
+        held = bool(held and isinstance(text, str) and len(text) <= INTRO_MAX and INTRO_RE.search(text))
+        if held:
+            out[i] = {"keep_with_next": True, **({"text": b} if isinstance(b, str) else b)}
+            held = out[i]["keep_with_next"]
+    return out
+
+
 PARA_KEYS = RUN_KEYS | {"align", "level", "hang", "indent", "keep_with_next", "space_before",
                         "space_after", "line_spacing", "page_break_before"}
 TABLE_KEYS = {"rows", "widths", "header_row", "size", "align", "width_mm", "position", "heights_mm",
@@ -1209,6 +1235,7 @@ class Doc:
         return out
 
     def section(self, blocks):
+        blocks = keep_table_intro(blocks)
         out, first, pending_break, after_table = [], True, False, False
         for b in blocks:
             if isinstance(b, dict) and b.get("page_break"):
