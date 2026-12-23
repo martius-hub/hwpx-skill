@@ -48,7 +48,7 @@ The following files are copies or adaptations of that project's files:
   input keys) written to the document information, sample values for them, and in `build_hwpx.py` the
   refusal of overlay folders without a body.
 - `templates/proposal`, `templates/report`, `templates/minutes` and `templates/gonmun2025`: placeholders
-  rewritten as `{{…}}` keys and date slots as `YYYY. MM. DD.`; `proposal` and `report` carry a page-number
+  rewritten as `{{…}}` keys and date slots as `YYYY. MM. DD.`; the `charPr` items of `report` were put in id order; `proposal` and `report` carry a page-number
   control (bottom centre, `- 1 -`) instead of the fixed `- 1 -` text paragraph; the `gonmun2025` paragraph
   line spacing was adjusted.
 
@@ -124,7 +124,8 @@ the WASM, starting at `notices/THIRD_PARTY_LICENSES.md`) is kept unchanged at
 운영 및 혁신에 관한 규정 시행규칙」, formerly 「행정 효율과 협업 촉진에 관한 규정 시행규칙」, 별지 제1·2호서식 with click-here fields) and their example values
 `examples/forms/gian-fields.json` and `gian-simple-fields.json` are rhwp's standard form assets
 (Copyright 2025-2026 Edward Kim, MIT), taken from chrisryugj/kordoc `templates/` (v4.25.79), where they
-are redistributed under `THIRD_PARTY/rhwp-forms.txt`. `gian-simple.hwpx` is unchanged. In `gian.hwpx`
+are redistributed under `THIRD_PARTY/rhwp-forms.txt`. In both files the `paraPr` items of `header.xml` were put in id order (values
+unchanged). In `gian.hwpx`
 the fixed text `  1부.  끝.` after the 붙임 field was removed and the field's guide text changed to
 `예: 계획서 1부.  끝.`, so the field value carries the whole attachment line (none, one, or several
 attachments). The example values are copied with the date range written as `∼` without spaces, the

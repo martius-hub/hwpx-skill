@@ -1613,6 +1613,35 @@ class Regression(unittest.TestCase):
                     report = render_document(doc, self.dir / f'render-{name}', expected_pages=pages, engine='rhwp')
                 self.assertEqual(report.get('pages'), pages, report.get('page_count_check'))
 
+    def test_style_lists_in_id_order(self):
+        """한컴독스는 charPr·paraPr를 번호가 아니라 목록의 차례로 찾는다."""
+        root = Path(__file__).resolve().parents[1]
+
+        def orders(xml):
+            for item in ('charPr', 'paraPr', 'borderFill', 'style'):
+                ids = [int(i) for i in re.findall(rf'<hh:{item} id="(\d+)"', xml)]
+                yield item, ids
+        headers = {p: p.read_text(encoding='utf-8') for p in (root / 'templates').rglob('header.xml')}
+        for p in [*(root / 'templates').rglob('*.hwpx'), root / 'assets/Skeleton.hwpx']:
+            with zipfile.ZipFile(p) as z:
+                headers[p] = z.read('Contents/header.xml').decode('utf-8')
+        self.assertGreater(len(headers), 5)
+        for path, xml in headers.items():
+            for item, ids in orders(xml):
+                self.assertEqual(ids, list(range(ids[0], ids[0] + len(ids))) if ids else [], (path, item))
+        source = root / 'templates/standard-forms/gian.hwpx'
+        self.assertNotIn('차례가 id', self.run_ok('check_hwpx.py', source))
+        swapped = self.dir / 'swapped.hwpx'
+        with zipfile.ZipFile(source) as z, zipfile.ZipFile(swapped, 'w') as out:
+            for info in z.infolist():
+                data = z.read(info)
+                if info.filename == 'Contents/header.xml':
+                    text = data.decode('utf-8')
+                    one, two = (re.search(rf'<hh:paraPr id="{i}".*?</hh:paraPr>', text, re.S).group(0) for i in (1, 2))
+                    data = text.replace(one, '@').replace(two, one).replace('@', two).encode('utf-8')
+                out.writestr(info, data, compress_type=info.compress_type)
+        self.assertIn('paraPr 차례가 id', self.run_ok('check_hwpx.py', swapped))
+
     def test_table_intro_stays_with_table(self):
         from make_hwpx_blocks import keep_table_intro
         table = {'table': {'rows': [['구분', '내용']]}}
