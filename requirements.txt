@@ -9,7 +9,7 @@ resvg-py
 # render_hwpx.py의 resvg 경로에서 번들 글꼴(WOFF2)을 TTF로 풀 때
 fonttools[woff]
 # hwp2hwpx.py(구형 .hwp 변환), make_hwpx.py 뼈대 대체 경로
-python-hwpx==7.3.1  # make_hwpx.py의 서식 ID가 이 버전 Skeleton으로 검증됨
+python-hwpx==7.4.0  # make_hwpx.py의 서식 ID가 이 버전 Skeleton으로 검증됨
 #
 # 위 목록에 없는 도구는 표준 라이브러리만으로 돈다(패키지 없는 Python에서 실행해 확인):
 #   만들기  make_hwpx_blocks, yoyak, geomto
