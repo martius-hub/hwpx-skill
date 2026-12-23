@@ -1,6 +1,6 @@
 # rhwp 렌더·변환 엔진 호환성
 
-기본 번들은 **0.9.2**다(2026-12-11, 공식 npm `@rhwp/core@0.9.2`의 `rhwp.js`·`rhwp_bg.wasm`·`LICENSE`·`notices/`를 그대로 넣었다). `rhwp`는 페이지 확인을 돕는 근사 렌더러이며, 최종 판정은 한컴에서 한다.
+기본 번들은 **0.9.3**이다(2026-12-23, 공식 npm `@rhwp/core@0.9.3`의 `rhwp.js`·`rhwp_bg.wasm`·`LICENSE`·`notices/`를 넣었다. `notices/`에서는 번들에 없는 글꼴의 라이선스 PDF 3개만 뺐다). `rhwp`는 페이지 확인을 돕는 근사 렌더러이며, 최종 판정은 한컴에서 한다.
 
 - 버전 확인: Node로 렌더했을 때 `render.json`의 `rhwp_version`. `scripts/vendor/rhwp/package.json`의 `version`과 같아야 한다.
 - 렌더 경로와 결과 파일은 [도구 상세](tools-convert.md#페이지-렌더링-검증-scriptsrender_hwpxpy).
@@ -15,11 +15,11 @@
 | 굵어야 할 글자가 보통 굵기(PNG) | resvg 경로에서 굵은 모양이 없는 글꼴 | 문서 문제가 아니다. Chromium 경로면 굵게 나온다. [아래](#chromium-없이-png-resvg-경로) |
 | 쪽 수가 한컴과 다름 | 근사 렌더러 | 한컴에서 최종 확인 |
 
-## 0.9.2의 동작
+## 0.9.x의 동작
 
 ### 한국어 글꼴이 없을 때 숫자·기호
 
-- 0.9.2의 SVG는 글꼴 목록 끝(일반 `serif`/`sans-serif` 앞)에 `Segoe UI Emoji`·`Noto Emoji`·`Noto Color Emoji`를 넣고, 숫자에는 `textLength`를 붙인다.
+- 0.9.2·0.9.3의 SVG는 글꼴 목록 끝(일반 `serif`/`sans-serif` 앞)에 `Segoe UI Emoji`·`Noto Emoji`·`Noto Color Emoji`를 넣고, 숫자에는 `textLength`를 붙인다.
 - 목록의 한국어 글꼴이 하나도 없으면 Chromium이 숫자와 `▶` 같은 기호를 컬러 이모지 글꼴에서 가져와, PNG에서 숫자가 가늘게 찌그러지고 `▶`가 색 아이콘으로 보인다. 문서 오류가 아니다.
 - 이제는 아래 [번들 글꼴](#번들-글꼴-rhwp-public-batangpretendard나눔명조-boldrhwp-old-hangul)이 바탕·고딕 계열 목록에 모두 들어가므로 저장소의 `scripts/vendor/fonts/`가 있으면 생기지 않는다.
 - 번들 글꼴을 지운 설치에서 이런 글꼴이 하나도 없으면 `render_hwpx.py` 결과의 `warnings`에 안내가 나온다. 리눅스에서는 `fonts-noto-cjk`(Debian·Ubuntu)를 설치하면 맞게 그려진다. `fonts-nanum`은 설치 이름(`NanumMyeongjo`)이 목록의 이름(`Nanum Myeongjo`)과 달라 도움이 되지 않는다.
@@ -35,7 +35,7 @@
 
 ### version.xml의 appVersion과 쪽 수
 
-- 0.9.2는 `version.xml`의 `appVersion`으로 조판 프로필을 고른다. 같은 문서(97쪽 업무 매뉴얼, 표 125개)가 `version.xml` 없음·appVersion 10에서는 97쪽, appVersion 12·13에서는 108쪽으로 나왔다.
+- 0.9.2는 `version.xml`의 `appVersion`으로 조판 프로필을 고른다. 같은 문서(97쪽 업무 매뉴얼, 표 125개)가 `version.xml` 없음·appVersion 10에서는 97쪽, appVersion 12·13에서는 108쪽으로 나왔다. 0.9.3에서 rhwp 샘플 14건(35~115쪽)으로 다시 재니 10·12·13은 모두 같았고, `version.xml`을 빼면 3건에서 1쪽 늘었다.
 - `make_hwpx_blocks.py`와 `finalize_hwpx.py --repair-package`는 `appVersion="12, 0, 0, 0"`을 쓴다. `version.xml`이 없던 받은 문서(kordoc 출력 등)를 보정하면 렌더 쪽 수가 바뀔 수 있으니, 보정본으로 다시 렌더해 쪽 수를 확인한다. 있던 `version.xml`은 보정해도 그대로 둔다.
 - 한컴의 실제 쪽 수는 appVersion과 상관없이 한컴에서 확인한다.
 
@@ -104,11 +104,25 @@
 
 ## 선택 네이티브 CLI
 
-- [공식 v0.9.2 릴리스](https://github.com/edwardkim/rhwp/releases/tag/v0.9.2)의 Linux x86-64 배포 바이너리는 `GLIBC_2.39`가 필요하다. 릴리스 SHA-256과 대조한 바이너리도 glibc 2.35에서는 `--version`부터 실행되지 않았다.
+- [v0.9.2 릴리스](https://github.com/edwardkim/rhwp/releases/tag/v0.9.2)의 Linux x86-64 배포 바이너리는 `GLIBC_2.39`가 필요하다. 릴리스 SHA-256과 대조한 바이너리도 glibc 2.35에서는 `--version`부터 실행되지 않았다. 0.9.3 바이너리는 시험하지 않았다.
 - 호환 환경에서만 별도로 설치해 `rhwp --version`과 PDF 샘플을 확인한다. 이 저장소는 네이티브 CLI를 설치하거나 호출하지 않는다.
-- `export-pdf`의 사용법은 [업스트림 PDF 안내](https://github.com/edwardkim/rhwp/blob/v0.9.2/mydocs/manual/pdf_developer_onboarding.md)를 본다.
+- `export-pdf`의 사용법은 [업스트림 PDF 안내](https://github.com/edwardkim/rhwp/blob/v0.9.3/mydocs/manual/pdf_developer_onboarding.md)를 본다.
 
 ## 이력
+
+### 0.9.2 → 0.9.3 교체 (2026-12-23)
+
+| 비교 | 0.9.2 | 0.9.3 |
+|---|---|---|
+| rhwp 저장소의 .hwpx 샘플 가운데 한컴 등으로 만든 PDF가 함께 있는 문서 313건의 쪽 수 일치 | 304건 | 306건(나빠진 것 없음) |
+| 같은 자료의 `docs1094/82846.hwpx`(PDF 20쪽) | 50초 안에 끝나지 않음 | 20쪽, 약 2초 |
+| 글자 크기 값이 범위를 벗어난 문서(`charpr_height_out_of_range.hwpx`, 29쪽) | 오류로 멈춤 | 29쪽 |
+| 같은 문서들의 쪽 계산 시간 합 | 151초 | 45초 |
+| .hwp 50건 변환 뒤 `check_hwpx.py` 결과 | — | 50건 모두 0.9.2와 같음 |
+
+- 누름틀 안내문이 제 글자 크기·굵기로 그려진다. `templates/standard-forms/gian.hwpx`의 기관명·발신명의가 크게 나오고, 결재선·주소 줄에서 안내문이 옆 글자와 겹치던 것이 없어졌다. 줄 끝 `접수일`은 여전히 괄호와 조금 겹친다.
+- 저장소의 견본·생성기 출력 24건은 쪽 수가 모두 같다. 그 밖의 차이는 보도자료 견본의 칸 안 번호 위치, 근로계약서 영문 제목 자간처럼 작다.
+- WASM은 29,232,856→30,321,619바이트로 약 1 MB 커졌다.
 
 ### 0.7.12 → 0.9.2 교체 (2026-12-11)
 
@@ -116,7 +130,7 @@
 
 같은 입력을 Node SVG 직접(`rhwp_render.mjs`)과 Python 렌더 경로(`render_hwpx.py --engine rhwp`)로 쪽 수를 쟀다.
 
-| 입력 | 0.7.12 (보정 적용) | 0.9.2, 0.7 보정 그대로 | 0.9.2 (현재: 보정 없음) |
+| 입력 | 0.7.12 (보정 적용) | 0.9.2, 0.7 보정 그대로 | 0.9.2 (보정 없음) |
 |---|---|---|---|
 | 보도자료 참조본 `templates/press-release.hwpx`(자리 표시로 바꾸기 전 원문, 지금 견본은 3쪽) | 5쪽 | 6쪽 | 5쪽 |
 | 문제지/답안지 참조본 `assets/problem-answer-reference.hwpx` | 3쪽 | 6쪽 | 3쪽 |
@@ -134,4 +148,4 @@
 
 ### 재현 자료
 
-[공식 npm 0.9.2](https://registry.npmjs.org/@rhwp/core/-/core-0.9.2.tgz), [변환용 근로계약서 샘플](../tests/fixtures/labor_template.hwp)(jkf87/hwpx-skill에서 가져옴, 회귀 테스트에서 사용).
+[공식 npm 0.9.3](https://registry.npmjs.org/@rhwp/core/-/core-0.9.3.tgz), [0.9.2](https://registry.npmjs.org/@rhwp/core/-/core-0.9.2.tgz), [변환용 근로계약서 샘플](../tests/fixtures/labor_template.hwp)(jkf87/hwpx-skill에서 가져옴, 회귀 테스트에서 사용).
