@@ -36,7 +36,7 @@ render.py, install.py)만 바뀌어, 아래 가져온 파일은 v3.9.0과 같다
 - `tools/dumptext.py` — 본문 글을 돌려주는 `extract(path, pics=False)`를 두었다(명령줄 출력은 같다).
   `check_numbers`·`check_official`·`check_privacy`는 dumptext를 따로 실행하지 않고 이 함수를 부른다
 - `tools/check_official.py` — 표 칸의 `350만원`은 지적하지 않고, 같은 지적은 한 줄로 묶어 횟수를 적는다
-- `tools/like.py` — `Ref.groups`(종류별 문단 전부)와 `build(..., ref=)`를 더했다(`pack_hwpx.py`가 쓴다)
+- `tools/like.py` — `Ref.groups`(종류별 문단 전부)와 `build(..., ref=)`를 더했다(`pack_hwpx.py`가 쓴다). 내용 표의 칸 안 `\|`를 칸 구분이 아니라 글자 `|`로 읽는다
 
 가져오지 않은 것(원저장소에만 있음): 렌더러·쪽 채움과 준비 도구(autofit, render, flowfit, setup_renderer 등),
 그림 생성(images, preview_pdf), MCP 서버, 학교 활동지 설계서, check_all 나머지 항목.

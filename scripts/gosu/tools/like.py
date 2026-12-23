@@ -275,13 +275,20 @@ def make_table(tpara, rows):
     return p
 
 
+def split_row(line):
+    """표 한 줄 → 칸. '\\|'는 칸 구분이 아니라 글자 |."""
+    s = line.strip().removeprefix('|')
+    if s.endswith('|') and not s.endswith('\\|'): s = s[:-1]
+    return [c.replace('\\|', '|').strip() for c in re.split(r'(?<!\\)\|', s)]
+
+
 def parse(lines):
     """내용 줄 → (종류, 글 또는 표 줄)."""
     out, tbl, prev = [], None, None
     for raw in lines:
         line = raw.rstrip('\n').rstrip()
         if line.startswith('|'):
-            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            cells = split_row(line)
             if all(re.fullmatch(r':?-{2,}:?', c) for c in cells if c): continue
             if tbl is None: tbl = []; out.append(('table', tbl))
             tbl.append(cells); continue

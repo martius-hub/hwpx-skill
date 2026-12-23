@@ -51,6 +51,12 @@ class SourceCheck(unittest.TestCase):
         r = check(plan, RECORD)
         self.assertNotIn('uncited_numbers', [n['code'] for n in r['notes']])
 
+    def test_escaped_pipe_stays_in_cell(self):
+        record = ('| REF-1 | 자료 | 2026. 1. 2. | - |\n| D-1 | 가 \\| 나 가운데 선택 | 미정 | |\n'
+                  '| D-2 | 가 \\| 나 가운데 선택 | 나 | REF-1 |\n')
+        r = check('한다(D-1). 또 한다(D-2).', record)
+        self.assertEqual([(e['code'], e['id']) for e in r['errors']], [('undecided', 'D-1')])
+
     def test_strip_markers_only(self):
         text = '- 486명(REF-1)\n- 늘림(REF-2, D-1)\n※ 응답 312명, 여러 개 고를 수 있음(응답 기준, REF-2)\n'
         self.assertEqual(strip(text), '- 486명\n- 늘림\n※ 응답 312명, 여러 개 고를 수 있음(응답 기준)\n')
@@ -69,6 +75,14 @@ class SourceCheck(unittest.TestCase):
             out = Path(d) / 'q.md'
             self.assertEqual(run('strip', src, out).returncode, 0)
             self.assertEqual(out.read_text(encoding='utf-8'), 'a\n')
+
+
+class LikeTable(unittest.TestCase):
+    def test_escaped_pipe_stays_in_cell(self):
+        code = ('import json, sys; sys.path.insert(0, sys.argv[1]); from like import parse; '
+                'print(json.dumps(parse(["| 가 | 나 |", "|---|---|", "| a \\\\| b | 3 |", "| x | |"])))')
+        r = subprocess.run([sys.executable, '-c', code, str(ROOT / 'scripts/gosu/tools')], capture_output=True, encoding='utf-8')
+        self.assertEqual(json.loads(r.stdout), [['table', [['가', '나'], ['a | b', '3'], ['x', '']]]], r.stderr)
 
 
 if __name__ == '__main__':

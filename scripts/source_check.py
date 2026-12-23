@@ -30,6 +30,7 @@ import os
 import re
 import sys
 
+from document_model import split_table_row
 from hwpx_common import utf8_stdio
 from review_text import read_text
 
@@ -40,16 +41,12 @@ NUMBER = re.compile(r"\d[\d,.]*\s*(?:%|퍼센트|명|원|천\s?원|만\s?원|억
 DATE = re.compile(r"\d{4}\.\s*\d{1,2}\.(?:\s*\d{1,2}\.)?(?:\([^)]{1,3}\))?|\d{1,2}:\d{2}(?:~\d{1,2}:\d{2})?|\d{4}년")
 
 
-def _cells(line):
-    return [c.strip() for c in line.strip().strip("|").split("|")]
-
-
 def parse_record(text):
     refs, decisions = {}, {}
     for line in text.splitlines():
         if not line.lstrip().startswith("|"):
             continue
-        cells = _cells(line)
+        cells = split_table_row(line)
         key = cells[0] if cells else ""
         if re.fullmatch(r"REF-\d+", key):
             refs[key] = cells[1] if len(cells) > 1 else ""

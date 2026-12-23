@@ -18,9 +18,6 @@ The following files are copies or adaptations of that project's files:
 - `scripts/document_model.py`
 - `scripts/hancom_worker.py` — Windows 한컴 COM 워커
 - `scripts/convert_hwp_hancom.ps1` — HWP → HWPX 변환
-- `scripts/validate.py` — 구조 검사
-- `scripts/package_inspection.py`, `scripts/typeset_checks.py` — 패키지·조판 점검
-- `scripts/hwpx_helpers.py`
 - `templates/base/Preview/PrvImage.png` — restored from upstream (commit cb0caea)
 - `templates/base`, `templates/geomto`, `templates/gonmun`, `templates/yoyak` (gonmun2025·minutes·proposal·report는 아래 Adapted)
 - `assets/problem-answer-reference.hwpx` — 문제지/답안지 생성기의 복제 원본
@@ -36,6 +33,11 @@ The following files are copies or adaptations of that project's files:
 - `scripts/render_hwpx.py`, `scripts/page_review.py`, `scripts/rhwp_render.mjs`
   include local changes to page rendering, diagnostics, or version guidance.
 - `scripts/fix_namespaces.py` and `scripts/rhwp_convert.mjs` include local CLI help.
+- `scripts/validate.py` (구조 검사), `scripts/package_inspection.py` (패키지 점검) and `scripts/hwpx_helpers.py` open packages
+  through `scripts/zip_gate.py`; `validate.py` also adds the `utf8_stdio()` call, and `hwpx_helpers.py` replaces
+  files through `atomic_io.replace_file`.
+- `scripts/typeset_checks.py` (조판 점검) adds a check for cell background images stretched to the cell and a contrast check for text
+  inside drawn shapes, and points the photo-location finding at `redact_hwpx.py --exif-only`.
 - `scripts/finalize_hwpx.py` and `scripts/munche_lint.py` add a `utf8_stdio()` call at the start of the
   `__main__` block, so Korean output does not stop with UnicodeEncodeError under a Windows code page.
   `scripts/munche_lint.py` also reads `.hwpx` input through `scripts/doc_lines.py` and adds block addresses
