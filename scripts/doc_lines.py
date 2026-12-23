@@ -109,6 +109,49 @@ def para_starts(header_xml):
     return starts
 
 
+# 개조식 줄머리 기호의 단계. 부처 문서는 문단마다 내어쓰기를 눈으로 맞춰(-1980, -2194, -1956 …)
+# 시작 자리로는 같은 급의 □·ㅇ 가 서로 다른 단계로 갈린다. 그런 문서만 기호로 단계를 정한다.
+BULLET_LEVELS = (("□■", 0), ("ㅇ○◦❍", 1), ("①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮➊➋➌➍➎➏➐➑➒➓❶❷❸❹❺❻❼❽❾❿", 1),
+                 ("-–", 2), ("·ㆍ•", 3))
+BULLET_LEVEL = {ch: level for chars, level in BULLET_LEVELS for ch in chars}
+NOTE_MARK = re.compile(r"^(?:\*+|※|†)\s?")
+UNEVEN_STARTS = 4        # 같은 기호가 이만큼 서로 다른 자리에서 시작하면 자리를 믿지 않는다
+
+
+class ParaLevels:
+    """본문 문단의 단계(0부터). 평소에는 시작 자리 순서, 시작 자리가 들쭉날쭉한 개조식 문서면 줄머리 기호.
+
+    roots: 구역 XML 뿌리 목록, starts: para_starts() 결과. 문서 차례대로 of(p) 를 부른다
+    (각주 줄 `* …`·`※ …` 은 바로 앞 항목보다 한 단계 아래로 두므로)."""
+
+    def __init__(self, roots, starts):
+        used, by_mark = set(), {}
+        for root in roots:
+            for p in root.findall(HP + "p"):
+                start = starts.get(p.get("paraPrIDRef"))
+                if start is None:
+                    continue
+                used.add(start)
+                mark = _para_text(p).strip()[:1]
+                if mark in ("□", "ㅇ", "○", "-"):
+                    by_mark.setdefault(mark, set()).add(start)
+        rank = {v: i for i, v in enumerate(sorted(used))}
+        self.by_start = {pid: rank[v] for pid, v in starts.items() if v in rank}
+        self.by_bullet = any(len(v) >= UNEVEN_STARTS for v in by_mark.values())
+        self.last = 0
+
+    def of(self, p):
+        if not self.by_bullet:
+            return self.by_start.get(p.get("paraPrIDRef"), 0)
+        text = _para_text(p).strip()
+        if not text:
+            return 0
+        if NOTE_MARK.match(text):
+            return self.last + 1
+        self.last = BULLET_LEVEL.get(text[0], 0)
+        return self.last
+
+
 def _walk(el, out, keep_spaces=False, levels=None, ctx=None, prefix=None):
     """el 안 문단을 줄로. ctx["addrs"] 가 목록이면 out 에 넣는 줄마다 주소 정보를 하나씩 넣는다.
     prefix(S0)는 구역 뿌리를 걸을 때만: 본문 문단마다 S0.P<n> 주소를 매긴다."""
@@ -122,7 +165,7 @@ def _walk(el, out, keep_spaces=False, levels=None, ctx=None, prefix=None):
         para = f"{prefix}.P{pi}" if prefix else (ctx or {}).get("para")
         text = _para_text(p, keep_spaces)
         if text:
-            depth = (levels or {}).get(p.get("paraPrIDRef"), 0)
+            depth = levels.of(p) if levels else 0
             emit("  " * depth + text if depth and not text.startswith(" ") else text,
                  {"address": para, "block": "para"} if para else None)
         for run in p.findall(HP + "run"):
@@ -171,10 +214,7 @@ def hwpx_lines_with_addresses(path, keep_spaces=False):
         except (KeyError, ET.ParseError, ValueError):
             starts = {}
         roots = [ET.fromstring(z.read(n)) for n in sorted(names, key=lambda n: int(re.findall(r"\d+", n)[-1]))]
-    used = sorted({starts[p.get("paraPrIDRef")] for r in roots for p in r.findall(HP + "p")
-                   if p.get("paraPrIDRef") in starts})
-    rank = {v: i for i, v in enumerate(used)}
-    levels = {pid: rank[v] for pid, v in starts.items() if v in rank}
+    levels = ParaLevels(roots, starts)
     for si, root in enumerate(roots):
         ctx = {"tables": _table_names(root, f"S{si}"), "addrs": addrs, "para": None}
         _walk(root, out, keep_spaces, levels, ctx=ctx, prefix=f"S{si}")

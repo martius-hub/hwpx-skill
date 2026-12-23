@@ -10,7 +10,7 @@ r""".hwpx 를 Markdown 으로 내보낸다 (표준 라이브러리만).
 
 옮기는 것
   제목       본문보다 25% 이상 큰 글자 문단은 크기 순서대로 #, ##, ### 제목
-  항목 깊이  문단 왼쪽 여백 순서로 단계를 매긴다. 0단계는 문단, 1단계부터는 - 목록을 2칸씩 들여 쓴다.
+  항목 깊이  문단 왼쪽 여백 순서로 단계를 매긴다(내어쓰기가 문단마다 다른 개조식 문서면 □ ㅇ - 기호로). 0단계는 문단, 1단계부터는 - 목록을 2칸씩 들여 쓴다.
              1. 가. 1) 같은 항목 기호는 Markdown 이 번호를 다시 매기지 않게 `1\.` `1\)` 로 적는다.
   굵게       문단 일부만 굵으면 **굵게**
   표         합친 칸이 없으면 파이프 표, 있으면 rowspan·colspan 을 살린 HTML <table>
@@ -70,10 +70,7 @@ class Exporter:
         names = section_names(self.z.namelist())
         self.roots = [ET.fromstring(self.z.read(n)) for n in names]
         starts = doc_lines.para_starts(self.z.read("Contents/header.xml"))
-        used = sorted({starts[p.get("paraPrIDRef")] for r in self.roots for p in r.findall(HP + "p")
-                       if p.get("paraPrIDRef") in starts})
-        rank = {v: i for i, v in enumerate(used)}
-        self.level = {pid: rank[v] for pid, v in starts.items() if v in rank}
+        self.levels = doc_lines.ParaLevels(self.roots, starts)
         self.bin = {}
         try:
             hpf = ET.fromstring(self.z.read("Contents/content.hpf"))
@@ -128,10 +125,20 @@ class Exporter:
         bolds = [cid in self.bold for t, cid in runs if t.strip()]
         if all(bolds) or not any(bolds):
             return line(plain), plain
-        pieces = []
+        # 자간·색만 다른 이웃 조각은 잇는다. 따로 감싸면 `**국정****과제**` 처럼 굵게가 깨진다.
+        joined = []
         for t, cid in runs:
+            if not t:
+                continue
+            strong = cid in self.bold
+            if joined and joined[-1][1] == strong:
+                joined[-1][0] += t
+            else:
+                joined.append([t, strong])
+        pieces = []
+        for t, strong in joined:
             t = re.sub(r"[ \t 　]+", " ", t)
-            if cid in self.bold and t.strip():
+            if strong and t.strip():
                 lead, core, tail = re.match(r"^(\s*)(.*?)(\s*)$", t).groups()
                 pieces.append(f"{lead}**{esc_inline(core)}**{tail}")
             else:
@@ -147,7 +154,7 @@ class Exporter:
         text, plain = self.para_text(p, in_cell)
         if text:
             size = max((self.height.get(cid, 1000) for t, cid in self._runs(p) if t.strip()), default=0)
-            depth = self.level.get(p.get("paraPrIDRef"), 0)
+            depth = 0 if in_cell else self.levels.of(p)
             if not in_cell and size in self.heading and len(plain) <= 80:
                 out.append(("heading", self.heading[size], esc_line(plain)))
             else:

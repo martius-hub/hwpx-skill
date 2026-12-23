@@ -113,6 +113,16 @@ function svgSize(svg) {
 }
 
 
+function pageInfo(document, page) {
+  try {
+    const info = JSON.parse(document.getPageInfo(page));
+    return { section: info.sectionIndex, page_number: info.pageNumber };
+  } catch {
+    return {};
+  }
+}
+
+
 async function main() {
   if (["-h", "--help"].includes(process.argv[2]) && process.argv.length === 3) {
     console.log("usage: rhwp_render.mjs <input.hwpx|input.hwp> <output-dir>");
@@ -154,7 +164,9 @@ async function main() {
       }
       const name = `page-${String(page + 1).padStart(3, "0")}.svg`;
       fs.writeFileSync(path.join(outputDir, name), svg);
-      pageDetails.push({ page: page + 1, svg: name, size_px: size });
+      // 구역마다 여백이 다를 수 있다: page_review.py 가 쪽마다 그 구역의 본문 영역으로 잰다.
+      const info = pageInfo(document, page);
+      pageDetails.push({ page: page + 1, svg: name, size_px: size, ...info });
       // 쪽마다 용지 크기가 다를 수 있다(가로 구역). 크기별 이름 붙은 @page 로 PDF 쪽 크기를 맞춘다.
       const key = size ? `${size.width}x${size.height}` : `${width}x${height}`;
       if (!sizeNames.has(key)) {

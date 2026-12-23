@@ -940,9 +940,9 @@ class Regression(unittest.TestCase):
         forms = SCRIPTS.parent / 'examples' / 'forms'
         names = sorted(p.stem for p in forms.glob('*.json')
                        if p.stem != 'quote-check' and not p.stem.endswith('-fields'))
-        self.assertEqual(names, ['application', 'career-cert', 'consent', 'employment-cert', 'gajeong',
-                                 'invoice', 'jichul', 'labor-contract', 'minutes', 'poomui', 'proxy',
-                                 'quote', 'resume', 'trip-report', 'trip-request'])
+        self.assertEqual(names, ['application', 'career-cert', 'compare', 'consent', 'employment-cert', 'gajeong',
+                                 'invoice', 'jichul', 'labor-contract', 'minutes', 'poomui', 'press-agenda',
+                                 'press-release', 'proxy', 'quote', 'resume', 'trip-report', 'trip-request'])
         for name in names:
             doc = self.dir / f'{name}.hwpx'
             self.run_ok('make_hwpx_blocks.py', forms / f'{name}.json', doc)
@@ -1596,9 +1596,11 @@ class Regression(unittest.TestCase):
     def test_form_examples_page_count_baseline(self):
         # 서식 예시가 몇 쪽으로 그려지는지 고정한다. 채움률은 보지 않고 쪽 수만 본다.
         expected = {name: 1 for name in (
-            'application', 'career-cert', 'consent', 'employment-cert', 'gajeong', 'invoice', 'jichul',
+            'application', 'career-cert', 'compare', 'consent', 'employment-cert', 'gajeong', 'invoice', 'jichul',
             'labor-contract', 'minutes', 'poomui', 'proxy', 'quote', 'trip-report', 'trip-request')}
         expected['resume'] = 2                                  # 쪽 나누기 뒤 자기소개서
+        expected['press-release'] = 3                           # 본문 2쪽 + 붙임
+        expected['press-agenda'] = 4                            # 표지·목차 + 본문 2쪽
         forms = SCRIPTS.parent / 'examples' / 'forms'
         actual = {p.stem for p in forms.glob('*.json')
                   if p.stem != 'quote-check' and not p.stem.endswith('-fields')}

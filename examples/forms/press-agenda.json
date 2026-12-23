@@ -1,0 +1,145 @@
+{
+  "_설명": "보도자료에 붙는 안건(표지 → 목차 → 본문). 본문 구역에서 쪽 번호를 1부터 다시 매긴다. 보도자료 뒤에 이어 붙이려면 이 blocks 를 section 블록으로 시작해 press-release.json 의 blocks 뒤에 둔다.",
+  "title": "마을버스 도착 정보 확대 계획",
+  "summary": "마을버스 도착 정보를 군 지역으로 넓히는 추진 배경과 지역별 설치 계획, 절차",
+  "keywords": [
+    "마을버스",
+    "도착 정보",
+    "추진 계획"
+  ],
+  "font": "함초롬바탕",
+  "title_font": "함초롬돋움",
+  "size": 14,
+  "margins_mm": {
+    "top": 10,
+    "bottom": 10,
+    "left": 20,
+    "right": 20,
+    "header": 10,
+    "footer": 10
+  },
+  "blocks": [
+    {
+      "section": {
+        "page_number": false
+      }
+    },
+    {
+      "part": "cover",
+      "label": "붙   임",
+      "title": "마을버스 도착 정보 확대 계획",
+      "date": "2026. ○. ○.",
+      "org": "관계부처 합동"
+    },
+    {
+      "page_break": true
+    },
+    {
+      "part": "toc",
+      "items": [
+        [
+          "Ⅰ. 추진 배경",
+          1
+        ],
+        [
+          "Ⅱ. 추진 계획",
+          2
+        ]
+      ]
+    },
+    {
+      "section": {
+        "page_number": true,
+        "page_number_style": "dash",
+        "start_page": 1
+      }
+    },
+    {
+      "part": "chapter",
+      "text": "Ⅰ. 추진 배경"
+    },
+    {
+      "part": "callout",
+      "text": "도착 정보가 없는 ○○개 군에 위치 단말기와 안내판을 설치"
+    },
+    {
+      "part": "body",
+      "lead_color": "#0000FF",
+      "items": [
+        "□ (현황) 도착 정보를 제공하는 군은 **전체 ○○곳 가운데 ○○곳**",
+        "ㅇ 시 지역은 모두 제공하지만 군 지역은 설치비 부담으로 도입이 늦음",
+        "□ (이용 불편) 배차 간격이 평균 **○○분**이라 놓치면 오래 기다림",
+        "* ○○부 이용자 조사(2026. ○., ○○○명)"
+      ]
+    },
+    {
+      "part": "callout",
+      "kind": "conclusion",
+      "text": "군 지역부터 우선 설치하고 결과를 보아 나머지 지역으로 확대"
+    },
+    {
+      "page_break": true
+    },
+    {
+      "part": "chapter",
+      "text": "Ⅱ. 추진 계획"
+    },
+    {
+      "part": "section_head",
+      "no": 1,
+      "text": "지역별 설치"
+    },
+    {
+      "part": "body",
+      "lead_color": "#0000FF",
+      "items": [
+        "➊ (단말기) 기존 버스 관리 체계에 연결해 **설치비 절감**"
+      ]
+    },
+    {
+      "part": "link",
+      "left_title": "기존 기반",
+      "right_title": "새로 설치",
+      "left": [
+        "버스 운행 관리 체계",
+        "군청 교통 상황실"
+      ],
+      "right": [
+        "위치 단말기 ○○○대",
+        "정류장 안내판 ○○곳"
+      ]
+    },
+    {
+      "part": "section_head",
+      "no": 2,
+      "text": "추진 절차"
+    },
+    {
+      "part": "body",
+      "lead_color": "#0000FF",
+      "items": [
+        "□ (일정) 수요 조사부터 개통까지 **○개월**"
+      ]
+    },
+    {
+      "part": "steps",
+      "items": [
+        {
+          "text": "수요 조사",
+          "by": "군"
+        },
+        {
+          "text": "대상 선정",
+          "by": "○○부"
+        },
+        {
+          "text": "설치·점검",
+          "by": "군"
+        },
+        {
+          "text": "개통"
+        }
+      ]
+    }
+  ]
+}

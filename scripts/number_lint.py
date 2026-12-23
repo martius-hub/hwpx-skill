@@ -10,7 +10,14 @@ kordoc(MIT, chrisryugj/kordoc) src/hwpx/number-lint.ts 를 옮겼다. 오류 판
 
     python3 scripts/number_lint.py 원고.md|문서.hwpx [--json]
 
-출력: {"checked": 대조한 수치 수, "review": [{"line", "match", "context"}]}. 늘 종료 코드 0.
+.hwpx 면 표의 '이름(개수)' 칸도 맞춰 본다(kordoc 에 없는 규칙). 부처 배치표처럼 `대전(19)` 옆에 `과학기술(8)`,
+`창업(5)` …이 있고 그 옆 칸에 기관 이름이 쉼표로 이어지는 표다.
+  - 묶음(대전 19) = 옆 칸 개수의 합(8+5+2+4), 작은 묶음(8) = 옆 칸에 쉼표로 적은 이름 수
+  - 맨 바깥 묶음을 모두 더한 값과 문서가 두 번 넘게 말하는 '○○개 기관' 수가 조금(5% 안) 다르면 알린다.
+    중복 집계(한 기관이 두 곳에 셈)일 수도 있어 오류로 보지 않는다
+
+출력: {"checked": 대조한 수치 수, "review": [{"line", "match", "context"}], "groups": {"checked", "review", "totals"}}.
+늘 종료 코드 0.
 .hwpx 면 항목마다 "address"(S0.P3·S0.T1.R2.C1)와 "block"(para·cell·row)도 싣는다.
 """
 import argparse
@@ -103,6 +110,94 @@ def check(blocks):
     return {"checked": checked, "review": review}
 
 
+GROUP_CELL = re.compile(r"^(.{1,30}?)\s*[(（]\s*(\d{1,3})\s*(?:개|곳|개소|명|건)?\s*[)）]$", re.S)
+
+
+def _split_names(text):
+    """쉼표로 이은 이름 목록. 괄호 안 쉼표는 나누지 않는다."""
+    plain = re.sub(r"[(（][^()（）]*[)）]", "", text)
+    return [x for x in re.split(r"[,，、]", plain) if x.strip()]
+
+
+def _hwpx_grids(path):
+    """[(주소, {(행, 열): (글, 행폭, 열폭)})] 과 문서 본문 글."""
+    import xml.etree.ElementTree as ET
+
+    import zip_gate
+    from hwpx_common import section_names
+    hp, grids, prose = doc_lines.HP, [], []
+    with zip_gate.open_zip(path) as z:
+        roots = [ET.fromstring(z.read(n)) for n in section_names(z.namelist())]
+    for si, root in enumerate(roots):
+        names = doc_lines._table_names(root, f"S{si}")
+        prose += [doc_lines._para_text(p) for p in root.findall(hp + "p")]
+        for tbl in root.iter(hp + "tbl"):
+            cells = {}
+            for tc in tbl.findall(f"{hp}tr/{hp}tc"):
+                at, span = tc.find(hp + "cellAddr"), tc.find(hp + "cellSpan")
+                if at is None:
+                    continue
+                text = " ".join(t for t in (doc_lines._para_text(p).strip() for p in tc.iter(hp + "p")) if t)
+                cells[int(at.get("rowAddr")), int(at.get("colAddr"))] = (
+                    text, int(span.get("rowSpan", 1)) if span is not None else 1,
+                    int(span.get("colSpan", 1)) if span is not None else 1)
+            grids.append((names.get(id(tbl), f"S{si}"), cells))
+    return grids, prose
+
+
+def check_groups(path):
+    """표의 '이름(개수)' 칸을 옆 칸과 맞춘다. {"checked", "review", "totals"}"""
+    grids, prose = _hwpx_grids(path)
+    checked, review, runs = 0, [], []
+    for name, cells in grids:
+        counts = {at: (m.group(1).strip(), int(m.group(2))) for at, (text, _, _) in cells.items()
+                  for m in [GROUP_CELL.match(text)] if m}
+        if len(counts) < 2:
+            continue
+        outer = min(c for _, c in counts)
+        for (r, c), (label, n) in sorted(counts.items()):
+            _, rows, cols = cells[r, c]
+            side = [(rr, cc) for rr, cc in cells if cc == c + cols and r <= rr < r + rows]
+            parts = [counts[at][1] for at in side if at in counts]
+            if side and len(parts) == len(side):
+                got, how = sum(parts), "+".join(map(str, parts))
+            elif len(side) == 1:
+                names = _split_names(cells[side[0]][0])
+                if len(names) < 2 and n > 1:           # 이름 목록이 아닌 설명 칸
+                    continue
+                got, how = len(names), "옆 칸 이름 수"
+            else:
+                continue
+            checked += 1
+            if got != n:
+                review.append({"address": f"{name}.R{r}.C{c}", "block": "cell", "match": f"{label}({n})",
+                               "context": f"{how} = {got}", "message": f"{label}: 적은 개수 {n}, 센 개수 {got}"})
+        top = [(label, n) for (r, c), (label, n) in sorted(counts.items()) if c == outer]
+        head = tuple(text for (r, _), (text, _, _) in sorted(cells.items()) if r == 0)
+        if runs and runs[-1]["head"] == head and not {x for x, _ in top} & {x for x, _ in runs[-1]["top"]}:
+            runs[-1]["top"] += top                     # 쪽마다 나눠 그린 같은 표(머리 행이 같음)
+        else:
+            runs.append({"address": name, "head": head, "top": top})
+    totals = []
+    said = {}
+    for m in re.finditer(r"(?<![\d,.~∼])(\d{2,3})개\s?(?:\*\s?)?(?:공공)?기관", " ".join(prose)):
+        said[int(m.group(1))] = said.get(int(m.group(1)), 0) + 1
+    seen = set()
+    for run in runs:
+        total = sum(n for _, n in run["top"])
+        if len(run["top"]) < 3 or (total, len(run["top"])) in seen:
+            continue
+        seen.add((total, len(run["top"])))
+        totals.append({"address": run["address"], "groups": len(run["top"]), "sum": total})
+        near = [v for v, k in said.items() if k >= 2 and v != total and abs(v - total) <= max(2, total * 0.05)]
+        if total not in said:
+            review += [{"address": run["address"], "block": "table", "match": f"{v}개 기관",
+                        "context": " + ".join(f"{a} {b}" for a, b in run["top"])[:160],
+                        "message": f"묶음 {len(run['top'])}개의 합은 {total}인데 본문은 {v}개. 중복 집계인지 확인"}
+                       for v in near]
+    return {"checked": checked, "review": review, "totals": totals}
+
+
 def main():
     ap = argparse.ArgumentParser(description="본문 수치 ↔ 표 수치 대조(kordoc number-lint 이식)")
     ap.add_argument("input", help=".md/.txt 원고 또는 .hwpx")
@@ -111,12 +206,19 @@ def main():
     text_lines, addrs = doc_lines.lines_with_addresses(a.input)
     r = check(doc_lines.blocks(text_lines))
     doc_lines.add_addresses(r["review"], addrs)       # .hwpx: 문단·표 칸 주소
+    if a.input.lower().endswith(".hwpx"):
+        r["groups"] = check_groups(a.input)
     if a.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
         print(f"수치 대조: 표 근처 본문 수치 {r['checked']}개 대조, 표에서 못 찾은 것 {len(r['review'])}개")
         for x in r["review"]:
             print(f"  L{x['line']:<3} {x['match']} — {x['context']}" + doc_lines.address_suffix(x))
+        if r.get("groups", {}).get("checked"):
+            g = r["groups"]
+            print(f"묶음 개수: '이름(개수)' 칸 {g['checked']}개 대조, 확인할 것 {len(g['review'])}개")
+            for x in g["review"]:
+                print(f"  {x['message']} ({x['context']})  @{x['address']}")
     return 0
 
 

@@ -30,12 +30,12 @@ def _norm(text):
     return re.sub(r"\s", "", text)
 
 
-def page_texts(hwpx, svgs):
-    """쪽마다 본문 영역 안 글(빈칸 없음)."""
-    area = page_review.body_area(Path(hwpx))
-    top, bottom = area["top"] * page_review.PX_PER_MM, area["bottom"] * page_review.PX_PER_MM
+def page_texts(hwpx, svgs, sections=None):
+    """쪽마다 본문 영역 안 글(빈칸 없음). sections: 쪽마다 구역 번호(render_hwpx.py page_details)."""
+    areas = page_review.page_areas(Path(hwpx), sections, len(svgs))
     out = []
-    for svg in svgs:
+    for svg, area in zip(svgs, areas):
+        top, bottom = area["top"] * page_review.PX_PER_MM, area["bottom"] * page_review.PX_PER_MM
         text = Path(svg).read_text(encoding="utf-8")
         out.append(_norm("".join(c for _x, y, _s, c in page_review.glyphs(text) if top - 1 <= y <= bottom + 2)))
     return out

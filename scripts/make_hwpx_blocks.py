@@ -55,8 +55,11 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
     {"mermaid": {"source": ["flowchart TD", "  A[접수] --> B{검토}"],   # 흐름도·어골도를 고칠 수 있는 한글 도형으로
                  "caption": "그림 1. 처리 절차", "lanes": false,       #   (흐름도는 Node.js 20+). lanes: subgraph 를 담당 띠로
                  "width_mm": 150, "size": 9, "alt": "설명"}},       #   references/diagrams.md#mermaid-흐름도
+    {"part": "title_band", "label": "붙임 1", "text": "제목"},   # 보도자료·안건 부품(보통 블록으로 펼친다).
+                                                                #   종류와 키: python3 scripts/gov_parts.py
     {"section": {"landscape": true, "header": "붙임 1"}},   # 여기서 새 구역(새 쪽). 이 구역에만 다른 용지 방향·여백
                                                            #   ·머리말·꼬리말·쪽 번호·hide_first·columns 를 준다(안 준 것은 문서 설정을 따름)
+                                                           #   "start_page": 1 이면 쪽 번호를 1부터 다시 매긴다
     {"table": {
         "widths": [25, 75],                # 비율(합이 100일 필요 없음)
         "header_row": true,                # 첫 줄 회색 바탕·굵게·가운데, 쪽이 넘어가면 다음 쪽에 되풀이
@@ -67,7 +70,10 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
                  [{"text": "합친 칸", "colspan": 2, "align": "center", "bold": true, "fill": true}]]
     }}                                     # 칸 선택 키: "size", "font", "color": "#808080"(글자색),
                                            #   "fill": true(회색) 또는 "#DDEBF7"(바탕색), "valign": top/center/bottom,
-                                           #   "border": false(없음) 또는 "bottom"(아래 선만)
+                                           #   "border": false(없음) 또는 "bottom"(아래 선만), 또는 변마다
+                                           #     {"top": {"color": "#003366", "mm": 0.4, "type": "SOLID"}, "left": false}
+                                           #   "hang": 1.5(내어쓰기 글자 수), "line_spacing": 145
+                                           #   "text" 는 글자 조각 목록도 된다
                                            # 표 선택 키: "lines": "form"(별표 서식처럼 안쪽 회색 선,
                                            #   위아래 바깥 검정 굵은 선, 좌우 바깥 선 없음)
                                            # 글자 조각과 문단에도 "color" 를 쓸 수 있다
@@ -81,6 +87,7 @@ from html.parser import HTMLParser
 
 import os
 
+import gov_parts
 from hwpx_common import NS_DECL, PACKAGE_STUBS, XML_DECL, doc_info_from, esc, t_xml, write_package
 
 LANGS = ["HANGUL", "LATIN", "HANJA", "JAPANESE", "OTHER", "SYMBOL", "USER"]
@@ -520,7 +527,10 @@ TOP_KEYS = {"title", "summary", "keywords", "요지", "키워드", "font", "titl
             "line_spacing", "page_number", "page_number_style", "margins_mm", "blocks",
             "landscape", "header", "footer", "hide_first", "columns"}
 SECTION_KEYS = {"landscape", "margins_mm", "header", "footer", "page_number", "page_number_style",
-                "hide_first", "columns"}
+                "hide_first", "columns", "start_page"}
+BORDER_SIDES = ("left", "right", "top", "bottom")
+BORDER_MM = (0.1, 0.12, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0)   # 한글 선 굵기
+BORDER_TYPES = ("SOLID", "DASH", "DOT", "DOUBLE_SLIM")
 HIDE_FIRST = ("header", "footer", "page_number")
 COLUMN_KEYS = {"count", "gap_mm", "line"}
 IMAGE_KEYS = {"path", "width_mm", "height_mm", "align", "alt", "caption", "space_before", "space_after"}
@@ -530,7 +540,7 @@ PARA_KEYS = RUN_KEYS | {"align", "level", "hang", "indent", "keep_with_next", "s
                         "space_after", "line_spacing", "page_break_before"}
 TABLE_KEYS = {"rows", "widths", "header_row", "size", "align", "width_mm", "position", "heights_mm",
               "lines", "space_before", "space_after"}
-CELL_KEYS = RUN_KEYS | {"align", "colspan", "rowspan", "fill", "valign", "border"}
+CELL_KEYS = RUN_KEYS | {"align", "colspan", "rowspan", "fill", "valign", "border", "hang", "line_spacing"}
 MERMAID_KEYS = {"source", "layout", "lanes", "width_mm", "size", "alt", "caption"}
 HF_KEYS = RUN_KEYS | {"align"}
 
@@ -579,8 +589,29 @@ def _check_text(text, where, problems):
         problems.append(f"{where}.text: 문자열이나 글자 조각 목록이어야 합니다")
 
 
+def _check_border(border, where, problems):
+    if not isinstance(border, dict):
+        return
+    _unknown(border, set(BORDER_SIDES), f"{where}.border", problems)
+    for side in BORDER_SIDES:
+        v = border.get(side)
+        if v is None or isinstance(v, bool):
+            continue
+        if not isinstance(v, dict):
+            problems.append(f"{where}.border.{side}: false 또는 {{\"color\", \"mm\", \"type\"}} 객체여야 합니다")
+            continue
+        _unknown(v, {"color", "mm", "type"}, f"{where}.border.{side}", problems)
+        if v.get("mm", 0.12) not in BORDER_MM:
+            problems.append(f"{where}.border.{side}.mm: 한글 선 굵기 {list(BORDER_MM)} 가운데 하나여야 합니다")
+        if v.get("type", "SOLID") not in BORDER_TYPES:
+            problems.append(f"{where}.border.{side}.type: {list(BORDER_TYPES)} 가운데 하나여야 합니다")
+
+
 def validate_spec(spec):
-    """명세의 키·모양을 검사해 문제 목록을 돌려준다(비었으면 통과)."""
+    """명세의 키·모양을 검사해 문제 목록을 돌려준다(비었으면 통과). part 는 펼친 모양으로 본다."""
+    spec, broken = gov_parts.expand(spec)
+    if broken:
+        return broken
     problems = []
     if not isinstance(spec, dict):
         return ["명세 맨 바깥은 JSON 객체({...})여야 합니다"]
@@ -616,6 +647,7 @@ def validate_spec(spec):
                         cw = f"{where}.table.rows[{ri}][{ci}]"
                         _unknown(c, CELL_KEYS, cw, problems)
                         _check_text(c.get("text"), cw, problems)
+                        _check_border(c.get("border"), cw, problems)
         elif "section" in b:
             _unknown(b, {"section"}, where, problems)
             sec = b["section"]
@@ -624,6 +656,9 @@ def validate_spec(spec):
             elif sec:
                 _unknown(sec, SECTION_KEYS, f"{where}.section", problems)
                 _check_layout(sec, f"{where}.section", problems)
+                start = sec.get("start_page")
+                if start is not None and (isinstance(start, bool) or not isinstance(start, int) or start < 1):
+                    problems.append(f"{where}.section.start_page: 1 이상 정수여야 합니다")
         elif "image" in b:
             _unknown(b, {"image"}, where, problems)
             img = b["image"]
@@ -663,8 +698,29 @@ def _grow_out_margin(table_para, extra):
     return re.sub(r'(<hp:outMargin [^>]*?bottom=")(\d+)"', grow, table_para, count=1)
 
 
+def plain_text(text):
+    return "".join(str(r.get("text", "")) for r in text) if isinstance(text, list) else str(text)
+
+
+def cell_lines(text):
+    """칸 글을 줄(문단)마다. 글자 조각 목록이면 조각 안 줄바꿈에서도 나눈다."""
+    if not isinstance(text, list):
+        return str(text).split("\n")
+    lines = [[]]
+    for r in text:
+        for i, piece in enumerate(str(r.get("text", "")).split("\n")):
+            if i:
+                lines.append([])
+            if piece:
+                lines[-1].append({**r, "text": piece})
+    return [line or "" for line in lines]
+
+
 class Doc:
     def __init__(self, spec, base_dir="."):
+        spec, broken = gov_parts.expand(spec)      # {"part": …} → 보통 블록
+        if broken:
+            raise SystemExit("\n".join(broken))
         self.spec = spec
         self.base_dir = base_dir          # 그림 경로의 기준(명세·원고 파일이 있는 폴더)
         self.size = float(spec.get("size", 12))
@@ -711,6 +767,13 @@ class Doc:
             sides = (none,) * 4
         elif border == "bottom":
             sides = (none, none, none, black)
+        elif isinstance(border, dict):       # 변마다. 적지 않은 변은 검정 실선
+            sides = []
+            for name in BORDER_SIDES:
+                v = border.get(name, True)
+                v = {} if v is True else v
+                sides.append(none if v is False else (
+                    v.get("type", "SOLID"), f'{v.get("mm", 0.12):g} mm', hex_color(v.get("color", "#000000"), "선 색")))
         elif border is not True:
             raise SystemExit('칸 border 는 true, false, "bottom" 가운데 하나입니다')
         elif t.get("lines", "black") == "form":
@@ -756,6 +819,9 @@ class Doc:
             mw = sum(char_width(c) for c in mk.group(0)) * unit
             left += mw
             intent = -mw
+        hang = b.get("hang")
+        if isinstance(hang, (int, float)) and not isinstance(hang, bool):   # 내어쓰기 글자 수를 직접
+            left, intent = level * unit, -hang * unit    # 한글: 첫 줄은 left, 다음 줄부터 left+hang
         if "indent" in b:  # 첫 줄 들여쓰기(글자 수)
             intent = float(b["indent"]) * unit
         runs = [{"text": text}] if isinstance(text, str) else text
@@ -832,11 +898,13 @@ class Doc:
                 align = c.get("align") or ("center" if is_head else
                                            (aligns[ci] if ci < len(aligns) else "left"))
                 w = sum(colw[ci:ci + cs])
-                lines = str(c.get("text", "")).split("\n")
+                lines = cell_lines(c.get("text", ""))
                 ps = "".join(self.para({"text": ln, "align": align, "bold": bold,
                                         "size": float(c.get("size", size)), "font": c.get("font", 0),
                                         "color": c.get("color", "#000000"),
-                                        "hang": False, "line_spacing": 130}, in_cell=True)
+                                        "underline": c.get("underline", False),
+                                        "hang": c.get("hang", False),
+                                        "line_spacing": c.get("line_spacing", 130)}, in_cell=True)
                              for ln in lines)
                 bf = self.cell_border(c, t, ri, ci, rs, cs, len(rows), ncol, fill)
                 tcs.append(
@@ -852,7 +920,7 @@ class Doc:
                 ci += cs
             trs.append("<hp:tr>" + "".join(tcs) + "</hp:tr>")
             self.preview.append("\t".join(
-                (c.get("text", "") if isinstance(c, dict) else str(c or "")) for c in r))
+                plain_text(c.get("text", "")) if isinstance(c, dict) else str(c or "") for c in r))
         self.tbl_id += 1
         nrow = len(rows)
         tbl = (f'<hp:tbl id="{self.tbl_id}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" '
@@ -888,6 +956,7 @@ class Doc:
         self.header_spec = over.get("header", spec.get("header"))
         self.footer_spec = over.get("footer", spec.get("footer"))
         self.page_number = over.get("page_number", spec.get("page_number"))
+        self.start_page = over.get("start_page")
         self.page_number_style = over.get("page_number_style", spec.get("page_number_style", "plain"))
         # 문서 맨 위 hide_first 는 첫 구역(표지)에만. 뒤 구역은 그 section 블록에 적은 것만 따른다
         hide = over.get("hide_first", spec.get("hide_first", False) if first else False)
@@ -1039,7 +1108,9 @@ class Doc:
                 f'<hp:footNotePr>{note}<hp:placement place="EACH_COLUMN" beneathText="0"/></hp:footNotePr>'
                 f'<hp:endNotePr>{note}<hp:placement place="END_OF_DOCUMENT" beneathText="0"/></hp:endNotePr>'
                 f'{pbf}</hp:secPr>'
-                f'<hp:ctrl>{self.col_pr()}</hp:ctrl>{self.header_footer_ctrl()}{self.page_num_ctrl()}</hp:run>')
+                f'<hp:ctrl>{self.col_pr()}</hp:ctrl>{self.header_footer_ctrl()}{self.page_num_ctrl()}'
+                + (f'<hp:ctrl><hp:newNum num="{self.start_page}" numType="PAGE"/></hp:ctrl>' if self.start_page else "")
+                + '</hp:run>')
 
     def col_pr(self):
         """명세 "columns": 단 수(같은 너비), gap_mm(단 간격, 기본 8), line(단 사이 구분선)."""
@@ -1273,7 +1344,7 @@ def main():
     title = option("--title")
     summary, keywords = option("--summary"), option("--keywords")
     is_md = bool(args) and args[0].lower().endswith((".md", ".markdown"))
-    if len(args) != (1 if print_spec else 2) or ((print_spec or title) and not is_md):
+    if len(args) != (1 if print_spec else 2) or (title and not is_md):
         sys.exit(__doc__)
     with open(args[0], encoding="utf-8-sig") as f:
         raw = f.read() if is_md else None
@@ -1287,6 +1358,9 @@ def main():
     if keywords is not None:
         spec["keywords"] = [k.strip() for k in keywords.split(",") if k.strip()]
     if print_spec:
+        spec, problems = gov_parts.expand(spec)
+        if problems:
+            sys.exit("명세에 문제가 있습니다:\n  - " + "\n  - ".join(problems))
         print(json.dumps(spec, ensure_ascii=False, indent=2))
         return
     problems = validate_spec(spec)

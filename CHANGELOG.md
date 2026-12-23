@@ -7,6 +7,19 @@
 
 0.5.0까지는 버전을 붙이기 전의 이력을 날짜별로 묶어 나중에 번호를 매긴 것이다. 그때는 태그를 만들지 않았다. 괄호 안 번호는 풀 리퀘스트 번호다.
 
+## 0.11.0 — 2026-12-23
+
+부처 보도자료(본문 11쪽 + 안건, 67쪽)를 점검 도구에 돌려 찾은 것을 반영했다.
+
+- `render_hwpx.py`·`page_review`: 쪽마다 그 구역의 여백으로 잼. 전에는 첫 구역 여백을 모든 쪽에 써서, 뒤 구역 여백이 좁으면 표가 잘렸다는 `table_overflow`가 잘못 나왔음(이 문서에서 17건 → 0건). `page_details`에 `section`·`page_number`
+- `export_md.py`와 `.hwpx`를 읽는 검수기: 내어쓰기가 문단마다 다른 개조식 문서는 `□`·`ㅇ`·`-` 기호로 단계를 정함(같은 `□`가 0~9단계로 흩어지던 것). 이웃한 굵은 조각을 이어 `**국정****과제**`처럼 끊기지 않음
+- `gonmun_lint.py`: 줄머리 `– `를 `AI_EM_DASH`로, `자율주행 DRT(수요응답형 버스)`를 `FOREIGN_FIRST`로 지적하지 않음
+- `check_official.py`: 금액 단위 띄어쓰기는 표 칸을 빼고, 같은 지적은 횟수로 묶음
+- `number_lint.py`: 배치표의 `이름(개수)` 칸을 옆 칸 개수의 합·이름 수와 맞추고, 묶음 합계와 본문 수가 조금 다르면 중복 집계인지 물음
+- 서식 부품 `scripts/gov_parts.py`(명세 `{"part": …}`): 보도자료 머리·제목 상자, 담당 과 여럿인 연락처 표, 붙임 띠, 표지, 목차, 장 띠, 요지·결론 상자, 결합 표, 절차 흐름, 현행·개정 대비표
+- 예시 `examples/forms/press-release.json`·`press-agenda.json`·`compare.json`
+- `make_hwpx_blocks.py`: `section`의 `start_page`, 칸 테두리를 변마다, 칸 안 글자 조각 목록·`hang`·`line_spacing`, `hang`에 글자 수, `--print-spec`을 JSON 명세에도
+
 ## 0.10.0 — 2026-12-22
 
 - `qa_hwpx.py`: 렌더가 실패하면 `todo`에 `tool_error`와 이유를 넣음. `--render` 폴더가 비어 있지 않아 그리지 않은 경우 새 폴더나 빈 폴더를 지정하라고 알림(전에는 `todo`가 비어 옛 쪽 그림을 새 결과로 착각할 수 있었음). 쪽 그림(PNG)만 못 만든 경우도 알리고, `--expected-pages`와 다른 쪽 수는 `page_count`로 올림

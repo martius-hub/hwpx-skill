@@ -2,7 +2,7 @@
 name: hwpx
 description: 한컴 한글 .hwpx 문서를 만들고(공문·보고서·계획서·가정통신문·회의록, Markdown 원고나 PDF·DOCX·XLSX 원본에서), 받은 한글 양식의 빈칸·표 칸·누름틀을 서식 그대로 채우고(명단으로 여러 부), 구형 .hwp를 HWPX로 바꾸고, 공문 표기·예산 합계·개인정보를 점검해 쪽 그림으로 검증한다. "한글로 만들어 줘", hwp·hwpx, 기안문·가정통신문·계획서·보고서·회의록·보도자료, 이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서 같은 서식, 한글 양식 채우기, 한글 문서 점검·개인정보 가리기, SWOT·조직도·로드맵·흐름도·그래프가 든 한글 문서 요청에 사용. 결과는 늘 .hwpx다. Word(.docx)나 PDF 결과물만 원하면 쓰지 않는다.
 metadata:
-  version: "0.10.0"
+  version: "0.11.0"
 ---
 
 # 한글(HWPX) 문서 만들기
@@ -38,7 +38,8 @@ metadata:
 | 긴 보고서·계획서 초안 | Markdown으로 쓰고 `make_hwpx_blocks.py 원고.md 결과.hwpx`([Markdown 원고](references/tools-make.md#markdown-원고-scriptsmake_hwpx_blockspy-원고md)) | `qa --writing` |
 | PDF·DOCX·XLSX·스캔 그림 원본을 한글 문서로 | `source_to_hwpx.py 원본.pdf -o 결과.hwpx`(kordoc 필요. 다듬으려면 `--md-only` 후 `make_hwpx_blocks.py`. kordoc이 없으면 원고를 직접 쓴다) | 결과 `ocr.used`가 true면 원본과 글자·숫자 대조 + `qa` |
 | 받은 자료가 여럿인 계획서(숫자마다 출처) | 근거 기록(REF·D 번호) → 원고 → `source_check.py strip` → `make_hwpx_blocks.py`([근거 번호](references/tools-check.md#계획서-근거-번호-scriptssource_checkpy)) | `source_check.py check 원고.md 근거기록.md` + `qa --writing` |
-| 서식 문서(회의록·이력서·견적서 등 15종) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py`([서식 문서](references/forms.md)) | `qa --render out/` |
+| 서식 문서(회의록·이력서·견적서·보도자료 등 18종) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py`([서식 문서](references/forms.md)) | `qa --render out/` |
+| 부처형 보도자료(`□`→`ㅇ`→`-`, 담당 과 여럿), 보도자료에 붙는 안건(표지·목차·장 띠), 현행·개정 대비표 | `examples/forms/press-release.json`·`press-agenda.json`·`compare.json`을 고쳐 `make_hwpx_blocks.py`([보도자료·안건 부품](references/forms.md#보도자료안건대비표)) | `qa --official --render out/` |
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json`([도식 명세](references/diagrams.md)) | 출력 `lint` + `qa --render out/` |
 | 갈라지는 흐름도·담당별(스윔레인) 절차도·어골도를 **명시적으로** 요청 | `hwpx_diagrams.py`의 `{"type": "mermaid", "source": [...]}`(담당 띠 `"lanes": true`, 어골도 `ishikawa` 원문, [Mermaid](references/diagrams.md#mermaid-흐름도)). Markdown 원고면 ` ```mermaid ` 펜스 | 출력 `mermaid` 경고 + `qa --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx --show` → `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa` |
@@ -82,7 +83,7 @@ metadata:
 | 행정기관 기안문·시행문 | `gonmun.py --input 기안.json`(두문·결문·결재란) | 받는 사람이 한글에서 채울 빈 양식이면 `templates/standard-forms/gian.hwpx`+`fill_fields_hwpx.py`. 결문 없는 짧은 내부 문서면 `make_hwpx.py`(`"doc_type": "formal"`) |
 | 회의록 | `examples/forms/minutes.json`+`make_hwpx_blocks.py` | 그 템플릿 모양이 꼭 필요하면 `build_hwpx.py --template minutes`+`fill_hwpx.py` |
 | 보고서·계획서 | Markdown+`make_hwpx_blocks.py` | 결재선 달린 1∼3쪽 요약보고 `yoyak.py`, 로마숫자 장 띠 기본계획 `geomto.py`, 사업계획 견본 모양 `build_hwpx.py --template proposal`·`report` |
-| 보도자료 | `templates/press-release.hwpx`+`fill_hwpx.py` | 없음 |
+| 보도자료 | `examples/forms/press-release.json`+`make_hwpx_blocks.py`(부처형 `1.`→`□`→`ㅇ`, 담당 과 여럿, 붙임 안건) | 행안부 `>>` 소제목 모양이면 `templates/press-release.hwpx`+`fill_hwpx.py`. 기관 양식을 받았으면 그 양식을 채운다 |
 
 ### 기존 문서 읽기
 
