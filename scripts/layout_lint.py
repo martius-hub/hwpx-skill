@@ -12,6 +12,8 @@
   repeat_header      쪽을 넘길 만큼 긴 표에 '제목 줄 반복'이 꺼져 있음(다음 쪽에서 열 이름이 안 보인다)
   inline_table_too_tall  글자처럼 취급(treatAsChar="1")한 표의 높이(hp:sz)가 본문 높이를 넘음. 쪽에서 나뉘지
                      않아 아래 행이 잘린다. table_flow_hwpx.py --tables 주소 로 흐름 표로 바꾼다
+  double_mark        자동 번호·글머리표가 붙는 문단인데 글도 □·1.·가. 같은 기호로 시작함. 한글에서 "5. □ 추진 배경"
+                     처럼 겹쳐 보인다(글만 뽑아 보면 드러나지 않는다)
 
 --ai-friendly: 행정안전부 「인공지능(AI) 친화적 문서 작성 가이드라인」 핵심 원칙(2026. 8. 24. 보도자료,
   혁신행정담당관)에 맞춰 보고서를 본다. 원칙 ① 표·그림 데이터의 구조 명확화(상단 제목·번호, 셀은 단순하게
@@ -41,7 +43,7 @@ import xml.etree.ElementTree as ET
 
 import zip_gate
 from fill_cells_hwpx import own_text, walk
-from hwpx_common import section_names, utf8_stdio
+from hwpx_common import section_names, starts_with_date, utf8_stdio
 
 HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 HH = "{http://www.hancom.co.kr/hwpml/2011/head}"
@@ -67,6 +69,8 @@ LETTER_SPACED = re.compile(r"^\s*[가-힣](?:\s+[가-힣]){1,3}\s*$")
 # 이음오피스(pblsketch/ieumoffice) docs/plans/ai-friendly-docs.md 8.1: 행안부 보도자료 40개에서 "표 제목 없음"
 # 131곳 중 119곳이 이런 머리말 표였다.
 PRESS_LABEL = re.compile(r"^(?:보도(?:시점|일시|일자|시간)?|배포(?:일시|일자)?|엠바고)$")
+OWN_MARK = re.compile(r"(?:\d{1,3}[.)]|[가-하][.)]|\((?:\d{1,3}|[가-하])\)|[①-⑳㉮-㉻]|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ][.)]?"
+                      r"|[□■○●◦∘◎◇◆▷▶❍❏ㅇㅁo•·ㆍ※*–-])\s")
 ITEM = re.compile(r"^\s*[○◦∘□❍ㅇ\-–·ㆍ]\s*(.+)$")
 
 
@@ -308,6 +312,36 @@ def check_blank_runs(sec, out):
             run = 0
 
 
+def check_double_marks(header, sections, out):
+    """문단 모양이 번호·글머리표를 붙이는데 글에도 기호를 친 문단. 이음오피스 0.14.4의 사례에서 착상, 코드는 새로 썼다."""
+    heads = {pp.get("id"): h for pp in header.iter(HH + "paraPr")
+             for h in pp.iter(HH + "heading") if h.get("type") in ("NUMBER", "OUTLINE", "BULLET")}
+    shown = {(num.get("id"), int(ph.get("level", "1")))
+             for num in header.iter(HH + "numbering") for ph in num.findall(HH + "paraHead") if (ph.text or "").strip()}
+    hits = []
+    for sec in sections:
+        outline = None
+        for address, obj in sec.index:
+            for p in (obj if isinstance(obj, list) else [obj]):
+                pr = p.find(f"{HP}run/{HP}secPr")
+                outline = pr.get("outlineShapeIDRef") if pr is not None else outline
+                h = heads.get(p.get("paraPrIDRef"))
+                if h is None:
+                    continue
+                ref = outline if h.get("type") == "OUTLINE" else h.get("idRef")
+                if h.get("type") != "BULLET" and (ref, int(h.get("level", "0")) + 1) not in shown:
+                    continue                     # 번호 꼴이 비어 있어 아무것도 찍히지 않는다
+                text = own_text(p).strip()
+                if OWN_MARK.match(text) and not starts_with_date(text):
+                    hits.append((address, text))
+    if hits:
+        where, text = hits[0]
+        add(out, "double_mark", "check", where,
+            f"자동 번호·글머리표가 붙는 문단 {len(hits)}개가 글에도 기호를 쳤다(처음 {where}: '{text[:20]}'). 한글에서 "
+            "'5. □'처럼 겹쳐 보이니 문단 번호를 끄거나 친 기호를 지운다", count=len(hits),
+            addresses=[a for a, _ in hits[:20]])
+
+
 def check_fonts(header, sections, out):
     faces = {}
     for fontface in header.iter(HH + "fontface"):
@@ -359,6 +393,7 @@ def lint(path, ai=None):
                 check_ai_text(sec, out, ai)
         if header is not None:
             check_fonts(header, sections, out)
+            check_double_marks(header, sections, out)
     return out
 
 

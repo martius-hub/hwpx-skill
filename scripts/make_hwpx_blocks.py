@@ -88,7 +88,7 @@ from html.parser import HTMLParser
 import os
 
 import gov_parts
-from hwpx_common import NS_DECL, PACKAGE_STUBS, XML_DECL, doc_info_from, esc, t_xml, write_package
+from hwpx_common import NS_DECL, PACKAGE_STUBS, XML_DECL, doc_info_from, esc, starts_with_date, t_xml, write_package
 
 LANGS = ["HANGUL", "LATIN", "HANJA", "JAPANESE", "OTHER", "SYMBOL", "USER"]
 LANG_ATTRS = ["hangul", "latin", "hanja", "japanese", "other", "symbol", "user"]
@@ -103,6 +103,13 @@ MARKER_RE = re.compile(
 LEVEL_OF = [(re.compile(r"^\d+\.\s"), 0), (re.compile(r"^[가-하]\.\s"), 1), (re.compile(r"^\d+\)\s"), 2),
             (re.compile(r"^[가-하]\)\s"), 3), (re.compile(r"^\(\d+\)\s"), 4), (re.compile(r"^\([가-하]\)\s"), 5),
             (re.compile(r"^[①-⑳]\s"), 6)]
+
+
+def _level_of(text):
+    """줄머리 항목 기호의 단계. 기호가 없거나 날짜(2026. 3. 2.)로 시작하면 None."""
+    return None if starts_with_date(text) else next((lv for rx, lv in LEVEL_OF if rx.match(text)), None)
+
+
 HEAD_FILL = "#E5E5E5"      # 칸 "fill": true 의 회색
 FORM_GRAY = "#A6A6A6"      # 표 "lines": "form" 의 안쪽 선
 VALIGN = {"top": "TOP", "center": "CENTER", "bottom": "BOTTOM"}
@@ -137,20 +144,60 @@ NUMERIC_CELL = re.compile(r"[-+△▲▽▼]?\s*[₩$]?\s*\d[\d,]*(?:\.\d+)?\s*"
                           r"(?:%|%p|원|천원|만원|백만원|억원|명|개|건|권|회|대|곳|점|일|개월|시간|분|kg|km|m|㎡|㎞)?")
 
 
+# 가린 이름 목록의 다음 이름까지: "홍**, 김**" 의 ", 김**"
+NEXT_MASKED_NAME = re.compile(r"[,/·ㆍ、]\s*[^\W\d_]{1,2}\*\*(?!\*)")
+
+
+def _is_mask(text, i, j):
+    """별 묶음 [i, j)이 가린 번호인가: 010-****-1234, 110-***-123456, ab****@naver.com. "**가****나**"의 별 넷은 표지다."""
+    n, a, b = j - i, text[i - 1:i] or " ", text[j:j + 1] or " "
+    if n < 4:
+        return n == 3 and bool(re.match(r"[\d-]", a) and re.match(r"[\d-]", b))
+    return n > 4 or bool(re.match(r"[\d@-]", a) or re.match(r"[\s\d@-]", b))
+
+
+def _bold_spans(text):
+    """굵게 짝의 (여는 표지 시작, 끝, 닫는 표지 시작, 끝) 목록. 가린 번호·이름의 별과 짝 없는 별은 넣지 않는다.
+    규칙은 kordoc(MIT) src/hwpx/md-emphasis.ts의 isMaskStars·opensEmphasis를 간추렸다(기울임은 다루지 않음)."""
+    marks = []
+    for m in re.finditer(r"(?<!\\)\*{2,}", text):
+        i, j = m.span()
+        if not _is_mask(text, i, j):
+            marks += [(i, i + 2), (i + 2, j)] if j - i == 4 else [(i, j)]
+    spans, opened = [], None
+    for i, j in marks:
+        before, after = text[i - 1:i], text[j:j + 1]
+        if opened is None:
+            word = before.isalnum()
+            if (not after or (word and after.isspace()) or (before.isdigit() and after == "-")
+                    or (word and NEXT_MASKED_NAME.match(text, j))):
+                continue
+            opened = (i, j)
+        elif i == opened[1]:                     # 안이 빈 "****"
+            opened = None
+        elif not before.isspace() or text[opened[1]].isspace():
+            spans.append(opened + (i, j))
+            opened = None
+    return spans
+
+
 def md_inline(text):
     r"""**굵게** 를 run 목록으로. 굵은 곳이 없으면 문자열 그대로. \* \| \\ \. 같은 이스케이프는 글자로.
+    가린 번호·이름(010-****-1234, 홍**, 김**)의 별과 짝이 안 맞는 ** 는 글자 그대로 둔다.
     날짜·시각 사이 ' ~ ' 는 붙여 쓴 '∼' 로 바꾼다."""
     text = DATE_TILDE.sub(lambda m: m.group(1) + "∼", text)
-    parts = []
-    for i, piece in enumerate(re.split(r"(?<!\\)\*\*", text)):
-        piece = MD_ESC.sub(r"\1", piece)
-        if piece:
-            parts.append({"text": piece, "bold": True} if i % 2 else {"text": piece})
-    if len(re.findall(r"(?<!\\)\*\*", text)) % 2:      # 짝이 안 맞는 ** 는 글자 그대로
-        return MD_ESC.sub(r"\1", text)
+    parts, at = [], 0
+    for a, b, c, d in _bold_spans(text):
+        parts += [{"text": MD_ESC.sub(r"\1", text[at:a])}, {"text": MD_ESC.sub(r"\1", text[b:c]), "bold": True}]
+        at = d
+    parts = [p for p in parts + [{"text": MD_ESC.sub(r"\1", text[at:])}] if p["text"]]
     if not any(p.get("bold") for p in parts):
         return "".join(p["text"] for p in parts)
     return parts
+
+
+def md_plain(inline):
+    return inline if isinstance(inline, str) else "".join(r["text"] for r in inline)
 
 
 def md_cells(line):
@@ -165,9 +212,9 @@ def md_cells(line):
 def md_cell(c):
     """표 칸: 글자만(표 칸은 run 목록을 받지 않는다). 칸 전체가 **…** 면 굵게, <br> 은 칸 안 줄바꿈."""
     c = re.sub(r"<br\s*/?>", "\n", c, flags=re.I)
-    whole = re.fullmatch(r"\*\*(.+)\*\*", c, re.S)
-    inline = md_inline(whole.group(1) if whole else c)
-    text = inline if isinstance(inline, str) else "".join(r["text"] for r in inline)
+    inline = md_inline(c)
+    whole = not isinstance(inline, str) and all(r.get("bold") for r in inline if r["text"].strip())
+    text = md_plain(inline)
     return {"text": text, "bold": True} if whole else text
 
 
@@ -334,6 +381,10 @@ def _attach_end(blocks):
     while j >= 0 and blocks[j] == {"blank": 1}:
         j -= 1
     prev = blocks[j] if j >= 0 else None
+    if isinstance(prev, dict) and isinstance(prev.get("text"), list) and set(prev) <= {"text", "level"}:
+        prev["text"].append({"text": "  끝."})         # 굵은 글이 섞인 문단
+        del blocks[j + 1:]
+        return True
     if isinstance(prev, dict) and isinstance(prev.get("text"), str) and set(prev) <= {"text", "level"}:
         prev["text"] = prev["text"].rstrip() + "  끝."
     elif isinstance(prev, str):
@@ -447,7 +498,7 @@ def markdown_to_spec(md, title=None):
         if heading:
             depth, text = len(heading.group(1)), heading.group(2)
             if depth == 1:
-                doc_title = doc_title or re.sub(r"\*\*", "", text)
+                doc_title = doc_title or md_plain(md_inline(text))
                 blocks.append({"text": md_inline(text), "align": "center", "size": 16, "bold": True,
                                "font": 1, "space_after": 6})
             else:
@@ -460,8 +511,10 @@ def markdown_to_spec(md, title=None):
         bullet = re.match(r"^[-*+]\s+(.*)$", stripped)
         if bullet:
             item = md_unmark(bullet.group(1))
-            level = next((lv for rx, lv in LEVEL_OF if rx.match(item)), None)
-            if level is not None or item != bullet.group(1) or MARKER_RE.match(item):
+            level = _level_of(item)
+            if starts_with_date(item):                      # '- 2026. 3. 2.(월) …' 의 2026. 은 항목 기호가 아니다
+                blocks.append({"text": md_inline("- " + item), "level": indent // 2 + parent + 1})
+            elif level is not None or item != bullet.group(1) or MARKER_RE.match(item):
                 # 목록 안에 항목 기호가 이미 있으면(가. 1) ※ …, export_md.py 출력) 기호를 겹치지 않는다
                 blocks.append({"text": md_inline(item), "level": indent // 2 if level is None else level})
             else:
@@ -472,11 +525,15 @@ def markdown_to_spec(md, title=None):
         if stripped == "끝." and _attach_end(blocks):
             continue
         parent = -1                                         # 본문 문단이 오면 소제목 아래 목록이 끝난다
-        level = next((lv for rx, lv in LEVEL_OF if rx.match(stripped)), None)
+        level = _level_of(stripped)
         if level is not None:
             blocks.append({"text": md_inline(stripped), "level": level})
             continue
-        blocks.append(md_inline(stripped) if not indent else {"text": md_inline(stripped), "level": indent // 2})
+        inline = md_inline(stripped)
+        if indent:
+            blocks.append({"text": inline, "level": indent // 2})
+        else:                                               # 굵은 글이 섞이면 run 목록이라 {"text": …}로 감싼다
+            blocks.append(inline if isinstance(inline, str) else {"text": inline})
     while blocks and blocks[-1] == {"blank": 1}:
         blocks.pop()
     spec = {"blocks": blocks}
@@ -814,7 +871,7 @@ class Doc:
         unit = size * 100
         left = level * unit
         intent = 0
-        mk = MARKER_RE.match(plain) if b.get("hang", True) else None
+        mk = MARKER_RE.match(plain) if b.get("hang", True) and not starts_with_date(plain) else None
         if mk:
             mw = sum(char_width(c) for c in mk.group(0)) * unit
             left += mw

@@ -16,12 +16,14 @@ text = dumptext.extract(src) if src.endswith('.hwpx') \
     else open(src, encoding='utf8').read()
 # 생년월일·Luhn·사업자 검증 숫자는 가리기 도구(redact_hwpx.py)와 같은 함수를 쓴다(scripts/pii_rules.py 한 곳에서 고친다)
 sys.path.insert(1, os.path.join(here, os.pardir, os.pardir))
-from pii_rules import _birth_ok, _digits, _same, _luhn, _brn      # noqa: E402
+from pii_rules import _birth_ok, _digits, _same, _luhn, _brn, _ACCOUNT_WORD, _DOC_NO      # noqa: E402
 
 
 def _account(m):
     d = _digits(m.group(0))
     s = m.group(0)
+    if _DOC_NO.search(re.split(r'\d', s, maxsplit=1)[0]) and not _ACCOUNT_WORD.search(m.string[max(0, m.start() - 10):m.end()]):
+        return False      # "국민은행 접수번호 123-45-67890"
     return 10 <= len(d) <= 16 and not _same(d) and not re.fullmatch(r'\d+(?:-0+)+', s)
 
 
@@ -34,7 +36,7 @@ PAT = [
     ('전자우편', r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', False),
     ('국제 표기 전화번호', r'(?<![\w@+])\+82[-. ]?(?:\(0\)\s?)?(?:1[016789]|2|[3-6]\d|70)[-. ]?\d{3,4}[-. ]?\d{4}(?![\w@-])', False),
     ('카드번호 꼴', r'(?<![\w-])\d{4}([- ])\d{4}\1\d{4}\1\d{4}(?![\w-])(?![- ]\d)|(?<![\w-])3[47]\d{2}([- ])\d{6}\2\d{5}(?![\w-])', True, _luhn),
-    ('계좌번호 꼴', r'(?:계\s*좌(?:\s*번\s*호)?|입\s*금|예\s*금\s*주|은\s*행|농협|신협|수협|우체국|새마을금고|카카오뱅크|토스뱅크)[^\n\d]{0,12}\d{2,6}(?:[- ]\d{1,8}){1,3}(?![\w-])', False, _account),
+    ('계좌번호 꼴', r'(?:계\s*좌(?:\s*번\s*호)?|입\s*금|예\s*금\s*주|은\s*행|농협|신협|수협|우체국|새마을금고|(?:카카오|토스|케이|아이엠|(?<![A-Za-z])(?:K|iM))\s?뱅크)[^\n\d]{0,12}\d{2,6}(?:[- ]\d{1,8}){1,3}(?![\w-])', False, _account),
     ('여권번호 꼴', r'(?<![A-Za-z0-9])M\d{3}[A-Z]\d{4}(?![A-Za-z0-9])|(?:여\s*권|passport)[^\n]{0,12}?(?<![A-Za-z0-9])[MSRODG](?:\d{8}|\d{3}[A-Z]\d{4})(?![A-Za-z0-9])', False),
     ('운전면허번호 꼴', r'(?<![\w-])(?:1[1-9]|2[0-8])-\d{2}-\d{6}-\d{2}(?![\w-])|(?:서울|부산|경기|강원|충북|충남|전북|전남|경북|경남|제주|대구|인천|광주|대전|울산) ?\d{2}-\d{6}-\d{2}(?![\w-])', False),
     ('사업자등록번호', r'(?<![\w-])\d{3}-\d{2}-\d{5}(?![\w-])', False, _brn),

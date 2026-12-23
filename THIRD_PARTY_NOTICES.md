@@ -266,7 +266,8 @@ thresholds and word lists:
   `~보고드림/보고함` lead endings, after `docs/gaejosik-munche.md` and `src/hwpx/munche-lint.ts`.
   The existing rule codes, thresholds and the EM_DASH rule stay as upstream jkf87/hwpx-skill has them.
 - `references/gongmun.md` 「보고서·계획서 구성」 — summarized from `docs/gongmun-logic.md`.
-- `scripts/fill_fields_hwpx.py` — click-here (누름틀) field reading and filling from `src/form/click-here.ts`.
+- `scripts/fill_fields_hwpx.py` — click-here (누름틀) field reading and filling from `src/form/click-here.ts`;
+  the older "guide;memo;" command form from `src/shared/field-command.ts` (v4.26.8).
 - `scripts/redact_hwpx.py`, `scripts/pii_rules.py` — format-preserving masking of number-type PII with a
   re-scan, simplified from `src/redact-hwpx.ts` and `src/redact-rules.ts` (v4.25.88: spaced hyphens,
   single-separator and label-attached phones, dropped leading zeros, foreign passports, preview images).
@@ -291,7 +292,8 @@ thresholds and word lists:
   `src/roundtrip/image-swap-hwpx.ts`.
 - `scripts/fill_cells_hwpx.py` `rows` — table row insertion and its safety gates from
   `src/roundtrip/table-rows.ts`.
-- `scripts/make_hwpx_blocks.py` `clean_pasted` — from `src/hwpx/paste-clean.ts`.
+- `scripts/make_hwpx_blocks.py` `clean_pasted` — from `src/hwpx/paste-clean.ts`; `_is_mask`·`_bold_spans` —
+  masked-number and masked-name asterisks, simplified from `src/hwpx/md-emphasis.ts` (v4.26.8).
 - `scripts/pua.py` — Hancom PUA symbol table from `src/shared/pua.ts` and `src/shared/symbol-fonts.ts`;
   kordoc took the verified table from rhwp (MIT, Edward Kim) `map_pua_bullet_char`.
 - `scripts/gosu/tools/check_privacy.py` — the resident-number birthdate check, partly masked and
@@ -373,11 +375,11 @@ Adapted from v3.9.0 (`658db25`, MIT):
   `c91fb77a9933a3e5645a25778e2d2b99e98137ed99572a5d1dd29ef0c0fd4c98`). `scripts/make_hwpx.py`
   uses it as the document skeleton so that no network access is needed.
 
-## pblsketch/ieumoffice (ideas only)
+## pblsketch/ieumoffice
 
 - Source: https://github.com/pblsketch/ieumoffice
 
-No code or text was copied. The following features were written from scratch after the
+Except for the short patterns named at the end of this section, no code or text was copied. The following features were written from scratch after the
 corresponding features of that project: the in-place checkbox toggle, the overwrite guard and
 guide-text style reset in `scripts/fill_cells_hwpx.py`; the metered ZIP gate in
 `scripts/zip_gate.py`; the forbidden-word and leftover-example scan in
@@ -392,6 +394,12 @@ scratch after that project's `replace_font` operation and the safety rules of it
 `scripts/form_review.py` (required cells marked by a `*` legend, signature/seal cells left for the
 signer) was written from scratch after the form review of v0.14.2
 (`apps/hwp/studio-plugin/form-review.mjs`, PR #891).
+The date-line exception for Markdown lists (`starts_with_date` in `scripts/hwpx_common.py`), the
+`double_mark` rule in `scripts/layout_lint.py`, and the bank-name and other-number handling in
+`scripts/pii_rules.py` were written after fixes in v0.14.3 and v0.14.4; the date and number patterns there
+follow that project's `korean-markdown.ts` and `detectors-ko.ts` (Apache-2.0, GenOffice,
+Copyright 2026 Mainfunc, Inc.; retained license text:
+[`licenses/ieumoffice-LICENSE.txt`](licenses/ieumoffice-LICENSE.txt)).
 
 ## BlackBuddle/hwpx-docs (ideas only)
 

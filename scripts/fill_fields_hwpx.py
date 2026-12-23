@@ -42,12 +42,25 @@ def attr(attrs, name):
     return html.unescape(m.group(1)) if m else None
 
 
+def legacy_guide(begin_xml):
+    """옛 꼴 누름틀(전자결재·경찰 서식)의 명령 "안내문;메모;" 에서 안내문. 토큰 안의 ";" 는 "\\;" 로 적혀 있다.
+    kordoc(MIT) src/shared/field-command.ts의 규칙이다."""
+    m = re.search(r'<(?:[A-Za-z0-9_]+:)?stringParam\b[^<>]*\bname="Command"[^<>]*>([^<]*)<', begin_xml)
+    command = html.unescape(m.group(1)) if m else ""
+    if re.match(r"Clickhere:", command, re.I):
+        return None
+    token = re.match(r"(?:\\.|[^;\\]|\\$)*", command, re.S).group(0)
+    return re.sub(r"\\(.)", r"\1", token, flags=re.S) or None
+
+
 def placeholder(begin_xml):
     d = re.search(r'<(?:[A-Za-z0-9_]+:)?stringParam\b[^>]*\bname="Direction"[^>]*>([^<]*)<', begin_xml)
     if d:
         return html.unescape(d.group(1)) or None
     m = re.search(r"Direction:wstring:(\d+):", begin_xml)
-    if not m or int(m.group(1)) > 1000:
+    if not m:
+        return legacy_guide(begin_xml)
+    if int(m.group(1)) > 1000:
         return None
     text = html.unescape(begin_xml[m.end():])
     return text[:int(m.group(1))]
