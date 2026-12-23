@@ -196,6 +196,11 @@ def main():
             if g.get("itemCnt") and int(g.get("itemCnt")) != len(items):
                 err(f"{grp} itemCnt={g.get('itemCnt')} 인데 실제 {len(items)}개")
             ids[item] = {i.get("id") for i in items}
+            order = [i.get("id") for i in items]
+            if item != "fontface" and order and order[0] in ("0", "1") \
+                    and order != [str(int(order[0]) + k) for k in range(len(order))]:
+                # 한컴독스는 번호가 아니라 목록에서 몇 번째인지로 모양을 찾는다(DoHyun468/claw-hwp 의 실측)
+                note(f"{grp}: {item} 차례가 id 번호와 다릅니다. 한컴독스에서 다른 모양으로 보일 수 있습니다")
     secs = section_names(names)
     if not secs:
         err("본문(section) 없음")

@@ -9,7 +9,7 @@
 
 에이전트는 [`SKILL.md`](SKILL.md)를 따르고, 세부 내용은 [`references/`](references/)에 있다.
 
-현재 버전은 `0.15.0`이다(`SKILL.md` 머리말 `metadata.version` 기준). 바뀐 내용은 [`CHANGELOG.md`](CHANGELOG.md)에 적는다.
+현재 버전은 `0.15.1`이다(`SKILL.md` 머리말 `metadata.version` 기준). 바뀐 내용은 [`CHANGELOG.md`](CHANGELOG.md)에 적는다.
 
 ## 목차
 

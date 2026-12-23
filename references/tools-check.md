@@ -27,6 +27,7 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,layout,numb
    - 서식 번호(charPr·paraPr·borderFill·style) 참조가 header.xml에 모두 있는지, 표 칸 수가 맞는지 본다(verify·validate로는 잡히지 않는 서식 번호 오류).
    - 남은 `○○` 자리(날짜·요일·기간·시각·단위 자리의 한 글자 `○` 포함)도 목록으로 나온다. 양식을 채웠으면 원본을 함께 주어 서식·표 구조가 바뀌지 않았는지 비교한다.
    - 빈 ZIP, UTF-8이 아닌 mimetype, 칸 주소(`cellAddr`)가 없는 표 칸도 멈추지 않고 `오류:`로 보고한다.
+   - `… 차례가 id 번호와 다릅니다`(참고): 글자·문단 모양 목록의 차례가 번호와 어긋난 파일이다. 한컴독스는 차례로 모양을 찾으므로 정렬·글꼴이 다르게 보일 수 있다. 한글에서 열어 다시 저장하면 없어진다.
    - `check_hwpx.py FILE.hwpx --json`은 같은 결과를 JSON 하나(`ok`, `errors`, `placeholders`, `alt_text`, `notes`)로 낸다. `qa_hwpx.py`는 이 JSON을 그대로 읽는다.
 
 설명(대체텍스트, 한글의 개체 설명문)이 없거나 한글 기본값("그림입니다.", "사각형입니다.", "원본 그림의 이름: …")뿐인 그림·도형도 `대체텍스트를 확인할 그림·도형` 아래 `  * ` 줄로 알린다(`qa_hwpx.py`의 `alt_text`). 오류는 아니다. 화면낭독기가 읽으므로 무엇을 보여 주는지 짧게 적는다(예: "학교 전경 사진", "2026년 예산 추이 그래프"). 글이 든 글상자와 선은 보지 않는다.
