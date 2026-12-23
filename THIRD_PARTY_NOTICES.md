@@ -104,7 +104,7 @@ third-party notices shipped in `@mermaid-js/core` (for example the port of
 ## edwardkim/rhwp
 
 - Source: https://github.com/edwardkim/rhwp
-- Version: 0.9.2 (vendored from the official npm package `@rhwp/core@0.9.2`)
+- Version: 0.9.3 (vendored from the official npm package `@rhwp/core@0.9.3`)
 - License: MIT
 - Copyright notice: Copyright (c) 2025-2026 Edward Kim
 - Retained license text: [`scripts/vendor/rhwp/LICENSE`](scripts/vendor/rhwp/LICENSE)
@@ -112,7 +112,8 @@ third-party notices shipped in `@mermaid-js/core` (for example the port of
 `scripts/vendor/rhwp/` (rhwp.js, rhwp_bg.wasm) is the vendored rhwp WASM
 runtime used by `scripts/convert_hwp.py` and `scripts/render_hwpx.py` as the
 cross-platform fallback when Hancom Office is unavailable. First vendored
-(0.7.12) via jkf87/hwpx-skill; replaced with 0.9.2 from npm. The package's
+(0.7.12) via jkf87/hwpx-skill; replaced with 0.9.2, then
+0.9.3, from npm. The package's
 `notices/` folder (third-party code and font licenses for what is built into
 the WASM, starting at `notices/THIRD_PARTY_LICENSES.md`) is kept unchanged at
 `scripts/vendor/rhwp/notices/`.
