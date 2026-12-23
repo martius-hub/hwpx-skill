@@ -1613,6 +1613,16 @@ class Regression(unittest.TestCase):
                     report = render_document(doc, self.dir / f'render-{name}', expected_pages=pages, engine='rhwp')
                 self.assertEqual(report.get('pages'), pages, report.get('page_count_check'))
 
+    def test_table_intro_stays_with_table(self):
+        from make_hwpx_blocks import keep_table_intro
+        table = {'table': {'rows': [['구분', '내용']]}}
+        for text in ('아래 표는 주요 항목임', '추진 일정은 다음과 같음', '(단위: 천원)', '<표 1> 현황', '소요 예산:'):
+            self.assertTrue(keep_table_intro([text, table])[0]['keep_with_next'], text)
+        blocks = ['다음 달에 표를 만든다', table, '아래 표와 같음', '본문', table, {'text': '(단위: 원)', 'keep_with_next': False}, table]
+        self.assertEqual(keep_table_intro(blocks), blocks)
+        both = keep_table_intro(['내역은 아래와 같음', [{'text': 'x'}], '내역은 아래와 같음', {'text': [{'text': '(단위: '}, {'text': '원)'}]}, table])
+        self.assertEqual([isinstance(b, dict) and b.get('keep_with_next', False) for b in both], [False, False, True, True, False])
+
     def test_blocks_page_number_and_keep_with_next(self):
         spec = self.dir / 'pn.json'
         spec.write_text(json.dumps({'page_number': True, 'blocks': [

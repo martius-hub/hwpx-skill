@@ -414,7 +414,8 @@ written from scratch after the ideas of that project: the line-count budget afte
 from an image (`scripts/image_form.py`, after `hd measure` and `hd img overlay`) and its procedure
 (`references/image-form.md`, after the hwpx-from-image skill); the short-last-line 자간 pass in
 `scripts/typeset.py` (after rule RD14) and moving the space before a paragraph that follows a block table
-into the table's outer margin in `scripts/make_hwpx_blocks.py` (after rule W05/RD13). The heading-at-page-bottom,
+into the table's outer margin in `scripts/make_hwpx_blocks.py` (after rule W05/RD13), and keeping a line that
+introduces a table or picture on the same page as it in the same file (after rule RD08). The heading-at-page-bottom,
 table-pushed-whole (35 mm) and missing-page-number findings of `scripts/page_review.py` follow the gongmun
 profile of its pagefit. `scripts/source_check.py` (REF-n sources and D-n decisions checked between a
 plan and its source record) follows the idea of its `examples/plan-workflow`; the example files under
