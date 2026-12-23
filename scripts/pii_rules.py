@@ -82,6 +82,9 @@ def _crn(m, header=None):
 
 def _account(m, header=None):
     d = _digits(m.group("v"))
+    lead = m.string[m.start():m.start("v")]
+    if _DOC_NO.search(lead) and not _ACCOUNT_WORD.search(m.string[max(0, m.start() - 10):m.start("v")]):
+        return False                     # "국민은행 접수번호 123-45-67890"
     return 10 <= len(d) <= 16 and not _same(d) and not re.fullmatch(r"\d+(?:[ -]+0+)+", m.group("v")) \
         and not _SPACED_DATE.search(m.group("v")) \
         and not (len([g for g in re.split(r"[ -]+", m.group("v")) if re.fullmatch(r"(?:19|20)\d\d", g)]) >= 2
@@ -115,6 +118,8 @@ _PASSPORT_NO = re.compile(r"(?:여\s*권\s*번\s*호|passport\s*(?:no|number))[^
 # 여권을 말하는 글. 부서 이름("민원여권과 관리번호 AB1234567"·"여권팀")은 아니다
 _PASSPORT_WORD = re.compile(r"여\s*권(?!\s*(?:과|팀|계|민\s*원|업\s*무)(?![가-힣]))|passport", re.I)
 _ACCOUNT_WORD = re.compile(r"계\s*좌|account", re.I)
+# 은행 이름 뒤라도 계좌가 아닌 번호의 이름표(이음오피스 0.14.4 사례)
+_DOC_NO = re.compile(r"(?:문서|접수|관리|계약|주문|승인|사건|고객|제품|등록|일련|법인)\s*번\s*호[^0-9A-Za-z가-힣]*$")
 _CARD_WORD = re.compile(r"카\s*드|card", re.I)
 _BRN_WORD = re.compile(r"사\s*업\s*자")
 _DRIVER_WORD = re.compile(r"면\s*허|driver", re.I)
@@ -169,6 +174,12 @@ def _brn_spaced(m, header=None):
 
 def _driver_spaced(m, header=None):
     return _labelled(m, _DRIVER_WORD, header)
+
+
+def _account_short(m, header=None):
+    """줄임 은행 이름 뒤 번호: 연도로 시작하는 문서번호, 사업자등록번호·전화번호 꼴은 뺀다."""
+    return _account(m) and not re.match(r"(?:19|20)\d\d-|\d{3}-\d{2}-\d{5}$|0(?:2|[1-7]\d|80|50\d)-\d{3,4}-\d{4}$",
+                                       m.group("v"))
 
 
 def _account_head(m, header=None):
@@ -262,9 +273,14 @@ RULES = [
     ("passport", "여권번호(숫자)",
      re.compile(r"(?<![0-9A-Za-z@.,-])\d(?P<m>\d{8})(?![0-9A-Za-z@-])(?![.,]\d)"), _passport_digits),
     ("account", "계좌번호",
-     re.compile(r"(?:계\s*좌(?:\s*번\s*호)?|입\s*금|예\s*금\s*주|은\s*행|농협|신협|수협|우체국|새마을금고|카카오뱅크|토스뱅크)"
+     re.compile(r"(?:계\s*좌(?:\s*번\s*호)?|입\s*금|예\s*금\s*주|은\s*행|농협|신협|수협|우체국|새마을금고|"
+                r"(?:카카오|토스|케이|아이엠|(?<![A-Za-z])(?:K|iM))\s?뱅크)"
                 rf"[^\n\d]{{0,12}}(?P<v>(?P<m>\d{{2,6}}(?:(?:{_HY}| )\d{{1,8}}){{0,2}})(?:{_HY}| )\d{{1,8}})"
                 r"(?![0-9A-Za-z-])(?! {0,2}- {0,2}\d)"), _account),
+    # "신한 110-234-567890": 은행 이름을 줄여 쓴 것. 흔한 낱말이라 번호가 바로 붙고 붙임표로 이은 것만
+    ("account", "계좌번호(은행 줄임 이름)",
+     re.compile(r"(?<![가-힣])(?:국민|신한|우리|하나|기업)[\s:：|/,·()\[\]]{0,4}"
+                r"(?P<v>(?P<m>\d{2,6}-\d{2,6})-\d{2,9}(?:-\d{1,6})?)(?![0-9A-Za-z-])"), _account_short),
     ("account", "계좌번호(열 머리)",
      re.compile(r"(?<![0-9A-Za-z@.-])(?P<v>(?P<m>\d{2,6}(?:-\d{2,6}){1,2})-\d{1,8})(?![0-9A-Za-z@-])(?!\.\d)"), _account_head),
     ("account", "계좌번호(열 머리, 붙여 씀)",

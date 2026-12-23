@@ -424,3 +424,15 @@ def blank_png(width=724, height=1024):
             + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", zlib.compress(row * height, 9))
             + chunk(b"IEND", b""))
+
+
+# 항목 번호가 아니라 날짜로 시작하는 줄: "2026. 3. 2.(월)", "26. 3. 2.", "3. 2.(월)". "1. 3. 2.(월) 개학"은 1번 항목이다.
+_MONTH, _DAY = r"(?:1[0-2]|0?[1-9])", r"(?:3[01]|[12]\d|0?[1-9])"
+_DATE_LINE = re.compile(
+    rf"\s*(?:\d{{4}}\.[ \t]+{_MONTH}\."
+    rf"|(?:1[3-9]|[2-9]\d)\.[ \t]+{_MONTH}\.[ \t]+{_DAY}\."
+    rf"|{_MONTH}\.[ \t]+{_DAY}\.(?![ \t]+\d{{1,2}}\.)(?=$|[\s(~∼〜～,–-]|까지|부터))")
+
+
+def starts_with_date(text):
+    return bool(_DATE_LINE.match(text or ""))

@@ -85,7 +85,7 @@ def body_column(root):
     if page is None:
         return 150.0, float("inf")
     w, h = int(page.get("width", "0")), int(page.get("height", "0"))
-    if page.get("landscape") == "NARROWLY" and h > w:
+    if page.get("landscape") == "NARROWLY" and h > 0:      # 저장 폭이 더 커도 바꿔 읽는다(한컴과 같음)
         w = h
     m = page.find(Q("margin"))
     get = (lambda k: int(m.get(k, "0"))) if m is not None else (lambda k: 0)
