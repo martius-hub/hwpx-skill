@@ -9,7 +9,7 @@
 
 에이전트는 [`SKILL.md`](SKILL.md)를 따르고, 세부 내용은 [`references/`](references/)에 있다.
 
-현재 버전은 `0.16.0`이다(`SKILL.md` 머리말 `metadata.version` 기준). 바뀐 내용은 [`CHANGELOG.md`](CHANGELOG.md)에 적는다.
+현재 버전은 `0.17.0`이다(`SKILL.md` 머리말 `metadata.version` 기준). 바뀐 내용은 [`CHANGELOG.md`](CHANGELOG.md)에 적는다.
 
 ## 목차
 
@@ -51,7 +51,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 예시 모양 복제 | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 | 기관 서식 팩 | `pack_hwpx.py build 팩.kpack 문서1.hwpx 문서2.hwpx` → `pack_hwpx.py write 팩.kpack 내용.txt 결과.hwpx` ([예시](#예시-기관-서식-팩)) |
 | 템플릿으로 조립 | `build_hwpx.py --template gonmun2025 --output 틀.hwpx` → `map_preflight.py dump 틀.hwpx`로 `{{…}}` 키 확인 → `fill_hwpx.py`로 모두 채움 |
-| 도식 문서 | `hwpx_diagrams.py spec.json` (spec 형식은 스크립트 docstring, [diagrams.md](references/diagrams.md)) |
+| 도식 문서 | `hwpx_diagrams.py spec.json 결과.hwpx` (spec 형식은 스크립트 docstring, [diagrams.md](references/diagrams.md)) |
 | 자동 조판(새 문서만) | `typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` (짧은 끝 줄 자간 조정은 `--no-tail-spacing`으로 끔) |
 | 그림으로 받은 양식 | `image_form.py measure 양식.png` → 명세 → `make_hwpx_blocks.py` → `image_form.py overlay 양식.png 렌더.png 겹침.png` ([image-form.md](references/image-form.md)) |
 

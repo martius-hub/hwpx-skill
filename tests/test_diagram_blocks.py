@@ -46,6 +46,25 @@ class Base(unittest.TestCase):
             return z.read('Contents/section0.xml').decode('utf-8')
 
 
+class OutputArgumentTest(Base):
+    def test_output_on_command_line(self):
+        spec = self.dir / 's.json'
+        spec.write_text(json.dumps({'output': str(self.dir / 'spec.hwpx'), 'blocks': [{'type': 'para', 'text': '본문'}]},
+                                   ensure_ascii=False), encoding='utf-8')
+        for name, args in (('a.hwpx', []), ('b.hwpx', ['-o'])):
+            r = run('hwpx_diagrams.py', spec, *args, self.dir / name)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(r.stdout)['output'], str(self.dir / name))
+            self.assertTrue((self.dir / name).is_file())
+        self.assertFalse((self.dir / 'spec.hwpx').exists())        # 명령에 적은 이름이 먼저다
+        for bad in (['-o'], [self.dir / 'x.json'], ['--no-such'], ['a.hwpx', 'b.hwpx']):
+            self.assertNotEqual(run('hwpx_diagrams.py', spec, *bad).returncode, 0, bad)
+        spec.write_text(json.dumps({'blocks': []}), encoding='utf-8')
+        r = run('hwpx_diagrams.py', spec)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn('output', r.stderr)
+
+
 class BlockKeysTest(Base):
     def test_unknown_key_stops_without_a_file(self):
         result, out = self.make([{'type': 'para', 'text': '본문'}, {**CYCLE, '오타키': 1, 'sise': 40}])
