@@ -88,7 +88,7 @@ from html.parser import HTMLParser
 import os
 
 import gov_parts
-from hwpx_common import NS_DECL, PACKAGE_STUBS, XML_DECL, doc_info_from, esc, starts_with_date, t_xml, write_package
+from hwpx_common import DATE_TILDE, NS_DECL, PACKAGE_STUBS, XML_DECL, doc_info_from, esc, starts_with_date, t_xml, write_package
 
 LANGS = ["HANGUL", "LATIN", "HANJA", "JAPANESE", "OTHER", "SYMBOL", "USER"]
 LANG_ATTRS = ["hangul", "latin", "hanja", "japanese", "other", "symbol", "user"]
@@ -136,9 +136,6 @@ def md_unmark(text):
     return re.sub(r"^\\([(\-*+>#|])", r"\1", text)
 
 
-# 날짜·시각 사이 물결표: 공문 표기(2026. 3. 2.∼3. 6., 09:00∼18:00)로. gonmun_lint.py --fix 와 같은 규칙
-DATE_TILDE = re.compile(r"(\d\.|\d:\d\d|\([월화수목금토일]\))([ \t]*[~～∼][ \t]*)"
-                        r"(?=\d{1,4}\.\s*\d|\d{1,2}:\d{2}|['’]\d{2}\.)")
 # 숫자 칸: 금액·수량·비율(단위가 붙어도). 이런 칸만 있는 열은 오른쪽 정렬
 NUMERIC_CELL = re.compile(r"[-+△▲▽▼]?\s*[₩$]?\s*\d[\d,]*(?:\.\d+)?\s*"
                           r"(?:%|%p|원|천원|만원|백만원|억원|명|개|건|권|회|대|곳|점|일|개월|시간|분|kg|km|m|㎡|㎞)?")

@@ -859,7 +859,7 @@ class Regression(unittest.TestCase):
         report = json.loads(self.run_ok('qa_hwpx.py', doc, '--official'))
         self.assertTrue(report['ok'])
         self.assertEqual([e['name'] for e in report['required']], ['verify', 'check'])
-        self.assertEqual([e['name'] for e in report['advisory']], ['residue', 'official'])
+        self.assertEqual([e['name'] for e in report['advisory']], ['residue', 'official', 'budget'])
         self.assertEqual(report['placeholders'], ['담당: ○○○'])
         result = run('qa_hwpx.py', doc, '--origin', other)   # 표가 없는 문서와 비교하면 구조가 다르다
         self.assertEqual(result.returncode, 1, result.stderr)

@@ -72,7 +72,7 @@ import re
 import sys
 
 import doc_lines
-from hwpx_common import utf8_stdio
+from hwpx_common import DATE_TILDE, utf8_stdio
 
 _RULES = []
 
@@ -479,8 +479,6 @@ def doc_info_findings(hwpx_path):
 _YY_DATE = re.compile(r"(?<![\d\w])['’](\d{2})\.\s*(\d{1,2})\.\s*(\d{1,2})(\.?)")
 _YY_MONTH = re.compile(r"(?<![\d\w])['’](\d{2})\.\s*(\d{1,2})\s*월")
 _FULL_DATE = re.compile(r"(?<![\d.])((?:19|20)\d{2})\.\s*(\d{1,2})\.\s*(\d{1,2})(\.?)(?!\.?\d)")
-_DATE_TILDE = re.compile(r"(\d\.|\d:\d\d|\([월화수목금토일]\))([ \t]*[~～∼][ \t]*)"
-                         r"(?=\d{1,4}\.\s*\d|\d{1,2}:\d{2}|['’]\d{2}\.)")
 
 
 def _century(yy):
@@ -518,7 +516,7 @@ def fix_dates(text):
         + _end_dot(text, m.end(), m.group(4)), not_schedule_year)
     sub(_FULL_DATE, lambda m: f"{m.group(1)}. {int(m.group(2))}. {int(m.group(3))}"
         + _end_dot(text, m.end(), m.group(4)), not_law_history)
-    sub(_DATE_TILDE, lambda m: m.group(1) + "∼")
+    sub(DATE_TILDE, lambda m: m.group(1) + "∼")
     return text, fixes
 
 

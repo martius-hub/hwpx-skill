@@ -42,7 +42,8 @@ python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--let
 
 - `--origin`: 서식·표 구조가 원본과 같은지(필수), 남은 필수 칸·서명·날인 칸(`form`, `form_review.py`), 길어진 글로 늘어난 줄·쪽(`drift`, `drift_check.py`)
 - `--official`: 공문 표기·요일·금액 한글 병기·맞춤법(`gonmun_lint.py`). `--letter`는 시행문 전용 규칙까지
-- `--review`: 구조·수치·개인정보·예산 식과 표 합계, 표 병합 과다·빈 줄 연속·한컴 전용 글꼴·제목 줄 반복 누락·본문보다 높은 글자처럼 취급 표(`inline_table_too_tall`, `layout_lint.py`)
+- `--official`·`--review`·`--writing` 공통: 예산 식·표 합계(`budget`, `budget_lint.py`). 하나라도 주면 한 번 돈다
+- `--review`: 구조·수치·개인정보, 표 병합 과다·빈 줄 연속·한컴 전용 글꼴·제목 줄 반복 누락·본문보다 높은 글자처럼 취급 표(`inline_table_too_tall`, `layout_lint.py`)
 - `--ai-friendly`: 행정안전부 「인공지능(AI) 친화적 문서 작성」 원칙으로 본 보고서·계획서([AI 친화 보고서](#ai-친화-보고서-행정안전부-2026-8))
 - `--writing`: 보고서·계획서의 AI 문체 상투어와 왜→무엇→어떻게 구성([보고서 검수](#보고서-검수-윤문구성예산수치)). 새로 쓴 보고서·계획서는 이 error를 고쳐서 전달한다
 - `--render D`: 쪽별 그림과 모든 쪽을 한 장에 모은 `D/pages-grid.png`(먼저 이 한 장으로 훑는다). `page_review.findings`의 `table_overflow`(표가 본문 아래로 넘쳐 행이 잘림)·`table_pushed_whole`은 `table_flow_hwpx.py`로 고친다. `--highlight 홍길동`은 넣은 값을 형광펜으로 칠한다(`highlights.missing`이 비어야 한다). `--no-png`는 빠른 중간 확인

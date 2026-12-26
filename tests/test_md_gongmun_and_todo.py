@@ -10,6 +10,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 from make_hwpx_blocks import markdown_to_spec  # noqa: E402
+from gonmun_lint import fix_dates  # noqa: E402
 import qa_hwpx  # noqa: E402
 
 PLAN = """# 2027년 독서교육 계획
@@ -69,6 +70,17 @@ class MarkdownGongmun(unittest.TestCase):
         self.assertIn('09:00∼09:10', self.find('- 시간')['text'])
         self.assertEqual(markdown_to_spec('범위 A ~ B')['blocks'][0], '범위 A ~ B')   # 날짜·시각이 아니면 그대로
 
+    def test_tilde_before_single_month_or_day(self):
+        cases = {'2027. 4.~11.': '2027. 4.∼11.', '2027. 4. ~ 11.': '2027. 4.∼11.', '2027. 4. 1.~5.': '2027. 4. 1.∼5.',
+                 '2027. 4. 1.(목)~5.(월)': '2027. 4. 1.(목)∼5.(월)', '2027. 11.~2028. 2.': '2027. 11.∼2028. 2.',
+                 # 연도가 없으면 항목 번호·수 범위일 수 있어 그대로
+                 '1.~3. 항목': '1.~3. 항목', '4.~11.': '4.~11.'}
+        for src, want in cases.items():
+            self.assertEqual(markdown_to_spec(f'가 {src}')['blocks'][0], f'가 {want}', src)
+            self.assertEqual(fix_dates(src)[0], want, src)
+        table = markdown_to_spec('| 시기 |\n|---|\n| 2027. 4.~11. |')['blocks'][0]['table']
+        self.assertIn('2027. 4.∼11.', json.dumps(table, ensure_ascii=False))
+
     def test_numeric_columns_right_aligned(self):
         tables = [b['table'] for b in self.blocks if isinstance(b, dict) and 'table' in b]
         # 학년(합계 글자) 왼쪽, 권수(20명 단위)·예산 오른쪽, 비고는 :--- 로 직접 왼쪽
@@ -100,6 +112,16 @@ class QaTodoHoles(unittest.TestCase):
         self.assertIn('S0.T1.R1.C0', addrs)                         # 표 칸 ○○ 는 칸마다
         self.assertIn('S0.T1.R1.C1', addrs)
         self.assertTrue(any(h['block'] == 'para' and '독서량' in h['text'] for h in rep['holes']))
+
+    def test_budget_total_checked_by_any_review_option(self):
+        with tempfile.TemporaryDirectory() as d:
+            md, out = Path(d) / 'plan.md', Path(d) / 'plan.hwpx'
+            md.write_text(PLAN, encoding='utf-8')
+            self.assertEqual(run('make_hwpx_blocks.py', md, out).returncode, 0)
+            for opts in (['--writing'], ['--official'], ['--official', '--review', '--writing']):
+                rep = json.loads(run('qa_hwpx.py', out, *opts).stdout)
+                self.assertEqual([a['name'] for a in rep['advisory']].count('budget'), 1, opts)
+                self.assertIn('BUDGET_TOTAL_MISMATCH', [t['rule'] for t in rep['todo']], opts)
 
     def test_collect_todo_sources(self):
         advisory = [
