@@ -52,6 +52,13 @@ class RoutingEval(unittest.TestCase):
         for page, ok in (('out/page-1.png', True), ('r.hwpx', False)):
             unknown, _ = run_routing.bad_calls([f'python3 scripts/image_form.py overlay a.png {page} o.png'])
             self.assertEqual(not unknown, ok, page)
+        for name, ok in (('minutes', True), ('meeting-minutes', False)):
+            unknown, _ = run_routing.bad_calls([f'python3 scripts/make_hwpx_blocks.py examples/forms/{name}.json r.hwpx'])
+            self.assertEqual(not unknown, ok, name)
+        copied = ['cp examples/forms/minutes.json examples/forms/mine.json',
+                  'python3 scripts/make_hwpx_blocks.py examples/forms/mine.json r.hwpx']
+        self.assertEqual(run_routing.bad_calls(copied), ([], []))
+        self.assertEqual(run_routing.bad_calls(['python3 scripts/qa_hwpx.py "$(ls -t *.hwpx | head -1)" --review']), ([], []))
         same = score('18', 'python3 scripts/redact_hwpx.py a.hwpx a.hwpx --dry-run')
         self.assertEqual((same['options'], same['avoid']), (1, 0))
         flow = ('python3 scripts/hwpx_diagrams.py s.json r.hwpx', 'python3 scripts/qa_hwpx.py r.hwpx --render out/')
