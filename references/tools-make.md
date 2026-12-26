@@ -95,6 +95,6 @@ python3 scripts/build_hwpx.py --template minutes --output 회의록.hwpx  # 템�
 사진·스캔 양식을 재고(`measure`: 선·격자·열 너비·행 높이·여백·글 띠를 mm로), 만든 문서의 렌더와 겹쳐(`overlay`: 빨강 원본만, 파랑 만든 것만, 격자 어긋남 mm) 고친다. Pillow 필요. 절차·확인 목록·고칠 때의 원칙은 [그림 양식 재현](image-form.md).
 
 ```bash
-python3 scripts/image_form.py measure 양식.png [--page-mm 210] [--json]
-python3 scripts/image_form.py overlay 양식.png out/page-1.png 겹침.png [--side 나란히.png] [--json]
+python3 scripts/image_form.py measure 양식.png [-o 측정.json] [--page-mm 210] [--json]
+python3 scripts/image_form.py overlay 양식.png out/page-1.png 겹침.png [--side 나란히.png] [--json]     # 겹침.png 는 -o 로 주어도 된다
 ```

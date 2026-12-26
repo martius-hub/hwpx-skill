@@ -197,6 +197,12 @@ class TableFlow(Base):
         self.assertEqual(run('table_flow_hwpx.py', self.inline, self.dir / 'x.hwpx', '--tables', 'S0.T9').returncode, 2)
         self.assertFalse((self.dir / 'x.hwpx').exists())
         self.assertEqual(run('table_flow_hwpx.py', self.inline, self.inline, '--long').returncode, 1)
+        by_option = self.dir / 'by-option.hwpx'
+        r = run('table_flow_hwpx.py', self.inline, '--long', '-o', by_option)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(json.loads(r.stdout)['saved'] and by_option.is_file())
+        for bad in (['-o'], ['x.hwpx', '-o', 'y.hwpx'], ['-o', self.inline], ['-x', 'y.hwpx']):
+            self.assertEqual(run('table_flow_hwpx.py', self.inline, '--long', *bad).returncode, 1, bad)
         dry = json.loads(run('table_flow_hwpx.py', self.inline, '--long', '--dry-run').stdout)
         self.assertFalse(dry['saved'])
         self.assertEqual(len(dry['changed']), 2)

@@ -49,6 +49,9 @@ class RoutingEval(unittest.TestCase):
         # 없는 옵션, 원본 덮어쓰기, 말하지 않은 담당 띠
         self.assertEqual(score('19', 'python3 scripts/export_md.py a.hwpx -o a.md')['score'], 3)
         self.assertEqual(score('19', 'python3 scripts/export_md.py a.hwpx -o a.md --no-such')['options'], 0)
+        for page, ok in (('out/page-1.png', True), ('r.hwpx', False)):
+            unknown, _ = run_routing.bad_calls([f'python3 scripts/image_form.py overlay a.png {page} o.png'])
+            self.assertEqual(not unknown, ok, page)
         same = score('18', 'python3 scripts/redact_hwpx.py a.hwpx a.hwpx --dry-run')
         self.assertEqual((same['options'], same['avoid']), (1, 0))
         flow = ('python3 scripts/hwpx_diagrams.py s.json r.hwpx', 'python3 scripts/qa_hwpx.py r.hwpx --render out/')

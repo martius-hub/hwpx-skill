@@ -2,7 +2,7 @@
 name: hwpx
 description: 한컴 한글 .hwpx 문서를 만들고(공문·보고서·계획서·가정통신문·회의록, Markdown 원고나 PDF·DOCX·XLSX 원본에서), 받은 한글 양식의 빈칸·표 칸·누름틀을 서식 그대로 채우고(명단으로 여러 부), 구형 .hwp를 HWPX로 바꾸고, 공문 표기·예산 합계·개인정보를 점검해 쪽 그림으로 검증한다. "한글로 만들어 줘", hwp·hwpx, 기안문·가정통신문·계획서·보고서·회의록·보도자료, 이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서 같은 서식, 한글 양식 채우기, 한글 문서 점검·개인정보 가리기, SWOT·조직도·로드맵·흐름도·그래프가 든 한글 문서 요청에 사용. 결과는 늘 .hwpx다. Word(.docx)나 PDF 결과물만 원하면 쓰지 않는다.
 metadata:
-  version: "0.17.0"
+  version: "0.18.0"
 ---
 
 # 한글(HWPX) 문서 만들기
@@ -43,7 +43,7 @@ metadata:
 | SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json 결과.hwpx`([도식 명세](references/diagrams.md)) | 출력 `lint` + `qa --render out/` |
 | 갈라지는 흐름도·담당별(스윔레인) 절차도·어골도를 **명시적으로** 요청 | `hwpx_diagrams.py`의 `{"type": "mermaid", "source": [...]}`(담당 띠 `"lanes": true`, 어골도 `ishikawa` 원문, [Mermaid](references/diagrams.md#mermaid-흐름도)). Markdown 원고면 ` ```mermaid ` 펜스 | 출력 `mermaid` 경고 + `qa --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx --show` → `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa` |
-| 양식을 사진·스캔 그림으로만 받고 "이 양식 그대로" | `image_form.py measure` → `make_hwpx_blocks.py` → `image_form.py overlay`([그림 양식](references/image-form.md)) | `max_offset_mm` 0.5 이하 + `qa --render out/` |
+| 양식을 사진·스캔 그림으로만 받고 "이 양식 그대로" | `image_form.py measure 양식.png` → `make_hwpx_blocks.py` → `qa --render out/` → `image_form.py overlay 양식.png out/page-1.png 겹침.png`(둘 다 그림. `.hwpx`를 넣지 않는다, [그림 양식](references/image-form.md)) | `max_offset_mm` 0.5 이하 + `qa --render out/` |
 | "우리 기관 문서는 늘 이 모양"(같은 기관 문서 여러 편) | `pack_hwpx.py build 팩.kpack 문서들.hwpx` → `pack_hwpx.py write 팩.kpack 내용.txt 결과.hwpx` | `qa` |
 
 **받은 양식·문서 고치기** ([채우기 상세](references/fill.md), [편집 상세](references/tools-edit.md))

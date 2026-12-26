@@ -10,6 +10,7 @@ typeset.py 도 긴 표를 흐름 표로 바꾸지만 새로 만든 문서(--new-
   python3 table_flow_hwpx.py 문서.hwpx 결과.hwpx --tables S0.T6,S0.T72  # 고른 표만
   python3 table_flow_hwpx.py 문서.hwpx 결과.hwpx --long [--min-ratio 0.5] # 본문 높이의 50% 이상인 표 모두
   python3 table_flow_hwpx.py 문서.hwpx 결과.hwpx --long --dry-run       # 무엇을 바꿀지만 보기
+  결과 파일은 -o 결과.hwpx 로 주어도 된다.
 
 바꾸는 값(make_hwpx_blocks.py 의 흐름 표와 같다):
   hp:pos       treatAsChar="0" flowWithText="1" horzRelTo="COLUMN" vertRelTo="PARA" allowOverlap="0"
@@ -139,10 +140,16 @@ def to_flow(tbl, holder, header_n):
 
 def parse(argv):
     opts = {"tables": [], "long": False, "ratio": DEFAULT_RATIO, "dry": False, "list": False, "header_rows": 0}
-    files = []
+    files, given = [], None
     it = iter(argv)
     for a in it:
-        if a in ("--tables", "--min-ratio", "--header-rows"):
+        if a == "-o":
+            if given is not None:
+                sys.exit("-o 는 한 번만 씁니다.")
+            given = next(it, None)
+            if given is None:
+                sys.exit("-o 뒤에 결과 파일 이름이 필요합니다.")
+        elif a in ("--tables", "--min-ratio", "--header-rows"):
             v = next(it, None)
             if v is None:
                 sys.exit(f"{a} 뒤에 값이 필요합니다.")
@@ -158,10 +165,14 @@ def parse(argv):
             opts["dry"] = True
         elif a == "--list":
             opts["list"] = True
-        elif a.startswith("--"):
+        elif a.startswith("-"):
             sys.exit(f"알 수 없는 옵션: {a}\n\n{USAGE}")
         else:
             files.append(a)
+    if given is not None:
+        if len(files) != 1:
+            sys.exit("-o 를 쓰면 원본 파일 하나만 함께 줍니다. 예: table_flow_hwpx.py 문서.hwpx --long -o 결과.hwpx")
+        files.append(given)
     return files, opts
 
 

@@ -2,10 +2,10 @@
 """image_form.py - 사진·스캔으로 받은 양식을 .hwpx 로 다시 만들 때 쓰는 잣대와 겹쳐 보기 (Pillow 필요).
 
 사용:
-  python3 image_form.py measure 양식.png [--page-mm 210] [--json]
-  python3 image_form.py overlay 양식.png 렌더.png 겹침.png [--side 나란히.png] [--page-mm 210] [--json]
+  python3 image_form.py measure 양식.png [-o 측정.json] [--page-mm 210] [--json]
+  python3 image_form.py overlay 양식.png 렌더.png 겹침.png(또는 -o 겹침.png) [--side 나란히.png] [--page-mm 210] [--json]
 
-measure  그림 속 선과 글 띠를 mm 로 잰다.
+measure  그림 속 선과 글 띠를 mm 로 잰다. -o 를 주면 결과를 JSON 파일로 저장하고 저장한 곳만 알린다(--json 이면 화면에도).
   lines_h / lines_v  가로·세로 선분: 위치, 시작·끝, 굵기(mm). 글자 획을 선으로 보지 않게 --min-mm(기본 8)보다
                      짧은 선분은 버린다.
   grid_x / grid_y    선이 지나는 서로 다른 x·y 자리(0.8mm 안은 하나로). cols_mm / rows_mm 은 그 차이 =
@@ -23,6 +23,7 @@ overlay  원본 그림과 만든 문서의 렌더 그림(render_hwpx.py 의 page
 """
 import argparse
 import json
+import os
 import re
 import sys
 
@@ -213,21 +214,41 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     m = sub.add_parser("measure")
     m.add_argument("image")
+    m.add_argument("-o", dest="out")
     m.add_argument("--page-mm", type=float, default=210.0)
     m.add_argument("--min-mm", type=float, default=8.0)
     m.add_argument("--json", action="store_true")
     o = sub.add_parser("overlay")
     o.add_argument("target")
     o.add_argument("render")
-    o.add_argument("output")
+    o.add_argument("output", nargs="?")
+    o.add_argument("-o", dest="out")
     o.add_argument("--side")
     o.add_argument("--page-mm", type=float, default=210.0)
     o.add_argument("--json", action="store_true")
     a = ap.parse_args()
     if a.cmd == "measure":
-        _print(measure(a.image, a.page_mm, a.min_mm), a.json)
+        if a.out and not a.out.lower().endswith(".json"):
+            ap.error(f"measure 의 -o 는 측정값을 담을 .json 파일입니다: {a.out}")
+        report = measure(a.image, a.page_mm, a.min_mm)
+        if a.out:
+            with open(a.out, "w", encoding="utf-8") as f:
+                json.dump(report, f, ensure_ascii=False, indent=2)
+        if a.json or not a.out:
+            _print(report, a.json)
+        else:
+            print(f"저장했습니다: {a.out}")
         return 0
-    report = overlay(a.target, a.render, a.output, a.side, a.page_mm)
+    if (a.output is None) == (a.out is None):
+        ap.error("overlay 의 결과 그림은 겹침.png 나 -o 겹침.png 가운데 하나로 줍니다.")
+    out = a.output or a.out
+    for name in (a.target, a.render, out):
+        if name.lower().endswith((".hwpx", ".hwp", ".json")):
+            ap.error(f"overlay 는 그림끼리 겹칩니다: {name}. 문서는 qa_hwpx.py 결과.hwpx --render out/ 으로 그린 "
+                     "out/page-1.png 를 주세요(overlay 양식.png out/page-1.png 겹침.png).")
+    if os.path.realpath(out) in (os.path.realpath(a.target), os.path.realpath(a.render)):
+        ap.error("입력 그림은 덮어쓰지 않습니다. 다른 결과 파일 이름을 주세요.")
+    report = overlay(a.target, a.render, out, a.side, a.page_mm)
     _print(report, a.json)
     return 0 if report["ok"] else 1
 

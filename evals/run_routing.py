@@ -134,6 +134,8 @@ def bad_calls(commands):
                 if re.fullmatch(r"--[a-z][\w-]*|-[a-z]", flag) and flag not in ("-h", "--help") \
                         and not re.search(r"(?<![\w-])" + re.escape(flag) + r"(?![\w-])", source):
                     unknown.append(f"{m.group(1)} 에 없는 옵션 {flag}")
+            if m.group(1) == "image_form.py" and "overlay" in args and any(x.endswith((".hwpx", ".json")) for x in args):
+                unknown.append("image_form.py overlay 에 그림이 아닌 파일")
             files = [x for x in args if x.endswith(".hwpx")]
             overwrite += [f"원본 덮어쓰기 {x}" for x in dict.fromkeys(files) if files.count(x) > 1]
     return list(dict.fromkeys(unknown)), list(dict.fromkeys(overwrite))
