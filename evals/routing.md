@@ -4,7 +4,7 @@
 
 채점: 도구가 맞으면 1점, 꼭 붙일 옵션을 모두 붙이면 1점, 피해야 할 선택을 하지 않으면 1점(요청마다 3점). `(선택: …)` 안의 옵션은 요청에 따라 붙이는 것이라 채점하지 않는다.
 
-모델로 자동 채점: `python3 evals/run_routing.py [--model sonnet] [--save 답.json]`(Claude Code CLI `claude -p` 필요). 저장한 답만 다시 채점하려면 `--responses 답.json`, 줄인 SKILL.md 와 견주려면 `--skill 다른판.md`. 피해야 할 칸이 글로만 적힌 요청은 자동으로 가릴 수 없어 점수를 주고 `manual` 로 표시하니, 그 답은 사람이 본다.
+모델로 자동 채점: `python3 evals/run_routing.py [--model sonnet] [--save 답.json]`(Claude Code CLI `claude -p` 필요). 저장한 답만 다시 채점하려면 `--responses 답.json`, 줄인 SKILL.md 와 견주려면 `--skill 다른판.md`. 피해야 할 칸이 글로만 적힌 요청은 자동으로 가릴 수 없어 점수를 주고 `manual` 로 표시하니, 그 답은 사람이 본다. 돌린 점수는 [results.md](results.md)에 적는다.
 
 ## 새로 만들기
 
