@@ -21,7 +21,8 @@
   --letter    --official 과 함께: 시행문(기안문) 전용 규칙도 본다(hwpx_check official --letter).
               --review 도 주면 별도 항목(official-letter) 없이 review 항목의 official 점검이 --letter 로 돈다
   --review    hwpx_check.py 구조·수치·개인정보·공문 표기 점검(lxml 필요),
-              budget_lint.py 산출근거 식·표 합계 재계산, number_lint.py 본문 수치 ↔ 표 수치 대조
+              number_lint.py 본문 수치 ↔ 표 수치 대조
+  --official·--review·--writing 가운데 하나라도 주면 budget_lint.py 산출근거 식·표 합계 재계산도 한 번 돈다(budget 항목)
   --ai-friendly  layout_lint.py --ai-friendly: 행정안전부 「인공지능(AI) 친화적 문서 작성」 핵심 원칙(2026. 8.)에
               맞춰 보고서의 표 안의 표·표 제목·제목 꾸미기 표·기간 줄임말을 본다(보고서·계획서용).
               결과의 advisory 항목 이름은 ai-friendly
@@ -271,7 +272,9 @@ def main():
     if o["review"]:
         letter = ["--letter"] if o["official"] and o["letter"] else []
         advisory.append(run_tool("review", "hwpx_check.py", path, *letter))
+    if o["review"] or o["writing"] or o["official"]:     # 합계가 틀린 문서가 나가지 않게 어느 점검에서든 한 번
         advisory.append(run_tool("budget", "budget_lint.py", path, "--json"))
+    if o["review"]:
         advisory.append(run_tool("numbers", "number_lint.py", path, "--json"))
     if o["ai_friendly"]:
         advisory.append(run_tool("ai-friendly", "layout_lint.py", path, "--ai-friendly", "--json"))

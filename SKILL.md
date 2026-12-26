@@ -2,7 +2,7 @@
 name: hwpx
 description: 한컴 한글 .hwpx 문서를 만들고(공문·보고서·계획서·가정통신문·회의록, Markdown 원고나 PDF·DOCX·XLSX 원본에서), 받은 한글 양식의 빈칸·표 칸·누름틀을 서식 그대로 채우고(명단으로 여러 부), 구형 .hwp를 HWPX로 바꾸고, 공문 표기·예산 합계·개인정보를 점검해 쪽 그림으로 검증한다. "한글로 만들어 줘", hwp·hwpx, 기안문·가정통신문·계획서·보고서·회의록·보도자료, 이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서 같은 서식, 한글 양식 채우기, 한글 문서 점검·개인정보 가리기, SWOT·조직도·로드맵·흐름도·그래프가 든 한글 문서 요청에 사용. 결과는 늘 .hwpx다. Word(.docx)나 PDF 결과물만 원하면 쓰지 않는다.
 metadata:
-  version: "0.15.1"
+  version: "0.16.0"
 ---
 
 # 한글(HWPX) 문서 만들기
@@ -116,7 +116,7 @@ python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official] [--re
 - 남은 `○○`는 `holes`(주소 포함)로 채울 곳 목록을 만든다. 설명 없는 그림은 `alt_text`(실패 아님).
 - 옵션 고르기([옵션 상세](references/tools-check.md#통합-검증-scriptsqa_hwpxpy)):
   - 양식을 채웠으면 `--origin 양식.hwpx`(서식·표 구조 비교, 남은 필수 칸)
-  - 공문이면 `--official`, 받은 문서 점검이면 `--review`, 새로 쓴 보고서·계획서면 `--writing`
+  - 공문이면 `--official`, 받은 문서 점검이면 `--review`, 새로 쓴 보고서·계획서면 `--writing`(셋 다 예산 합계를 함께 본다)
   - 표·도식이 있거나 쪽 수가 중요하면 `--render out/`로 `out/pages-grid.png`를 직접 본다(rhwp 근사치, 최종 확인은 한컴). 채운 값 자리 확인은 `--highlight 홍길동`
   - 작년 문서를 복제했으면 `--forbid 2025년 --forbid 김전임`
 - XML을 직접 고쳤거나 python-hwpx로 만든 파일은 `fix_namespaces.py`, `finalize_hwpx.py --strip-linesegarray`를 먼저 거친다.
