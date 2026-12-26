@@ -13,7 +13,7 @@
 ## 2. 재기
 
 ```bash
-python3 scripts/image_form.py measure 양식.png [--page-mm 210] [--json]
+python3 scripts/image_form.py measure 양식.png [-o 측정.json] [--page-mm 210] [--json]
 ```
 
 - `grid_x`·`grid_y`: 선이 지나는 x·y 자리(mm). `cols_mm`·`rows_mm`은 그 차이, 곧 표의 열 너비와 행 높이다. 글자 획이 이어져 생긴 짧은 조각은 버리고, 30mm 이상이거나 두 끝이 직각 선에 닿는 선분만 쓴다.

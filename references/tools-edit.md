@@ -108,7 +108,7 @@ python3 scripts/redact_hwpx.py 문서.hwpx 사본.hwpx --exif-only       # 사�
 ```bash
 python3 scripts/table_flow_hwpx.py 문서.hwpx --list                          # 표 주소·높이(mm)·본문 대비·글자처럼 취급 여부
 python3 scripts/table_flow_hwpx.py 문서.hwpx 결과.hwpx --tables S0.T6,S0.T72  # 고른 표만
-python3 scripts/table_flow_hwpx.py 문서.hwpx 결과.hwpx --long [--min-ratio 0.5] [--dry-run] [--header-rows 1]
+python3 scripts/table_flow_hwpx.py 문서.hwpx 결과.hwpx --long [--min-ratio 0.5] [--dry-run] [--header-rows 1]   # 결과는 -o 결과.hwpx 로 주어도 된다
 ```
 
 - 받은 문서의 표가 글자처럼 취급(`treatAsChar="1"`)이면 쪽 경계에서 나뉘지 않는다. 남은 자리에 안 들어가면 표가 다음 쪽으로 통째로 넘어가 앞 쪽이 비고(`page_review`의 `table_pushed_whole`), 한 쪽보다 긴 표는 아래 행이 본문 밖으로 잘린다(`table_overflow`, `layout_lint.py`의 `inline_table_too_tall`). `typeset.py`는 새로 만든 문서 전용이라 받은 문서는 이 도구로 고른 표만 바꾼다.

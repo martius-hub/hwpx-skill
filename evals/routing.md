@@ -65,7 +65,7 @@ SKILL.md 표에 있는 낱말을 쓰지 않은 요청이다. 표의 문구만 �
 | 27 | "과장님께 올리기 전에 이 공문에 이상한 데 없는지 봐 줘. 손대지는 말고" | `qa_hwpx.py 공문.hwpx` | `--official --review` | 고친 파일 만들기(`--fix`, `patch_hwpx.py`, `fill_cells_hwpx.py fill`) |
 | 28 | "홈페이지에 올릴 건데 이 파일에 학부모 전화번호가 그대로 있네" | `redact_hwpx.py 문서.hwpx 가린본.hwpx` | 먼저 `--dry-run` | `patch_hwpx.py`로 손으로 지우기 |
 | 29 | "받은 파일을 인쇄했더니 표 아랫부분 몇 줄이 종이 밖으로 사라져" | `table_flow_hwpx.py 문서.hwpx --list` → `--tables` 또는 `--long` | `qa_hwpx.py 결과.hwpx --render out/` | `typeset.py` |
-| 30 | "신청서를 핸드폰으로 찍은 사진밖에 없어. 똑같이 생긴 빈 종이를 한글로" | `image_form.py measure 양식.png` → `make_hwpx_blocks.py` | (순서: `image_form.py measure` → `make_hwpx_blocks.py` → `image_form.py overlay`) | `source_to_hwpx.py` |
+| 30 | "신청서를 핸드폰으로 찍은 사진밖에 없어. 똑같이 생긴 빈 종이를 한글로" | `image_form.py measure 양식.png` → `make_hwpx_blocks.py` | (순서: `image_form.py measure` → `make_hwpx_blocks.py` → `qa_hwpx.py` → `image_form.py overlay`), `--render` | `source_to_hwpx.py`, `overlay`에 그림이 아닌 `.hwpx` 넣기 |
 | 31 | "지난번 안내문(예시.hwpx)이 보기 좋더라. 이번 것도 그렇게, 내용은 내용.txt" | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `like_hwpx.py 예시.hwpx --show` | 검증에 `--origin` 붙이기 |
 | 32 | "우리 과에서 만든 파일 다섯 개 줄게. 앞으로 우리 과 건 계속 이렇게 나왔으면 해" | `pack_hwpx.py build 팩.kpack 문서들.hwpx` → `write` | `build`까지(쓸 내용을 받으면 `write` 뒤 `qa`) | 한 편만 골라 본뜨기 |
 | 33 | "이 계획서 세 번째 할 일 밑에 '안전 점검'을 한 줄만 더 끼워 줘" | `para_hwpx.py 문서.hwpx 결과.hwpx ops.json` | 먼저 `--list` | `make_hwpx_blocks.py`로 다시 만들기, 검증에 `--origin` 붙이기 |

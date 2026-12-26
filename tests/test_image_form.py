@@ -80,6 +80,28 @@ class ImageForm(unittest.TestCase):
             px = o.getpixel((int(100 * PX), int(ROWS[1] * PX)))
             self.assertEqual(px, (255, 0, 0))
 
+    def test_output_option(self):
+        page(self.dir / 't.png')
+        page(self.dir / 'r.png')
+
+        def cli(*args):
+            return subprocess.run([sys.executable, str(SCRIPTS / 'image_form.py'), *map(str, args)],
+                                  capture_output=True, encoding='utf-8')
+        t, r, o = (self.dir / n for n in ('t.png', 'r.png', 'o.png'))
+        saved = cli('measure', t, '-o', self.dir / 'm.json')
+        self.assertEqual(saved.returncode, 0, saved.stderr)
+        self.assertEqual(len(json.loads((self.dir / 'm.json').read_text(encoding='utf-8'))['grid_x']), 4)
+        self.assertEqual(cli('measure', t, '-o', self.dir / 'm.hwpx').returncode, 2)
+        self.assertEqual(cli('overlay', t, r, '-o', o).returncode, 0)
+        self.assertTrue(o.is_file())
+        before = t.read_bytes()
+        for bad in ([t, r], [t, r, o, '-o', o], [t, r, '-o', t]):       # 결과 없음, 두 번, 원본 덮어쓰기
+            self.assertEqual(cli('overlay', *bad).returncode, 2, bad)
+        self.assertEqual(t.read_bytes(), before)
+        doc = cli('overlay', t, self.dir / 'a.hwpx', '-o', o)
+        self.assertEqual(doc.returncode, 2)
+        self.assertIn('--render', doc.stderr)
+
 
 if __name__ == '__main__':
     unittest.main()
