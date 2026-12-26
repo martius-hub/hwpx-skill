@@ -34,6 +34,33 @@ class RoutingEval(unittest.TestCase):
         # 이름의 일부만 같은 스크립트는 맞은 것으로 치지 않는다
         self.assertEqual(run_routing.score(self.cases['12'], 'batch_fill_hwpx.py --origin qa_hwpx.py')['tool'], 0)
 
+    def test_mistakes_seen_in_real_answers(self):
+        def score(cid, *commands, notes=''):
+            return run_routing.score(self.cases[cid], json.dumps({'commands': commands, 'notes': notes}, ensure_ascii=False))
+        seal = 'python3 scripts/seal_hwpx.py a.hwpx b.hwpx d.png'
+        self.assertEqual(score('14', seal, 'python3 scripts/qa_hwpx.py b.hwpx --origin a.hwpx --render out/')['avoid'], 0)
+        ok = score('14', seal, 'python3 scripts/qa_hwpx.py b.hwpx --render out/', notes='--origin 은 붙이지 않음')
+        self.assertEqual(ok['score'], 3)                          # notes 의 설명은 쓴 것으로 치지 않는다
+        convert, qa = 'python3 scripts/convert_hwp.py a.hwp', 'python3 scripts/qa_hwpx.py a.hwpx'
+        fill = 'python3 scripts/fill_cells_hwpx.py fill a.hwpx b.hwpx m.json'
+        inspect = 'python3 scripts/fill_cells_hwpx.py inspect a.hwpx'
+        self.assertEqual(score('13', convert, inspect, qa, fill)['score'], 3)
+        self.assertEqual(score('13', convert, inspect, fill, qa)['options'], 0)
+        # 없는 옵션, 원본 덮어쓰기, 말하지 않은 담당 띠
+        self.assertEqual(score('19', 'python3 scripts/export_md.py a.hwpx -o a.md')['score'], 3)
+        self.assertEqual(score('19', 'python3 scripts/export_md.py a.hwpx -o a.md --no-such')['options'], 0)
+        same = score('18', 'python3 scripts/redact_hwpx.py a.hwpx a.hwpx --dry-run')
+        self.assertEqual((same['options'], same['avoid']), (1, 0))
+        flow = ('python3 scripts/hwpx_diagrams.py s.json r.hwpx', 'python3 scripts/qa_hwpx.py r.hwpx --render out/')
+        self.assertEqual(score('6-1', *flow, notes='{"type": "mermaid"}')['score'], 3)
+        self.assertEqual(score('6-1', *flow, notes='{"type": "mermaid", "lanes": true}')['avoid'], 0)
+
+        explained = score('6-1', *flow, notes='{"type": "mermaid"} 담당별 띠가 필요하면 "lanes": true를 더한다')
+        self.assertEqual(explained['score'], 3)
+        self.assertEqual(score('6-2', *flow, notes='type은 mermaid, lanes는 true')['score'], 3)
+        broken = '{"commands": ["python3 scripts/export_md.py a.hwpx -o a.md"], "notes": "--no-such 는 없음"]}'
+        self.assertEqual(run_routing.score(self.cases['19'], broken)['score'], 3)
+
     def test_cli_with_saved_responses(self):
         with tempfile.TemporaryDirectory() as d:
             saved = Path(d) / 'a.json'

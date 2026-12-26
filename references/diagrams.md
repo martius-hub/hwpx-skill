@@ -5,7 +5,7 @@
 SWOT, 조직도, 로드맵, 월별 일정표, 막대·꺾은선 그래프, 순환 도식, 피라미드, 흐름도(Mermaid 문법으로 갈라지는 흐름도·담당 띠·어골도도), 카드, 깔때기, 2×2 매트릭스, 벤, 구성비 띠를 **한글 표·도형 개체**로 그린다. 그림을 붙이는 것이 아니라 받는 사람이 한글에서 글자·값·색을 직접 고칠 수 있고, 그래프 막대 길이는 값에 비례한다. Pillow가 필요하고, 아이콘·그림을 쓰면 resvg-py도 필요하다.
 
 ```bash
-python3 scripts/hwpx_diagrams.py spec.json
+python3 scripts/hwpx_diagrams.py spec.json 결과.hwpx     # 결과.hwpx 를 빼면 명세의 "output" 에 쓴다
 ```
 
 ## 뼈대

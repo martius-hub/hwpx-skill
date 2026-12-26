@@ -2,7 +2,7 @@
 name: hwpx
 description: 한컴 한글 .hwpx 문서를 만들고(공문·보고서·계획서·가정통신문·회의록, Markdown 원고나 PDF·DOCX·XLSX 원본에서), 받은 한글 양식의 빈칸·표 칸·누름틀을 서식 그대로 채우고(명단으로 여러 부), 구형 .hwp를 HWPX로 바꾸고, 공문 표기·예산 합계·개인정보를 점검해 쪽 그림으로 검증한다. "한글로 만들어 줘", hwp·hwpx, 기안문·가정통신문·계획서·보고서·회의록·보도자료, 이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서 같은 서식, 한글 양식 채우기, 한글 문서 점검·개인정보 가리기, SWOT·조직도·로드맵·흐름도·그래프가 든 한글 문서 요청에 사용. 결과는 늘 .hwpx다. Word(.docx)나 PDF 결과물만 원하면 쓰지 않는다.
 metadata:
-  version: "0.16.1"
+  version: "0.17.0"
 ---
 
 # 한글(HWPX) 문서 만들기
@@ -40,7 +40,7 @@ metadata:
 | 받은 자료가 여럿인 계획서(숫자마다 출처) | 근거 기록(REF·D 번호) → 원고 → `source_check.py strip` → `make_hwpx_blocks.py`([근거 번호](references/tools-check.md#계획서-근거-번호-scriptssource_checkpy)) | `source_check.py check 원고.md 근거기록.md` + `qa --writing` |
 | 서식 문서(회의록·이력서·견적서·보도자료 등 18종) | `examples/forms/<유형>.json`을 고쳐 `make_hwpx_blocks.py`([서식 문서](references/forms.md)) | `qa --render out/` |
 | 부처형 보도자료(`□`→`ㅇ`→`-`, 담당 과 여럿), 보도자료에 붙는 안건(표지·목차·장 띠), 현행·개정 대비표 | `examples/forms/press-release.json`·`press-agenda.json`·`compare.json`을 고쳐 `make_hwpx_blocks.py`([보도자료·안건 부품](references/forms.md#보도자료안건대비표)) | `qa --official --render out/` |
-| SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json`([도식 명세](references/diagrams.md)) | 출력 `lint` + `qa --render out/` |
+| SWOT·조직도·로드맵·그래프를 **명시적으로** 요청 | `hwpx_diagrams.py spec.json 결과.hwpx`([도식 명세](references/diagrams.md)) | 출력 `lint` + `qa --render out/` |
 | 갈라지는 흐름도·담당별(스윔레인) 절차도·어골도를 **명시적으로** 요청 | `hwpx_diagrams.py`의 `{"type": "mermaid", "source": [...]}`(담당 띠 `"lanes": true`, 어골도 `ishikawa` 원문, [Mermaid](references/diagrams.md#mermaid-흐름도)). Markdown 원고면 ` ```mermaid ` 펜스 | 출력 `mermaid` 경고 + `qa --render out/` |
 | "작년 문서 모양 그대로" | `like_hwpx.py 예시.hwpx --show` → `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` | `qa` |
 | 양식을 사진·스캔 그림으로만 받고 "이 양식 그대로" | `image_form.py measure` → `make_hwpx_blocks.py` → `image_form.py overlay`([그림 양식](references/image-form.md)) | `max_offset_mm` 0.5 이하 + `qa --render out/` |
@@ -54,10 +54,10 @@ metadata:
 | 양식의 빈 표 칸(라벨 옆 칸) 채우기 | `fill_cells_hwpx.py inspect` → `fill 양식.hwpx 결과.hwpx map.json` | `qa --origin 양식.hwpx` |
 | 누름틀(클릭하여 입력)이 있는 양식, 표준 기안문 서식 | `fill_fields_hwpx.py inspect` → `fill` | `qa --origin 양식.hwpx` |
 | 명단(엑셀·CSV·JSONL)으로 같은 양식을 사람마다 여러 부 | 틀 JSON에 `${열이름}` → `batch_fill.py 양식.hwpx 명단.xlsx 출력폴더 --map 틀.json` | `--qa`, 한 파일 인쇄본은 `--merge 인쇄본.hwpx` |
-| 구형 `.hwp` 양식 | `convert_hwp.py 양식.hwp` 후 위 채우기 | `qa 양식.hwpx` |
+| 구형 `.hwp` 양식 | `convert_hwp.py 양식.hwp` → `qa 양식.hwpx`로 변환이 온전한지 먼저 확인 → 위 채우기 | `qa --origin 양식.hwpx` |
 | 있는 문서에 항목 줄 더하기·지우기 | `para_hwpx.py 문서.hwpx --list` → `para_hwpx.py 문서.hwpx 결과.hwpx ops.json` | `qa` |
 | 견본 문서 전체를 고쳐 쓰기(문구·표 칸·문단을 한 번에) | `patch_hwpx.py export 문서.hwpx 편집.md` → 글만 고침 → `patch_hwpx.py apply 문서.hwpx 편집.md 결과.hwpx` | `qa` |
-| "(인)" 자리에 사용자가 준 도장·서명 그림 | `seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png` | `qa --render out/` |
+| "(인)" 자리에 사용자가 준 도장·서명 그림 | `seal_hwpx.py 양식.hwpx 날인본.hwpx 도장.png` | `qa --render out/`(`--origin` 없이) |
 | 한컴 전용 글꼴을 다른 프로그램에서도 같게 | `replace_font.py 문서.hwpx 결과.hwpx --hangul-only` 또는 `--map "휴먼명조=함초롬바탕"` | `layout_lint.py 결과.hwpx` + `qa` |
 | 견본 문서의 로고·사진 바꾸기 | `image_hwpx.py list` → `replace` | `qa --origin 원본.hwpx` |
 | 받은 문서의 긴 표가 쪽에서 안 나뉘어 통째로 넘어가거나 아래 행이 잘림 | `table_flow_hwpx.py 문서.hwpx --list` → `--tables S0.T6` 또는 `--long` | `qa --render out/`(`table_overflow` 없음) |
@@ -115,7 +115,7 @@ python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official] [--re
 - **`todo`도 꼭 본다.** 선택 점검 안에서 전달 전에 고칠 것(error 지적: 예산 합계 불일치 등, 잘린 표 행, 남은 필수 칸, 본인이 쓸 칸에 들어간 글, 쪽 늘어남, 돌리지 못한 점검)을 주소·제안과 함께 모은 목록이다. 새로 만든 문서면 고쳐서 다시 돌리고, 사용자가 준 문장에서 나온 것이면 알리기만 한다.
 - 남은 `○○`는 `holes`(주소 포함)로 채울 곳 목록을 만든다. 설명 없는 그림은 `alt_text`(실패 아님).
 - 옵션 고르기([옵션 상세](references/tools-check.md#통합-검증-scriptsqa_hwpxpy)):
-  - 양식을 채웠으면 `--origin 양식.hwpx`(서식·표 구조 비교, 남은 필수 칸)
+  - 양식을 채웠으면 `--origin 양식.hwpx`(서식·표 구조 비교, 남은 필수 칸). 글자만 바꾼 문서에만 붙인다. 도장·문단 더하기나 `like_hwpx.py`로 새로 만든 문서는 구조가 달라 `ok: false`가 되므로 붙이지 않는다
   - 공문이면 `--official`, 받은 문서 점검이면 `--review`, 새로 쓴 보고서·계획서면 `--writing`(셋 다 예산 합계를 함께 본다)
   - 표·도식이 있거나 쪽 수가 중요하면 `--render out/`로 `out/pages-grid.png`를 직접 본다(rhwp 근사치, 최종 확인은 한컴). 채운 값 자리 확인은 `--highlight 홍길동`
   - 작년 문서를 복제했으면 `--forbid 2025년 --forbid 김전임`

@@ -15,9 +15,10 @@
 채점(자동):
   도구   기대 도구 칸의 첫 스크립트(xxx.py)가 답의 명령에 있으면 1점
   옵션   꼭 붙일 칸의 `--옵션`·`"명세 키"`·스크립트 이름과 기대 도구 칸의 `"명세 키"`가 답에 모두 있으면
-         1점(없으면 1점). `(선택: …)` 안은 채점하지 않는다
-  피함   피해야 할 칸에 스크립트 이름이 있으면 그것이 답에 없을 때 1점. 글로만 적힌 칸은
-         자동으로 가릴 수 없어 1점을 주고 "manual" 로 표시한다(사람이 답을 보고 판단)
+         1점(적힌 것이 없으면 1점). `(선택: …)` 안은 채점하지 않고, `(순서: `a.py` → `b.py`/`c.py`)` 는 명령이
+         그 차례로 나오는지 본다. 없는 스크립트·옵션을 쓴 명령이 있으면 0점
+  피함   피해야 할 칸의 `x.py`·`x.py fill`·`--옵션`·`"키":` 가 답에 없고, 한 명령이 같은 .hwpx 를 읽고
+         쓰지(덮어쓰기) 않으면 1점. 글로만 적힌 칸은 자동으로 가릴 수 없어 1점을 주고 "manual" 로 표시한다
 exit 0, 모델을 부르지 못하면 exit 2.
 """
 import argparse
@@ -65,34 +66,113 @@ def load_cases(path):
 
 
 OPTIONAL = re.compile(r"\(선택:[^)]*\)")
+ORDER = re.compile(r"\(순서:([^)]*)\)")
+CODE = re.compile(r"`([^`]+)`")
+
+
+def order_steps(cell):
+    """(순서: `a.py` → `b.py`/`c.py fill`) -> [["a.py"], ["b.py", "c.py fill"]]. 빗금은 어느 것이든 하나."""
+    m = ORDER.search(cell)
+    return [CODE.findall(step) for step in m.group(1).split("→")] if m else []
+
+
+def avoided(case, tools):
+    """피할 칸의 코드 조각에서 자동으로 가릴 것: 스크립트(`x.py`), 하위 명령까지(`x.py fill`), `--옵션`, `"키":`."""
+    out = []
+    for code in CODE.findall(case["avoid"]):
+        if re.fullmatch(r'"[a-z_]+":|--[a-z][\w-]*|[a-z_]+\.py [a-z]+', code):
+            out.append(code)
+        else:
+            out += [s for s in SCRIPT.findall(code) if s not in tools]
+    return list(dict.fromkeys(out))
 
 
 def expected(case):
     tools = SCRIPT.findall(case["tool"])
-    must_cell = OPTIONAL.sub("", case["must"])           # (선택: …) 은 요청에 따라 붙이는 것이라 채점하지 않는다
+    must_cell = ORDER.sub("", OPTIONAL.sub("", case["must"]))   # (선택: …) 은 채점하지 않고 (순서: …) 는 따로 본다
     must = (OPTION.findall(must_cell) + SPEC_KEY.findall(must_cell) + SPEC_KEY.findall(case["tool"])
             + SCRIPT.findall(must_cell))
-    avoid = [s for s in SCRIPT.findall(case["avoid"]) if s not in tools]
-    return tools[:1], list(dict.fromkeys(must)), list(dict.fromkeys(avoid))
+    return tools[:1], list(dict.fromkeys(must)), avoided(case, tools)
 
 
 def has(text, name):
-    return re.search(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])", text) is not None
+    # 경계는 영문·숫자로만 본다: "lanes는 true" 처럼 조사가 붙어도 같은 이름이다
+    return re.search(r"(?<![A-Za-z0-9_-])" + re.escape(name) + r"(?![A-Za-z0-9_-])", text) is not None
+
+
+def parse_answer(answer):
+    """답 글 -> (명령 목록, 명령+notes 글). JSON 이 깨졌으면 commands 배열만이라도 읽고, 없으면 글 전체를 명령 하나로 본다."""
+    text = answer or ""
+    head = re.search(r'"commands"\s*:\s*(?=\[)', text)
+    if head:
+        try:
+            commands, end = json.JSONDecoder().raw_decode(text, head.end())
+        except ValueError:
+            return [text], text
+        return [str(c) for c in commands], "\n".join([str(c) for c in commands] + [text[end:].replace('\\"', '"')])
+    return [text], text
+
+
+def sets_key(text, key):
+    """명세에 "키": 값 을 넣었는가. 'lanes: true 를 더한다' 처럼 뒤에 말이 이어지면 설명이라 치지 않는다."""
+    return re.search(r'(?<!\w)' + key + r'"?\s*:\s*(?:true|\d+|"[^"]*"|[\[{])(?=\s*[,}\]]|[\[{"]|$)', text, re.M) is not None
+
+
+def bad_calls(commands):
+    """scripts/ 에 없는 스크립트와 그 스크립트 소스에 없는 옵션, 한 명령에서 같은 .hwpx 를 두 번 쓴 곳(덮어쓰기)."""
+    unknown, overwrite = [], []
+    for command in commands:
+        for m in re.finditer(r"scripts/([a-z_]+\.py)([^\n|;&]*)", command):
+            path = ROOT / "scripts" / m.group(1)
+            if not path.is_file():
+                unknown.append(f"없는 스크립트 {m.group(1)}")
+                continue
+            source = path.read_text(encoding="utf-8")
+            args = re.sub(r"'[^']*'|\"[^\"]*\"", lambda q: q.group(0)[1:-1].replace(" ", "_"), m.group(2)).split()
+            for arg in args:
+                flag = arg.split("=")[0]
+                if re.fullmatch(r"--[a-z][\w-]*|-[a-z]", flag) and flag not in ("-h", "--help") \
+                        and not re.search(r"(?<![\w-])" + re.escape(flag) + r"(?![\w-])", source):
+                    unknown.append(f"{m.group(1)} 에 없는 옵션 {flag}")
+            files = [x for x in args if x.endswith(".hwpx")]
+            overwrite += [f"원본 덮어쓰기 {x}" for x in dict.fromkeys(files) if files.count(x) > 1]
+    return list(dict.fromkeys(unknown)), list(dict.fromkeys(overwrite))
+
+
+def out_of_order(commands, steps):
+    """steps 가 차례대로 나오지 않으면 처음 어긋난 단계, 맞으면 None. 단계마다 앞 단계 뒤에 처음 나와야 한다."""
+    text, last = "\n".join(commands), -1
+    for names in steps:
+        found = [m.start() for n in names for m in re.finditer(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])", text)]
+        if not found or min(found) < last:
+            return "/".join(names)
+        last = min(found)
+    return None
 
 
 def score(case, answer):
-    """answer: 모델 답 글(JSON 이 아니어도 된다). 점수와 이유를 낸다."""
-    text = answer or ""
+    """answer: 모델 답 글(JSON 이 아니어도 된다). 점수와 이유를 낸다.
+    스크립트·옵션은 명령에서만, 명세 키는 notes 까지 본다(notes 의 "--origin 없이" 같은 설명을 쓴 것으로 치지 않게)."""
+    commands, everything = parse_answer(answer)
+    text = "\n".join(commands)
     tool, must, avoid = expected(case)
     out = {"id": case["id"], "request": case["request"], "tool": 1, "options": 1, "avoid": 1, "notes": []}
     if tool and not has(text, tool[0]):
         out["tool"] = 0
         out["notes"].append(f"도구 {tool[0]} 없음")
-    missing = [m for m in must if not has(text, m)]
+    missing = [m for m in must if not has(text if m.startswith("--") or m.endswith(".py") else everything, m)]
     if missing:
         out["options"] = 0
         out["notes"].append("빠진 옵션·키: " + ", ".join(missing))
-    used = [a for a in avoid if has(text, a)]
+    unknown, overwrite = bad_calls(commands)
+    if unknown:
+        out["options"] = 0
+        out["notes"].append("돌지 않는 명령: " + ", ".join(unknown))
+    late = out_of_order(commands, order_steps(case["must"]))
+    if late:
+        out["options"] = 0
+        out["notes"].append(f"순서가 다름: {late}")
+    used = [a for a in avoid if (sets_key(everything, a[1:-2]) if a.endswith(":") else has(text, a))] + overwrite
     if used:
         out["avoid"] = 0
         out["notes"].append("피해야 할 선택: " + ", ".join(used))

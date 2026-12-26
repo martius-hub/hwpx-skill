@@ -8,8 +8,8 @@ Runs in the workspace box. First run needs: pip install Pillow resvg-py
 (lxml is already needed by the other scripts).
 
 Usage:
-  python3 hwpx_diagrams.py SPEC.json [--toc-pages]
-  cat spec.json | python3 hwpx_diagrams.py -
+  python3 hwpx_diagrams.py SPEC.json [OUT.hwpx | -o OUT.hwpx] [--toc-pages]
+  cat spec.json | python3 hwpx_diagrams.py - [OUT.hwpx]
   python3 hwpx_diagrams.py --parts        # every engine block and its arguments
 
 --toc-pages (or "toc_pages": true in the spec): fill the page numbers of a "toc"
@@ -19,7 +19,7 @@ built again. Pages are rhwp's: compare the table of contents in Hancom.
 
 SPEC JSON:
 {
-  "output": "/downloads/도식.hwpx",       # required
+  "output": "/downloads/도식.hwpx",       # required unless OUT.hwpx is given (OUT.hwpx wins)
   "preset": "formal",                     # formal|refined|plain|casual|report-box|report-band|school (default formal)
   "theme": "navy-amber",                  # optional: theme name or ["#주색", "#강조색"]
   "running_head": "2027 ○○ 사업 계획",   # optional header on every page
@@ -375,12 +375,27 @@ def main():
         return
     toc_pages = "--toc-pages" in argv
     argv = [a for a in argv if a != "--toc-pages"]
-    if len(argv) != 1:
+    given = None
+    if "-o" in argv:
+        i = argv.index("-o")
+        if i + 1 >= len(argv):
+            sys.exit("-o 뒤에 만들 파일 이름이 필요합니다. 예: hwpx_diagrams.py spec.json -o 결과.hwpx")
+        given = argv[i + 1]
+        del argv[i:i + 2]
+    elif len(argv) == 2:
+        given = argv.pop()
+    if len(argv) != 1 or (argv[0].startswith("-") and argv[0] != "-"):
         sys.exit(__doc__)
+    if given is not None and not given.lower().endswith(".hwpx"):
+        sys.exit(f"만들 파일은 .hwpx 여야 합니다: {given}")
     src = argv[0]
     spec = json.loads(sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read())
     toc_pages = toc_pages or bool(spec.get("toc_pages"))
-    out = spec["output"]
+    if given is not None and isinstance(spec, dict):
+        spec["output"] = given                           # 명령에 적은 이름이 명세의 output 보다 먼저다
+    out = spec.get("output")
+    if not out:
+        sys.exit('만들 파일 이름이 없습니다. 명세에 "output": "결과.hwpx" 를 넣거나 hwpx_diagrams.py spec.json 결과.hwpx 로 부르세요.')
     problems = spec_problems(spec)
     if problems:
         print("명세에 문제가 있어 만들지 않았습니다:", file=sys.stderr)
