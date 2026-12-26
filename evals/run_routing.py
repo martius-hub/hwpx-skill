@@ -119,9 +119,14 @@ def sets_key(text, key):
 
 
 def bad_calls(commands):
-    """scripts/ 에 없는 스크립트와 그 스크립트 소스에 없는 옵션, 한 명령에서 같은 .hwpx 를 두 번 쓴 곳(덮어쓰기)."""
+    """scripts/ 에 없는 스크립트, 없는 견본 파일, 그 스크립트 소스에 없는 옵션, 한 명령에서 같은 .hwpx 를 두 번 쓴 곳(덮어쓰기)."""
     unknown, overwrite = [], []
+    made = set(re.findall(r"(?:>\s*|\bcp\s+\S+\s+)((?:examples|templates)/\S+)", "\n".join(commands)))
     for command in commands:
+        command = re.sub(r"\$\([^()]*\)", "FILE", command)      # $(ls -t …) 안의 옵션은 스크립트 것이 아니다
+        for sample in re.findall(r"(?<![\w/.-])(?:examples|templates)/[\w./-]+\.(?:json|hwpx)(?!\w)", command):
+            if sample not in made and not (ROOT / sample).is_file():
+                unknown.append(f"없는 견본 {sample}")
         for m in re.finditer(r"scripts/([a-z_]+\.py)([^\n|;&]*)", command):
             path = ROOT / "scripts" / m.group(1)
             if not path.is_file():
