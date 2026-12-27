@@ -95,7 +95,7 @@ def _inner(ctx):
 
 
 def para_starts(header_xml):
-    """paraPr id → 첫 줄이 놓이는 자리(왼쪽 여백 + 내어쓰기). 들여쓰기(양수)는 문단 단계가 아니라 뺀다."""
+    """paraPr id → (첫 줄이 놓이는 자리, 내어쓰기). 한글은 첫 줄을 left 에, 다음 줄부터 left+|intent| 에 놓는다."""
     starts = {}
     for pp in ET.fromstring(header_xml).iter(HH + "paraPr"):
         margin = next((m for d in pp.iter(HP + "default") for m in d.iter(HH + "margin")), None)
@@ -105,7 +105,7 @@ def para_starts(header_xml):
             continue
         val = lambda name: int(float(margin.find(HC + name).get("value", "0")
                                       if margin.find(HC + name) is not None else "0"))
-        starts[pp.get("id")] = val("left") + min(val("intent"), 0)
+        starts[pp.get("id")] = (val("left"), min(val("intent"), 0))
     return starts
 
 
@@ -131,12 +131,12 @@ class ParaLevels:
                 start = starts.get(p.get("paraPrIDRef"))
                 if start is None:
                     continue
-                used.add(start)
+                used.add(start[0])
                 mark = _para_text(p).strip()[:1]
                 if mark in ("□", "ㅇ", "○", "-"):
                     by_mark.setdefault(mark, set()).add(start)
         rank = {v: i for i, v in enumerate(sorted(used))}
-        self.by_start = {pid: rank[v] for pid, v in starts.items() if v in rank}
+        self.by_start = {pid: rank[v[0]] for pid, v in starts.items() if v[0] in rank}
         self.by_bullet = any(len(v) >= UNEVEN_STARTS for v in by_mark.values())
         self.last = 0
 

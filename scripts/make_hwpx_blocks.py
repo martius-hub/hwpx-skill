@@ -897,8 +897,7 @@ class Doc:
         mk = MARKER_RE.match(plain) if b.get("hang", True) and not starts_with_date(plain) else None
         if mk:
             mw = sum(char_width(c) for c in mk.group(0)) * unit
-            left += mw
-            intent = -mw
+            intent = -mw    # 한글: 첫 줄은 left, 다음 줄부터 left+|intent|
         hang = b.get("hang")
         if isinstance(hang, (int, float)) and not isinstance(hang, bool):   # 내어쓰기 글자 수를 직접
             left, intent = level * unit, -hang * unit    # 한글: 첫 줄은 left, 다음 줄부터 left+hang
