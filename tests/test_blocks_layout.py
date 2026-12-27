@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 from pathlib import Path
@@ -180,6 +181,31 @@ class BlocksLayout(unittest.TestCase):
         self.assertIn('hide_first', r.stderr + r.stdout)
         r, _ = self.build({'blocks': [{'section': {'columns': {'count': 2, 'gap': 5}}}, 'a']}, ok=False)
         self.assertIn('혹시 "gap_mm"', r.stderr + r.stdout)
+
+    def test_marker_starts_at_level_and_only_later_lines_hang(self):
+        # 한글은 첫 줄을 left 에, 다음 줄부터 left+|intent| 에 놓는다. 기호 너비를 left 에 더하면 항목이 통째로 밀린다.
+        _, out = self.build({'size': 12, 'blocks': [
+            '기본선에 놓인 줄', '1. 첫째 항목', {'text': '가. 하위 항목', 'level': 1}]})
+        hc = '{http://www.hancom.co.kr/hwpml/2011/core}'
+        with zipfile.ZipFile(out) as z:
+            head = ET.fromstring(z.read('Contents/header.xml'))
+            section = ET.fromstring(z.read('Contents/section0.xml'))
+        margins = {pp.get('id'): [int(next(pp.iter(hc + name)).get('value')) for name in ('left', 'intent')]
+                   for pp in head.iter('{http://www.hancom.co.kr/hwpml/2011/head}paraPr')}
+        found = {}
+        for p in section.findall('{http://www.hancom.co.kr/hwpml/2011/paragraph}p'):
+            text = ''.join(p.itertext()).strip()
+            found[text[:2]] = margins[p.get('paraPrIDRef')]
+        self.assertEqual(found['기본'], [0, 0])
+        self.assertEqual(found['1.'][0], 0)
+        self.assertLess(found['1.'][1], 0)
+        self.assertEqual(found['가.'][0], 1200)
+        self.assertLess(found['가.'][1], 0)
+
+        r = run('export_md.py', out)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertRegex(r.stdout, r'(?m)^1\\?\. 첫째 항목$')       # 최상위 문단
+        self.assertRegex(r.stdout, r'(?m)^- 가\\?\. 하위 항목$')    # 한 단계 아래
 
 
 if __name__ == '__main__':
