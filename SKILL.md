@@ -2,7 +2,7 @@
 name: hwpx
 description: 한컴 한글 .hwpx 문서를 만들고(공문·보고서·계획서·가정통신문·회의록, Markdown 원고나 PDF·DOCX·XLSX 원본에서), 받은 한글 양식의 빈칸·표 칸·누름틀을 서식 그대로 채우고(명단으로 여러 부), 구형 .hwp를 HWPX로 바꾸고, 공문 표기·예산 합계·개인정보를 점검해 쪽 그림으로 검증한다. "한글로 만들어 줘", hwp·hwpx, 기안문·가정통신문·계획서·보고서·회의록·보도자료, 이력서·자기소개서·견적서·청구서·재직/경력증명서·품의서 같은 서식, 한글 양식 채우기, 한글 문서 점검·개인정보 가리기, SWOT·조직도·로드맵·흐름도·그래프가 든 한글 문서 요청에 사용. 결과는 늘 .hwpx다. Word(.docx)나 PDF 결과물만 원하면 쓰지 않는다.
 metadata:
-  version: "0.19.1"
+  version: "0.20.0"
 ---
 
 # 한글(HWPX) 문서 만들기
@@ -77,6 +77,7 @@ metadata:
 
 - 행정기관 기안문·시행문(두문·결문·결재란): `gonmun.py --input 기안.json`. 받는 사람이 한글에서 채울 빈 양식이면 `templates/standard-forms/gian.hwpx`+`fill_fields_hwpx.py`.
 - 결재선 달린 1∼3쪽 요약보고 `yoyak.py`, 로마숫자 장 띠 기본계획 `geomto.py`.
+- 표지·목차·장 띠를 갖춘 계획서 책자(17쪽) `templates/plan-book.hwpx`, 표 위주 한 쪽 현황 보고 `templates/brief-table.hwpx`는 사용자가 그런 모양을 원할 때 쓴다. `fill_hwpx.py`로 기관명 → `patch_hwpx.py export`·`apply`로 나머지([채우는 차례](references/tools-make.md#계획서-책자한-쪽-현황-보고-견본)).
 - 행안부 `>>` 소제목 보도자료는 `templates/press-release.hwpx`+`fill_hwpx.py`. 기관 양식을 받았으면 늘 그 양식을 채운다.
 
 ## 꼭 알아야 할 것
