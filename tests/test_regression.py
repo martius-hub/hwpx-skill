@@ -1679,6 +1679,30 @@ class Regression(unittest.TestCase):
         spec.write_text(json.dumps({'page_number': 'middle', 'blocks': ['a']}), encoding='utf-8')
         self.assertNotEqual(run('make_hwpx_blocks.py', spec, doc).returncode, 0)
 
+    def test_sample_books_fill_in_two_steps(self):
+        root = SCRIPTS.parent / 'templates'
+        for name in ('plan-book', 'brief-table'):
+            with self.subTest(template=name):
+                doc = root / f'{name}.hwpx'
+                with zipfile.ZipFile(doc) as z:               # 원본 그림 이름·기관 글꼴이 남지 않는다
+                    text = ''.join(z.read(n).decode('utf-8') for n in z.namelist() if n.endswith('.xml'))
+                self.assertNotIn('원본 그림의 이름', text)
+                self.assertNotIn('농협', text)
+                pairs = self.dir / 'org.json'
+                pairs.write_text(json.dumps([{'find': '○○ 기관명', 'replace': '한빛기관', 'expect': 1}],
+                                            ensure_ascii=False), encoding='utf-8')
+                first, edit, out = (self.dir / f'{name}{end}' for end in ('-1.hwpx', '.md', '-2.hwpx'))
+                self.run_ok('fill_hwpx.py', doc, pairs, first)
+                self.run_ok('patch_hwpx.py', 'export', first, edit)
+                body = edit.read_text(encoding='utf-8')
+                self.assertEqual(body.count('○○ 문서 제목'), 1)
+                edit.write_text(body.replace('○○ 문서 제목', '업무 계획'), encoding='utf-8')
+                self.run_ok('patch_hwpx.py', 'apply', first, edit, out)
+                self.run_ok('check_hwpx.py', out, doc)         # 글자만 바뀌고 구조는 그대로
+                dump = self.run_ok('map_preflight.py', 'dump', out)
+                self.assertIn('한빛기관', dump)
+                self.assertIn('업무 계획', dump)
+
     def test_template_page_numbers_and_press_contact_keys(self):
         root = SCRIPTS.parent / 'templates'
         for name in ('proposal', 'report'):

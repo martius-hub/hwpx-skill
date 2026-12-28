@@ -9,7 +9,7 @@
 
 에이전트는 [`SKILL.md`](SKILL.md)를 따르고, 세부 내용은 [`references/`](references/)에 있다.
 
-현재 버전은 `0.19.1`이다(`SKILL.md` 머리말 `metadata.version` 기준). 바뀐 내용은 [`CHANGELOG.md`](CHANGELOG.md)에 적는다.
+현재 버전은 `0.20.0`이다(`SKILL.md` 머리말 `metadata.version` 기준). 바뀐 내용은 [`CHANGELOG.md`](CHANGELOG.md)에 적는다.
 
 ## 목차
 
@@ -51,6 +51,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 | 예시 모양 복제 | `like_hwpx.py 예시.hwpx 내용.txt 결과.hwpx` |
 | 기관 서식 팩 | `pack_hwpx.py build 팩.kpack 문서1.hwpx 문서2.hwpx` → `pack_hwpx.py write 팩.kpack 내용.txt 결과.hwpx` ([예시](#예시-기관-서식-팩)) |
 | 템플릿으로 조립 | `build_hwpx.py --template gonmun2025 --output 틀.hwpx` → `map_preflight.py dump 틀.hwpx`로 `{{…}}` 키 확인 → `fill_hwpx.py`로 모두 채움 |
+| 계획서 책자·한 쪽 현황 보고 | `templates/plan-book.hwpx`·`brief-table.hwpx`를 `fill_hwpx.py`(기관명) → `patch_hwpx.py`(나머지)로 채움 ([차례](references/tools-make.md#계획서-책자한-쪽-현황-보고-견본)) |
 | 도식 문서 | `hwpx_diagrams.py spec.json 결과.hwpx` (spec 형식은 스크립트 docstring, [diagrams.md](references/diagrams.md)) |
 | 자동 조판(새 문서만) | `typeset.py 새문서.hwpx -o 조판본.hwpx --new-document` (짧은 끝 줄 자간 조정은 `--no-tail-spacing`으로 끔) |
 | 그림으로 받은 양식 | `image_form.py measure 양식.png` → 명세 → `make_hwpx_blocks.py` → `image_form.py overlay 양식.png 렌더.png 겹침.png` ([image-form.md](references/image-form.md)) |
@@ -367,6 +368,8 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `minutes/` `report/` `proposal/` | 회의록·보고서·사업 계획 양식(`{{…}}` 자리 표시) |
 | `yoyak/` `geomto/` | 요약보고·기본계획 서식(header.xml)만. `yoyak.py`·`geomto.py`로 만듦 |
 | `press-release.hwpx` | 보도자료 견본(글은 `{{…}}` 자리 표시, 로고 자리는 회색 빈 그림) |
+| `plan-book.hwpx` | 표지·목차·Ⅰ~Ⅴ장으로 된 계획서 책자 견본(17쪽, 글은 `○○` 자리 표시, 로고 자리는 회색 그림) |
+| `brief-table.hwpx` | 표 위주 한 쪽 현황 보고 견본(`○○` 자리 표시) |
 | `standard-forms/` | 누름틀이 든 표준 일반기안문·간이기안문(`fill_fields_hwpx.py`로 채움, 일반기안문 붙임 칸에는 붙임 줄 전체를 넣음) |
 
 </details>
