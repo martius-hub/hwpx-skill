@@ -105,6 +105,8 @@ def _device_class():
             self.seqno = 0
             self.stack = []             # 잘라내기·묶음. 모양을 알 수 없거나 투명하면 None
             self.covers = []            # (순번, [모두 들어가야 덮이는 모양])
+            self.images = []            # 그림마다 잘리고 남은 상자(pdf_layout_read.py 가 쓴다)
+            self.shades = {}            # 번지는 색의 순번 → 잘라낸 모양의 상자들
 
         def shape(self, path, even_odd, ctm):
             walker = Walker(ctm)
@@ -118,7 +120,11 @@ def _device_class():
 
         def count(self, *_):
             self.seqno += 1
-        stroke_path = fill_text = stroke_text = ignore_text = fill_shade = fill_image_mask = count
+        stroke_path = fill_text = stroke_text = ignore_text = fill_image_mask = count
+
+        def fill_shade(self, *_):
+            self.shades[self.seqno] = [s.box for s in self.stack if isinstance(s, _Shape)]
+            self.seqno += 1
 
         def fill_path(self, ctx, path, even_odd, ctm, colorspace, color, alpha, color_params):
             if alpha >= 1 and None not in self.stack:
@@ -126,10 +132,12 @@ def _device_class():
             self.seqno += 1
 
         def fill_image(self, ctx, image, ctm, alpha, color_params):
+            m = ctm
+            quad = _Shape([[(m.e, m.f), (m.a + m.e, m.b + m.f), (m.a + m.c + m.e, m.b + m.d + m.f), (m.c + m.e, m.d + m.f)]])
+            boxes = [quad.box, *(s.box for s in self.stack if isinstance(s, _Shape))]
+            self.images.append(tuple(max(b[i] for b in boxes) for i in (0, 1)) + tuple(min(b[i] for b in boxes) for i in (2, 3)))
             if alpha >= 1 and None not in self.stack and not image.mask and not image.use_colorkey:
-                m = ctm
-                self.cover(_Shape([[(m.e, m.f), (m.a + m.e, m.b + m.f), (m.a + m.c + m.e, m.b + m.d + m.f),
-                                    (m.c + m.e, m.d + m.f)]]))
+                self.cover(quad)
             self.seqno += 1
 
         def clip_path(self, ctx, path, even_odd, ctm, scissor):
@@ -154,7 +162,7 @@ def _device_class():
     return Cover
 
 
-def _covers(page):
+def _run_device(page):
     from pymupdf import mupdf
     device = _device_class()()
     mupdf.fz_run_page(mupdf.FzPage(page.this) if isinstance(page.this, mupdf.PdfPage) else page.this,
@@ -163,7 +171,19 @@ def _covers(page):
     log = page.get_bboxlog()
     if len(log) != device.seqno:
         raise RuntimeError("그린 순서를 맞추지 못했습니다")
-    return device.covers
+    return device
+
+
+def hidden_test(covers, trace):
+    """글 묶음(trace)의 글자 상자를 받아 나중에 그린 불투명한 것에 가려졌는지 답하는 함수."""
+    x0, y0, x1, y1 = trace["bbox"]
+    over = [shapes for seq, shapes in covers if seq > trace["seqno"]
+            and all(s.box[0] <= x1 and s.box[2] >= x0 and s.box[1] <= y1 and s.box[3] >= y0 for s in shapes)]
+
+    def hidden(box):
+        x, y, h = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, abs(box[3] - box[1])
+        return bool(over) and all(any(all(s.has(x, yy) for s in shapes) for shapes in over) for yy in (y - h / 5, y, y + h / 5))
+    return hidden
 
 
 class Line(list):
@@ -177,18 +197,14 @@ def _page_lines(page, judge=True):
     trace = [t for t in page.get_texttrace() if t["type"] != 3]
     if not trace:
         return []
-    covers = _covers(page) if judge else []
+    covers = _run_device(page).covers if judge else []
     lines, last, seen = [], None, {}
     for t in trace:
         size = t["size"] or 1
-        x0, y0, x1, y1 = t["bbox"]
-        over = [shapes for seq, shapes in covers if seq > t["seqno"]
-                and all(s.box[0] <= x1 and s.box[2] >= x0 and s.box[1] <= y1 and s.box[3] >= y0 for s in shapes)]
+        is_hidden = hidden_test(covers, t)
         for code, _, (ox, oy), (cx0, cy0, cx1, cy1) in t["chars"]:
             char = chr(code) if code > 0 else "\ufffd"
-            x, y, h = (cx0 + cx1) / 2, (cy0 + cy1) / 2, abs(cy1 - cy0)
-            hidden = bool(over) and all(any(all(s.has(x, yy) for s in shapes) for shapes in over)
-                                        for yy in (y - h / 5, y, y + h / 5))
+            hidden = is_hidden((cx0, cy0, cx1, cy1))
             if char.strip():
                 twins = seen.setdefault((char, hidden), [])
                 if any(abs(ox - a) < size * .15 and abs(oy - b) < size * .15 for a, b in twins):

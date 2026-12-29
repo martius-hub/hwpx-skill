@@ -97,7 +97,7 @@ python3 scripts/source_to_hwpx.py 원본.docx --md 원고.md --md-only # 원고�
 python3 scripts/source_to_hwpx.py 스캔.png --offline               # 외부 통신 없이(OCR 모델이 캐시에 있어야 함)
 ```
 
-- **내용만** 옮긴다: 글, 항목 깊이, 굵게·밑줄, 표의 칸과 합친 칸, 그림. 색·글꼴·글자 크기·칸 너비·쪽 배치·머리글은 옮기지 않아 쪽 수도 달라진다. "PDF와 완전히 똑같은 양식으로"라는 요청을 처리할 도구는 아직 없다. 만들기 전에 그렇다고 알리고, 내용만 옮길지, 원래 `.hwpx`·`.hwp` 파일을 구할 수 있는지 묻는다. 한 쪽짜리 빈 양식이면 쪽 그림으로 [그림 양식](image-form.md) 절차를 쓸 수 있다.
+- **내용만** 옮긴다: 글, 항목 깊이, 굵게·밑줄, 표의 칸과 합친 칸, 그림. 색·글꼴·글자 크기·칸 너비·쪽 배치·머리글은 옮기지 않아 쪽 수도 달라진다. "PDF와 똑같은 양식으로"라면 [배치를 유지한 변환](#pdf-배치를-유지한-변환-scriptspdf_layout_hwpxpy)을 쓴다. 스캔한 한 쪽짜리 빈 양식이면 쪽 그림으로 [그림 양식](image-form.md) 절차를 쓸 수 있다.
 - kordoc(chrisryugj/kordoc, MIT)을 **설치돼 있을 때만** 부른다(`scripts/kordoc_bridge.py`: `KORDOC_BIN` → PATH의 `kordoc` → `npx --no -- kordoc`, 내려받지 않음). 없으면 이유를 알리고 exit 3: 그때는 원고를 직접 쓴다.
 - 원고는 결과와 같은 이름 `.md`(그림은 옆 `images/<원고 이름>/`)로 남는다. 고친 뒤 `make_hwpx_blocks.py 원고.md 결과.hwpx`로 다시 만든다.
 - 합친 칸이 있는 표는 kordoc이 HTML `<table>`(colspan·rowspan)로 내고 `make_hwpx_blocks.py`가 합친 칸으로 만든다. 결과의 `merged_cells`가 합친 칸 수다.
@@ -110,3 +110,24 @@ python3 scripts/source_to_hwpx.py 스캔.png --offline               # 외부 �
 - PNG·JPG·GIF·BMP가 아닌 그림(EMF 등)은 `[그림: 설명]` 자리로 남기고 `dropped_images`에 적는다.
 - `.hwp`·`.hwpx` 원본은 받지 않는다(서식을 살리려면 `convert_hwp.py`, 이미 `.hwpx`면 그대로 고친다).
 - 결과·원고·그림 폴더가 이미 있으면 멈춘다(`--force`).
+
+## PDF 배치를 유지한 변환: scripts/pdf_layout_hwpx.py
+
+**실험 기능.** 글자·선·색이 살아 있는 PDF를 같은 쪽 나눔과 배치로, 편집할 수 있는 문단과 표로 만든다. PyMuPDF(선택 의존성, AGPL-3.0/상용)와 Pillow가 필요하다.
+
+```bash
+python3 scripts/pdf_layout_hwpx.py 원본.pdf -o 결과.hwpx --json
+python3 scripts/qa_hwpx.py 결과.hwpx --source-pdf 원본.pdf --render out/    # 글자·쪽 수 대조. 쪽 그림도 원본과 나란히 본다
+```
+
+- 만들기 전에 원래 `.hwpx`·`.hwp` 파일을 구할 수 있는지 먼저 묻는다. 있으면 그것이 가장 정확하다. 내용만 필요하면 `source_to_hwpx.py`를 쓴다: 이 도구의 결과는 쪽마다 끊겨 있어 글을 많이 고치면 배치가 어긋난다.
+- 옮기는 것: 글꼴·크기·색·굵게·밑줄·취소선·형광펜·그림자, 문단(줄바꿈된 줄은 한 문단으로), 표(합친 칸·표 안의 표·칸 색·선 종류와 굵기), 그림, 쪽 크기·방향, 쪽 번호. 곡선·빗금 도형은 그 자리를 그림으로 넣는다. 나란한 단은 선 없는 표가 된다.
+- 만들지 않는 것(exit 3): 글자층이 없는 스캔 PDF, 암호가 걸린 PDF, PyMuPDF·Pillow가 없을 때. 결과 파일이 이미 있으면 멈춘다(`--force`, exit 2).
+- 제목·요지·키워드는 `--title`·`--summary`·`--keywords`, 없으면 PDF 정보에서 가져온다.
+- 결과 JSON은 해당할 때만 다음을 적는다. 있으면 사용자에게 알린다.
+  - `fonts_replaced`: 함초롬으로 바꾼 글꼴. 줄바꿈 자리가 원본과 달라질 수 있고, 글꼴 이름이 없는 PDF에서는 굵게를 알 수 없다
+  - `covered_text`: 가려져 보이지 않아 뺀 글. `unreadable`: 읽을 수 없어 `○`로 둔 글자 수
+  - `rotated_text`: 돌려 쓴 글이라 그림으로 넣은 것. `--source-pdf` 대조에는 빠진 글자로 나온다. `pages_without_text`: 글자층이 없어 그림으로만 넣은 쪽
+  - `tight_cells`: 글이 칸보다 높아 행이 늘어날 수 있는 곳. `unresolved`: 합친 칸뿐이라 한글이 크기를 정하지 못할 수 있는 행·열
+- 줄 끝에 빈칸을 남기지 않는 PDF에서는 낱말 가운데서 줄이 바뀌었는지 알 수 없어, 이은 자리에 빈칸이 하나 더 들어갈 수 있다("관계 가").
+- 한컴 한글에서 연 모습은 렌더와 다를 수 있다. 전달하기 전에 한글에서 열어 보게 한다.

@@ -72,3 +72,4 @@ SKILL.md 표에 있는 낱말을 쓰지 않은 요청이다. 표의 문구만 �
 | 34 | "올해 할 일 다섯 가지를 언제 누가 하는지 한눈에 보이게 한글 한 장으로. 표면 충분해" | `make_hwpx_blocks.py spec.json 결과.hwpx` | 끝나고 `qa_hwpx.py 결과.hwpx` | 도식을 바라지 않았는데 `hwpx_diagrams.py` |
 | 35 | "부장님이 파일에 달아 주신 의견만 모아서 보고 싶어" | `export_md.py 문서.hwpx -o 문서.md` | `--memos` | 메모를 새로 다는 `memo_hwpx.py` |
 | 36 | "신청서 파일이 끝이 hwp야. 이름 칸에 김하늘이라고 넣어 줘" | `convert_hwp.py 신청서.hwp` | (순서: `convert_hwp.py` → `qa_hwpx.py` → `fill_cells_hwpx.py fill`/`fill_hwpx.py`/`fill_fields_hwpx.py fill`), `--origin` | `make_hwpx_blocks.py`로 새로 그리기 |
+| 37 | "이 PDF 보고서랑 똑같은 모양으로 한글 파일을 만들어 줘. 표 색이랑 쪽 나눔까지. 한글 원본은 없어" | `pdf_layout_hwpx.py 원본.pdf -o 결과.hwpx` | `qa_hwpx.py 결과.hwpx --source-pdf 원본.pdf --render out/` | `source_to_hwpx.py` |
