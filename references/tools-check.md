@@ -35,12 +35,13 @@ python3 scripts/hwpx_check.py FILE.hwpx [--letter] [--only structure,layout,numb
 ## 통합 검증: scripts/qa_hwpx.py
 
 ```bash
-python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--letter]] [--review] [--writing] [--render out/ [--highlight 글 ...] [--no-png]] [--forbid 글 ...] [--ai-friendly]
+python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--letter]] [--review] [--writing] [--render out/ [--highlight 글 ...] [--no-png]] [--forbid 글 ...] [--ai-friendly] [--source-pdf 원본.pdf]
 ```
 
 필수 검증(`verify_hwpx`·`check_hwpx`, `--forbid`를 주면 `residue_check`)이 실패하면 `ok`가 false다. 아래 선택 점검은 `advisory`에 담기고 `ok`를 바꾸지 않는다(중요한 것은 `todo`로 올라온다).
 
 - `--origin`: 서식·표 구조가 원본과 같은지(필수), 남은 필수 칸·서명·날인 칸(`form`, `form_review.py`), 길어진 글로 늘어난 줄·쪽(`drift`, `drift_check.py`)
+- `--source-pdf 원본.pdf`: PDF에서 옮긴 문서의 글자를 원본과 대조([PDF 원본 대조](#pdf-원본-대조-scriptspdf_comparepy)). 서식을 견주는 `--origin`(.hwpx 원본)과 다른 옵션이다
 - `--official`: 공문 표기·요일·금액 한글 병기·맞춤법(`gonmun_lint.py`). `--letter`는 시행문 전용 규칙까지
 - `--official`·`--review`·`--writing` 공통: 예산 식·표 합계(`budget`, `budget_lint.py`). 하나라도 주면 한 번 돈다
 - `--review`: 구조·수치·개인정보, 표 병합 과다·빈 줄 연속·한컴 전용 글꼴·제목 줄 반복 누락·본문보다 높은 글자처럼 취급 표(`inline_table_too_tall`, `layout_lint.py`)
@@ -60,8 +61,26 @@ python3 scripts/qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official [--let
   - 패키지가 없거나 실행에 실패한 점검 `tool_error`(돌리지 못한 점검을 통과로 오해하지 않게). 도구가 도중에 멈춘 경우, 렌더 실패, 쪽 그림(PNG)을 못 만든 경우도 들어간다
   - `--render` 폴더는 새 폴더나 빈 폴더여야 한다. 비어 있지 않으면 있던 파일을 건드리지 않고 `tool_error`로 알린다. 그때 폴더에 있는 쪽 그림은 이번 결과가 아니므로 보지 말고, 다른 폴더를 주어 다시 돌린다
   - 렌더는 됐지만 `--expected-pages`와 쪽 수가 다름 `page_count`
+  - `--source-pdf`: 원본에서 빠진 글자 `source_missing`, 원본과 다른 쪽 수 `source_page_count`(`--render`도 줄 때), 글자층이 없어 견주지 못한 쪽 `source_no_text`
   - 변경 추적 기록이 남음 `track_changes`: 화면에 안 보이는 지운 글도 파일 안에 있어 받는 사람이 볼 수 있다. 한글에서 변경 내용을 모두 적용해 저장한 파일을 보낸다
 - `holes`: 채울 빈자리를 블록 주소와 함께 앞에서 40개까지 낸다. 전체 수는 `holes_total`, 모두 보려면 `--all-holes`. 머리말·꼬리말·각주의 빈자리는 주소 없이 `"block": "other"`. `○○`는 어디에 있든, 한 글자 `○`는 날짜·요일·기간·시각·단위 자리(`2027. ○. ○.`, `(○)`, `○박 ○일`, `○시`, `○명`)일 때만 빈자리로 본다. 줄 첫머리 글머리표(`○ 추진 배경`)와 표 칸의 `○` 표시는 뺀다. `{"address": "S0.P3", "block": "para", "text": …}`, 표 칸이면 칸마다 `{"address": "S0.T1.R2.C1", "block": "cell", …}`. 채울 곳 목록을 사용자에게 알리거나 `fill_cells_hwpx.py fill`의 `"cells"`에 그대로 넣는다.
+
+## PDF 원본 대조: scripts/pdf_compare.py
+
+PDF를 보고 옮긴 `.hwpx`에서 빠지거나 더해진 글자를 찾는다. `qa_hwpx.py --source-pdf`가 advisory `source-pdf` 항목으로 부른다. PyMuPDF(선택 의존성)가 필요하고, 없으면 `todo`에 `tool_error`가 나온다(통과가 아니다).
+
+```bash
+python3 scripts/qa_hwpx.py 결과.hwpx --source-pdf 원본.pdf [--render out/]
+python3 scripts/pdf_compare.py 결과.hwpx 원본.pdf [--rendered 렌더폴더]
+```
+
+- `missing`은 원본에 있고 결과에 없는 글자(`page`·`chars`·`text`), `extra`는 결과에만 있는 글자(`address`·`chars`·`text`). 앞의 40곳만 싣고 전체는 `missing_total`·`extra_total`(곳), `missing_chars`·`extra_chars`(글자 수). `missing`만 `todo`로 올라온다. `extra`는 일부러 더한 글일 수 있으니 목록을 보고 판단한다.
+- 공백을 빼고 문서 전체의 글자 수를 센다. 줄바꿈·쪽 나눔·칸 차례가 달라도 되지만, **글자 차례만 바뀐 것(`12` → `21`)은 잡지 못한다.** 숫자가 중요한 표는 눈으로도 대조한다. 물결(`~`·`∼`)과 가운뎃점(`·`·`ㆍ`)은 같은 글자로 본다.
+- 누락으로 세지 않고 `excluded`에 따로 적는 것: 쪽 번호(`page_numbers`), 목차 점선(`leaders`), 되풀이되는 머리글·바닥글·표 머리 행의 둘째부터(`repeated`, 글은 `repeated_text`), 그림에 가려진 글(`covered`, `in_result`가 true면 결과에 들어가 있다).
+- `--render`도 주면 `pages`에 원본과 렌더의 쪽 수를 적고, 쪽 나눔이 같을 때만 `by_page`로 쪽마다 견준다. 다르면 `"skipped"`와 이유가 나온다. 렌더 쪽 수는 근사치다.
+- 읽지 못한 글자 수는 `unreadable`(원본 글꼴에 글자 정보가 없음), 글자층이 없는 쪽은 `pages_without_text`. 모든 쪽에 글자층이 없는 스캔 PDF는 견주지 못한다.
+- 한글이 저절로 매기는 문단 번호·글머리표는 파일에 글자로 없어 `missing`에 나올 수 있다.
+- 글자만 본다. 색·글꼴·위치는 쪽 그림으로 대조한다.
 
 ## AI 친화 보고서 (행정안전부, 2026. 8.)
 

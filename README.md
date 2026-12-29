@@ -80,7 +80,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 
 | 일 | 명령 |
 |---|---|
-| **검증(한 번에)** | `qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official] [--review] [--writing] [--render out/]` |
+| **검증(한 번에)** | `qa_hwpx.py 결과.hwpx [--origin 원본.hwpx] [--official] [--review] [--writing] [--render out/] [--source-pdf 원본.pdf]` |
 | 채운 뒤 쪽 밀림 예측 | `drift_check.py 결과.hwpx --origin 원본.hwpx` (`qa_hwpx.py --origin`도 부름) |
 | 예시 값·작년 문구 남음 | `residue_check.py 결과.hwpx [--forbid "작년 행사명"]` |
 | 검증(따로) | `verify_hwpx.py 결과.hwpx` 후 `check_hwpx.py 결과.hwpx [원본.hwpx]` |
@@ -342,6 +342,7 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `export_md.py` | .hwpx → Markdown(제목·항목 깊이·합친 칸 표·그림 대체텍스트, `--memos`, 다시 `make_hwpx_blocks.py`로 되돌릴 수 있음) |
 | `source_to_hwpx.py` | PDF·DOCX·XLSX·스캔 그림 → Markdown 원고 → .hwpx(내용만. kordoc CLI가 있을 때만, OCR 사용·가려진 글 표시) |
 | `pdf_covered.py` | PDF에서 불투명한 그림·채움에 가려 보이지 않는 글 찾기(PyMuPDF가 있을 때만, `source_to_hwpx.py`가 부름) |
+| `pdf_compare.py` | PDF 원본과 결과 .hwpx의 글자 대조: 빠진·더해진 글자, 쪽 수(PyMuPDF가 있을 때만, `qa_hwpx.py --source-pdf`가 부름) |
 | `kordoc_bridge.py` | 설치된 kordoc CLI 찾기(`KORDOC_BIN` → PATH → `npx --no`, 내려받지 않음) |
 | `render_hwpx.py` | 페이지 렌더(한컴 → PDF/PNG, 없으면 rhwp SVG/PNG/PDF, `--no-png`면 쪽 점검만) |
 | `image_form.py` | 양식 그림에서 선·칸 크기 재기, 대상 그림과 렌더를 겹쳐 어긋남 재기 |

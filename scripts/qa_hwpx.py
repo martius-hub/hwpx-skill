@@ -5,6 +5,7 @@
   python3 qa_hwpx.py FILE.hwpx [--origin 원본.hwpx] [--official] [--letter] [--review]
                      [--writing] [--render 출력폴더] [--expected-pages N] [--highlight 글 ...]
                      [--forbid 글 ...] [--forbid-file 목록.json] [--ai-friendly] [--no-png] [--all-holes]
+                     [--source-pdf 원본.pdf]
 
 필수 검증(실패하면 ok=false, exit 1):
   verify   verify_hwpx.py   zip·mimetype(맨 앞, 무압축)·필수 파트·XML 파싱
@@ -17,6 +18,9 @@
   --origin    form_review.py 채운 양식의 남은 빈칸: 필수 칸(* 범례·"필수")·직접 기입 칸(서명·날인)·그 밖의 빈칸,
               원본에서 비어 있던 서명·날인 칸에 글이 들어간 곳(personal_filled). 결과의 form 항목
               drift_check.py 글이 길어져 늘어난 줄·커지는 표 행·더 생길 쪽(page_spill). 결과의 drift 항목
+  --source-pdf P  pdf_compare.py PDF 원본에서 옮긴 문서의 글자 대조: 원본에 있고 결과에 없는 글자(missing),
+              결과에만 있는 글자(extra). --render 도 주면 쪽 수와, 쪽 나눔이 같을 때 쪽별 차이도 본다.
+              PyMuPDF 가 필요하다. 없으면 통과가 아니라 tool_error 로 알린다. --origin(.hwpx 원본)과 다른 옵션이다
   --official  gonmun_lint.py 공문서 표기 검수(2025 편람, 요일·금액 한글 병기·맞춤법·외래어 포함)
   --letter    --official 과 함께: 시행문(기안문) 전용 규칙도 본다(hwpx_check official --letter).
               --review 도 주면 별도 항목(official-letter) 없이 review 항목의 official 점검이 --letter 로 돈다
@@ -48,7 +52,8 @@ todo: 선택 점검(advisory) 안에서 전달 전에 고치거나 사용자에�
   모으는 것: severity 가 error 인 지적(표기·예산 합계·윤문·구성 등), 렌더의 table_overflow(잘린 표 행),
   양식의 남은 필수 칸(form_required)·본인이 쓸 칸에 들어간 글(personal_filled), 쪽이 늘어남(page_spill),
   돌리지 못한 점검(tool_error: 패키지 없음, 도구가 멈춤, 렌더 실패·쪽 그림을 못 만듦),
-  --expected-pages 와 다른 쪽 수(page_count), 변경 추적 기록이 남음(track_changes). 사용자가 준 문장에서 나온 지적이면 고치지 말고 알리기만 한다.
+  --expected-pages 와 다른 쪽 수(page_count), --source-pdf 원본에서 빠진 글자(source_missing)·다른 쪽 수
+  (source_page_count)·글자층이 없어 견주지 못한 쪽(source_no_text), 변경 추적 기록이 남음(track_changes). 사용자가 준 문장에서 나온 지적이면 고치지 말고 알리기만 한다.
   --render 폴더는 새 폴더나 빈 폴더여야 한다. 비어 있지 않으면 그리지 않고(있던 파일은 그대로 둔다)
   tool_error 로 알린다. 그때 폴더에 있는 쪽 그림은 이번 결과가 아니다.
 holes: 채울 빈자리(○○, 그리고 "2027. ○. ○."·"(○)"·"○박 ○일"·"○시"·"○명"처럼 날짜·요일·
@@ -149,6 +154,24 @@ def _tool_failure(entry):
     return (reason, suggest) if reason else None
 
 
+def add_source_pdf(add, rep):
+    """PDF 원본 대조 결과에서 전달 전에 볼 것: 빠진 글자, 다른 쪽 수, 견주지 못한 쪽."""
+    if rep.get("missing_total"):
+        first = rep["missing"][0]
+        add({"source": "source-pdf", "rule": "source_missing", "address": f"{first['page']}쪽" if first["page"] else None,
+             "message": f"원본 PDF에 있는 글자 {rep['missing_chars']}자({rep['missing_total']}곳)가 결과에 없음",
+             "match": first["text"], "suggest": "advisory 의 source-pdf 항목 missing 을 보고 채운다"})
+    pages = rep.get("pages") or {}
+    if pages.get("result") is not None and pages["result"] != pages.get("source"):
+        add({"source": "source-pdf", "rule": "source_page_count",
+             "message": f"쪽 수가 원본과 다름: 원본 {pages.get('source')}쪽, 렌더 {pages['result']}쪽"})
+    if rep.get("pages_without_text"):
+        add({"source": "source-pdf", "rule": "source_no_text",
+             "message": "원본에서 글자층이 없어 견주지 못한 쪽: " + ", ".join(map(str, rep["pages_without_text"][:20]))
+                        + ("…" if len(rep["pages_without_text"]) > 20 else ""),
+             "suggest": "원본 쪽 그림과 눈으로 대조한다"})
+
+
 def collect_todo(advisory):
     """advisory 에서 전달 전에 꼭 볼 것만 모은다(ok 는 바꾸지 않는다)."""
     todo, seen = [], set()
@@ -181,6 +204,9 @@ def collect_todo(advisory):
             add({"source": name, "rule": "page_spill",
                  "message": f"채운 글로 늘어난 높이 {rep.get('total_added_mm')}mm 가 마지막 쪽 남은 자리"
                             f" {rep.get('last_page_slack_mm')}mm 를 넘어 쪽이 늘어날 수 있음"})
+            continue
+        if name == "source-pdf":
+            add_source_pdf(add, rep)
             continue
         if name == "render":
             count = rep.get("page_count_check") or {}
@@ -256,11 +282,11 @@ def compact_json(node, pad=""):
 def parse_args(argv):
     opts = {"origin": None, "official": False, "letter": False, "review": False,
             "writing": False, "render": None, "expected_pages": None, "highlight": [], "forbid": [],
-            "forbid_file": None, "ai_friendly": False, "no_png": False, "all_holes": False}
+            "forbid_file": None, "ai_friendly": False, "no_png": False, "all_holes": False, "source_pdf": None}
     files = []
     it = iter(argv)
     for a in it:
-        if a in ("--origin", "--render", "--expected-pages", "--highlight", "--forbid", "--forbid-file"):
+        if a in ("--origin", "--render", "--expected-pages", "--highlight", "--forbid", "--forbid-file", "--source-pdf"):
             value = next(it, None)
             if value is None:
                 sys.exit(f"{a} 뒤에 값이 필요합니다.\n\n" + __doc__)
@@ -292,6 +318,8 @@ def main():
         sys.exit(f"파일이 없습니다: {path}")
     if o["origin"] and not os.path.isfile(o["origin"]):
         sys.exit(f"원본 파일이 없습니다: {o['origin']}")
+    if o["source_pdf"] and not os.path.isfile(o["source_pdf"]):
+        sys.exit(f"PDF 원본 파일이 없습니다: {o['source_pdf']}")
 
     required = [run_tool("verify", "verify_hwpx.py", path),
                 run_tool("check", "check_hwpx.py", path, *([o["origin"]] if o["origin"] else []), "--json")]
@@ -327,6 +355,10 @@ def main():
             extra += ["--highlight", mark]
         extra += ["--no-png"] if o["no_png"] else ["--grid"]
         advisory.append(run_tool("render", "render_hwpx.py", path, "--output-dir", o["render"], *extra))
+    if o["source_pdf"]:
+        rendered = o["render"] and (advisory[-1].get("report") or {}).get("render_ok")
+        advisory.append(run_tool("source-pdf", "pdf_compare.py", path, o["source_pdf"],
+                                 *(["--rendered", o["render"]] if rendered else [])))
 
     checked = required[1].get("report", {})
     holes = placeholder_holes(path, checked["placeholders"]) if checked.get("placeholders") else []

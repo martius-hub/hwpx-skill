@@ -166,13 +166,18 @@ def _covers(page):
     return device.covers
 
 
-def _page_lines(page):
-    """그린 차례대로 묶은 줄 [[(글자, 가려졌나)]]. 겹쳐 그린 글자(굵게·그림자)는 한 번만 넣는다."""
+class Line(list):
+    """[(글자, 가려졌나)]. y 는 첫 글자의 기준선(위에서부터 pt)."""
+    y = 0.0
+
+
+def _page_lines(page, judge=True):
+    """그린 차례대로 묶은 줄. 겹쳐 그린 글자(굵게·그림자)는 한 번만 넣는다. judge=False 면 가려졌는지 보지 않는다."""
     page.set_rotation(0)
     trace = [t for t in page.get_texttrace() if t["type"] != 3]
     if not trace:
         return []
-    covers = _covers(page)
+    covers = _covers(page) if judge else []
     lines, last, seen = [], None, {}
     for t in trace:
         size = t["size"] or 1
@@ -191,7 +196,8 @@ def _page_lines(page):
                 twins.append((ox, oy))
             gap = ox - last[0] if last else 0
             if last is None or abs(oy - last[1]) > size * .5 or gap < -size or gap > size * 3:
-                lines.append([])
+                lines.append(Line())
+                lines[-1].y = oy
             elif gap > size * .2 and char.strip() and lines[-1] and lines[-1][-1][0].strip():
                 lines[-1].append((" ", hidden and lines[-1][-1][1]))
             lines[-1].append((char, hidden))
@@ -199,9 +205,10 @@ def _page_lines(page):
     return [line for line in lines if any(c.strip() for c, _ in line)]
 
 
-def scan(pdf: Path) -> dict:
-    """{"covered_text": [{"page", "lines"[, "whole_page"]}], ["unchecked": 이유]}. "_pages" 는 drop() 이 쓴다."""
-    result = {"covered_text": [], "_pages": []}
+def scan(pdf: Path, judge: bool = True) -> dict:
+    """{"covered_text": [{"page", "lines"[, "whole_page"]}], ["unchecked": 이유]}.
+    "_pages"(쪽마다 줄)는 drop() 과 pdf_compare.py 가, "_heights"·"_images"(그림이 있는 쪽)는 pdf_compare.py 가 쓴다."""
+    result = {"covered_text": [], "_pages": [], "_heights": [], "_images": []}
     pymupdf = load_pymupdf()
     if pymupdf is None:
         return {**result, "unchecked": NO_PYMUPDF}
@@ -210,8 +217,11 @@ def scan(pdf: Path) -> dict:
             if doc.needs_pass:
                 return {**result, "unchecked": "암호가 걸린 PDF 입니다"}
             for number, page in enumerate(doc, 1):
-                lines = _page_lines(page)
+                lines = _page_lines(page, judge)
                 result["_pages"].append(lines)
+                result["_heights"].append(page.rect.height)
+                if page.get_image_info():
+                    result["_images"].append(number)
                 hidden = ["".join(c for c, h in line if h).strip() for line in lines]
                 if any(hidden):
                     entry = {"page": number, "lines": [t for t in hidden if t]}
@@ -219,7 +229,7 @@ def scan(pdf: Path) -> dict:
                         entry["whole_page"] = True
                     result["covered_text"].append(entry)
     except Exception as e:      # 깨진 PDF, PyMuPDF 판이 달라 장치를 못 쓰는 경우: 변환은 그대로 한다
-        return {"covered_text": [], "_pages": [], "unchecked": f"PDF 를 확인하지 못했습니다: {type(e).__name__}: {e}"}
+        return {"covered_text": [], "_pages": [], "_heights": [], "_images": [], "unchecked": f"PDF 를 확인하지 못했습니다: {type(e).__name__}: {e}"}
     return result
 
 
