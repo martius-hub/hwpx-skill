@@ -33,7 +33,7 @@ from pua import map_pua
 
 LIMIT = 40
 EDGE = 0.15                  # 쪽 위아래 이만큼 안에서만 머리글·바닥글·쪽 번호를 찾는다
-SAME = str.maketrans({**dict.fromkeys("∼～〜˜", "~"), **dict.fromkeys("ㆍ・‧∙•", "·"), **dict.fromkeys("‐‑−", "-"),
+SAME = str.maketrans({**dict.fromkeys("∼～〜˜", "~"), **dict.fromkeys("ㆍᆞ・‧∙•", "·"), **dict.fromkeys("‐‑−", "-"),
                       "\u00ad": None, "\u200b": None, "\u200c": None, "\u200d": None, "\u2060": None, "\ufeff": None,
                       "ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl"})
 LEADER = re.compile(r"[.·․…‥]{4,}|[…‥]{2,}")
