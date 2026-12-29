@@ -240,7 +240,7 @@ just before `RHWP Public Batang` in the serif font lists of bold text only, and 
 ## chrisryugj/kordoc
 
 - Source: https://github.com/chrisryugj/kordoc (v4.25.79, commit b3ec2973e5c2; the redaction ports below
-  were updated against v4.25.88, commit 97a46dae; `fill_cells_hwpx.py` bracket checkboxes and `label_base`
+  were updated against v4.26.30, commit fe941f9e; `fill_cells_hwpx.py` bracket checkboxes and `label_base`
   were updated against v4.25.97, commit 10b36b95)
 - License: MIT
 - Copyright notice: Copyright (c) 2026 chrisryugj
@@ -274,9 +274,12 @@ thresholds and word lists:
   the older "guide;memo;" command form from `src/shared/field-command.ts` (v4.26.8).
 - `scripts/redact_hwpx.py`, `scripts/pii_rules.py` — format-preserving masking of number-type PII with a
   re-scan, simplified from `src/redact-hwpx.ts` and `src/redact-rules.ts` (v4.25.88: spaced hyphens,
-  single-separator and label-attached phones, dropped leading zeros, foreign passports, preview images).
+  single-separator and label-attached phones, dropped leading zeros, foreign passports, preview images;
+  v4.26.30: phones without an area code, number ranges, `82-2-…` and `O2-…` phones, Hangul mail domains,
+  unseparated 16-digit cards).
 - `scripts/pii_names.py` — opt-in name and address rules (region, surname and title dictionaries, stop
-  words, context gates, signature lines, address columns) from `src/redact-name-address.ts`;
+  words, context gates, signature lines, address columns; v4.26.30: unit numbers after a comma or a
+  reference bracket, counted phrases that are not addresses) from `src/redact-name-address.ts`;
   table-cell context adapted to HWPX cells.
 - `scripts/pii_table.py` — table column headings (`headingTracker`) from `src/redact-table.ts`, and
   cross-cell / line-broken number detection (`crossCellPii`, `brokenPii`) from `src/redact-cells.ts`.
@@ -398,6 +401,8 @@ scratch after that project's `replace_font` operation and the safety rules of it
 `scripts/form_review.py` (required cells marked by a `*` legend, signature/seal cells left for the
 signer) was written from scratch after the form review of v0.14.2
 (`apps/hwp/studio-plugin/form-review.mjs`, PR #891).
+`deleted_parts` in `scripts/hwpx_common.py` (text removed under change tracking) was written from scratch after
+the rules described in that project's `packages/hwp5-wasm/src/hwpx_track.rs` (commit 24ca71d85).
 The date-line exception for Markdown lists (`starts_with_date` in `scripts/hwpx_common.py`), the
 `double_mark` rule in `scripts/layout_lint.py`, and the bank-name and other-number handling in
 `scripts/pii_rules.py` were written after fixes in v0.14.3 and v0.14.4; the date and number patterns there

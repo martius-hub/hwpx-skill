@@ -163,7 +163,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx --render out/
 
 ## 점검
 
-- `qa_hwpx.py 결과.hwpx`가 `"ok": true`인지, `placeholders`에 남은 `○○`가 채울 곳 목록과 맞는지 본다.
+- `qa_hwpx.py 결과.hwpx`가 `"ok": true`인지, `holes`에 남은 `○○`가 채울 곳 목록과 맞는지 본다.
 - 명세의 `"summary"`(문서요지)·`"keywords"`(키워드)를 문서 내용에 맞게 고친다(한글 키 `"요지"`·`"키워드"`로 써도 된다). 문서 정보의 설명·키워드 칸에 들어간다.
 - `--official`은 `○○:○○` 같은 시간 자리를 쌍점 띄어쓰기로 잘못 짚을 수 있다. 값을 채우면 사라진다.
 - 표가 많으므로 `--render out/`로 쪽별 PNG를 보고 칸이 꺾이거나 쪽이 넘치지 않는지 확인한다.

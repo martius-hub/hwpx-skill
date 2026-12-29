@@ -18,6 +18,9 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
                     첫 행이 모두 <th> 면 머리 행, 다른 <th> 는 굵게·회색 바탕. 표 안의 표는 글로 풀어 칸에 넣는다
   <!-- pagebreak --> 또는 \newpage    쪽 나누기
   ![설명](그림.png)  줄 하나에 그림만 있으면 가운데 그림 블록(설명은 대체텍스트, 경로는 원고 파일 기준)
+  [글](주소)·[글][이름]  글만 넣는다(뺀 웹 주소는 만들 때 알려 준다). <주소>·<전자우편>은 꺾쇠만 뺀다. "[계획](안)"은 글자 그대로
+  - [ ] / - [x]     □ / ■
+  > 인용            기호를 빼고 본문으로(>> 는 보도자료 소제목 기호라 남긴다). <!-- 주석 --> 은 넣지 않는다
   빈 줄은 문단 구분일 뿐이고, 빈 줄을 두 번 이상 연달아 두면 빈 문단 하나가 들어간다.
   ``` 코드 ```(또는 ~~~) 안의 줄은 그대로 본문 문단. 수평선(---)은 무시한다.
   ```mermaid 흐름도·어골도 ```   한글 도형 묶음(아래 "mermaid" 블록). ```mermaid lanes 면 subgraph 를 담당 띠로.
@@ -392,10 +395,130 @@ def _attach_end(blocks):
     return True
 
 
+# 글자로 찍히면 안 되는 Markdown 문법. 앞에 \\ 가 있으면(export_md.py 가 이스케이프한 글자) 문법이 아니다.
+MD_FENCE = re.compile(r"^\s*(```+|~~~+)")
+MD_BREAK = re.compile(r"<!-- page ?break -->")
+MD_COMMENT = re.compile(r"(?<![\\`])<!--(?! page ?break -->).*?-->", re.S)
+MD_QUOTE = re.compile(r"^\s*(?:>(?!>)\s?)(?:\s*>(?!>)\s?)*")           # ">>" 는 보도자료 소제목 기호라 남긴다
+MD_TASK = re.compile(r"^(\s*(?:[-*+]|\d+[.)])\s+)\[([ xX])\]\s+(?=\S)")
+MD_AUTOLINK = re.compile(r"(?<![\\(`])<((?:[a-z][a-z0-9+.-]*://|mailto:)[^\s<>]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)>", re.I)
+MD_REFDEF = re.compile(r"^\s{0,3}\[(?!\^)([^\[\]]+)\]:\s*<?(\S+?)>?(?:\s+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\s*$")
+_LINK_TEXT = r"(?<![\\!`\]])\[((?:\\.|\*\*|[^\[\]\\])+)\]"
+MD_LINK = re.compile(_LINK_TEXT + r"\(\s*<?((?:[^\s()<>]|\([^\s()]*\))+)>?(?:\s+(?:\"[^\"]*\"|'[^']*'))?\s*\)")
+MD_REFLINK = re.compile(_LINK_TEXT + r"\[([^\[\]]*)\]")
+# 주소로 볼 것만 링크다. "[추진계획](안)", "[주요 일정](25일·화)" 는 글이다
+MD_TARGET = re.compile(r"[a-z][a-z0-9+.-]*://|(?:mailto|tel):|www\.|\.{0,2}/|#|[^\s]+\.(?:html?|md|pdf|hwpx?|docx?|xlsx?|pptx?|csv|txt|zip|"
+                       r"png|jpe?g|gif|kr|com|org|net)(?:[/?#]|$)", re.I)
+
+
+def _join_bold(lines):
+    """여러 줄에 걸친 **굵게**를 줄마다 감싼다(한 줄이 한 문단이라 짝이 갈린다). 짝 없는 별은 그대로 둔다."""
+    stop = re.compile(r"^\s*(?:$|#{1,6}\s|\||[-*+]\s|```|~~~|<|-{3,}\s*$)")
+    for k, line in enumerate(lines):
+        if "**" not in line or stop.match(line) and not re.match(r"^\s*[-*+]\s", line):
+            continue
+        spans = _bold_spans(line)
+        start = spans[-1][3] if spans else 0
+        opener = re.search(r"(?<![\w\\*])\*\*(?=[^\s*])", line[start:])
+        if not opener:
+            continue
+        for m in range(k + 1, min(k + 5, len(lines))):
+            if stop.match(lines[m]):
+                break
+            if "**" not in lines[m]:
+                continue
+            if len(re.findall(r"(?<!\\)\*\*", lines[m])) % 2 == 1 and re.match(r"[^*]*[^\s*\\]\*\*(?!\*)", lines[m]):
+                for n in range(k, m + 1):
+                    body = lines[n].rstrip()
+                    lead = len(body) - len(body.lstrip())
+                    lines[n] = (body if n == k else body[:lead] + "**" + body[lead:]) + ("" if n == m else "**")
+            break
+    return lines
+
+
+def md_prepare(lines):
+    """코드 펜스 밖 줄에서 주석·인용 기호·링크·할 일 상자·여러 줄 굵게·양끝 | 없는 표를 변환기가 아는 꼴로 고친다.
+    링크는 글만 남긴다. (고친 줄 목록, 글만 남기고 주소를 뺀 링크 목록)을 돌려준다."""
+    chunks, fence = [[False, []]], None                  # [코드인가, 줄들]
+    for line in lines:
+        f = MD_FENCE.match(line)
+        if f and fence is None:
+            fence = f.group(1)[0]
+            chunks.append([True, [line]])
+        elif f and fence == f.group(1)[0]:
+            fence = None
+            chunks[-1][1].append(line)
+            chunks.append([False, []])
+        else:
+            chunks[-1][1].append(line)
+    refs, dropped, out = {}, [], []
+    whole = "\n".join(x for code, part in chunks if not code for x in part).lower()
+    for code, part in chunks:
+        if not code:
+            for line in part:
+                d = MD_REFDEF.match(line)
+                key = d.group(1).strip().lower() if d else ""
+                if d and MD_TARGET.match(d.group(2)) and (f"][{key}]" in whole or f"[{key}][]" in whole):
+                    refs[key] = d.group(2)               # 가리키는 링크가 없는 "[출처]: https://…" 는 글로 남는다
+
+    def link(m):
+        text, url = m.group(1), m.group(2)
+        if not MD_TARGET.match(url):
+            return m.group(0)
+        if url.startswith(("http", "www.")) and url not in text:
+            dropped.append((text, url))
+        return text
+
+    def reflink(m):
+        url = refs.get((m.group(2) or m.group(1)).strip().lower())
+        if not url:
+            return m.group(0)
+        dropped.append((m.group(1), url))
+        return m.group(1)
+
+    for code, part in chunks:
+        if code:
+            out += part
+            continue
+        # 주석만 있던 줄은 빈 줄이 아니라 없는 줄로 친다(빈 줄 두 번은 빈 문단이 된다)
+        text = MD_COMMENT.sub(lambda m: "\x00", "\n".join(part))
+        part = [x.replace("\x00", "") for x in text.split("\n") if "\x00" not in x or x.replace("\x00", "").strip()]
+        done = []
+        for line in part:
+            quote = MD_QUOTE.match(line)
+            if quote:
+                line = line[quote.end():]
+                if re.fullmatch(r"\[!\w+\]\s*", line):       # GitHub 알림 상자의 종류 표시([!NOTE])
+                    continue
+            d = MD_REFDEF.match(line)
+            if d and d.group(1).strip().lower() in refs:
+                continue
+            line = MD_TASK.sub(lambda m: m.group(1) + ("□ " if m.group(2) == " " else "■ "), line)
+            if "](" in line:
+                line = MD_LINK.sub(link, line)
+            if refs and "][" in line:
+                line = MD_REFLINK.sub(reflink, line)
+            done.append(MD_AUTOLINK.sub(lambda m: re.sub(r"^mailto:", "", m.group(1)), line))
+        k = 0
+        while k + 1 < len(done):                         # 가 | 나 / ---|--- / 1 | 2
+            head, sep = done[k], done[k + 1]
+            if ("|" in sep and MD_TABLE_SEP.match(sep) and not head.strip().startswith("|")
+                    and len(md_cells(head)) == len(md_cells(sep)) > 1):
+                while k < len(done) and re.search(r"(?<!\\)\|", done[k]):
+                    if not done[k].strip().startswith("|"):
+                        done[k] = "| " + done[k].strip()
+                    k += 1
+            else:
+                k += 1
+        out += _join_bold(done)
+    return out, dropped
+
+
 def markdown_to_spec(md, title=None):
     """Markdown 원고를 make_hwpx_blocks 명세(dict)로 바꾼다. 붙여 넣은 흔적은 먼저 지운다(clean_pasted)."""
     md, _removed = clean_pasted(md)
-    blocks, lines, i, blank_run, in_code = [], md.replace("\r\n", "\n").split("\n"), 0, 0, None
+    lines, _links = md_prepare(md.replace("\r\n", "\n").split("\n"))
+    blocks, i, blank_run, in_code = [], 0, 0, None
     parent = -1                 # 바로 위 번호 소제목(## 1. …)의 단계(기호 없는 '- 항목'을 그 아래로)
     doc_title = title
     while i < len(lines):
@@ -439,7 +562,7 @@ def markdown_to_spec(md, title=None):
             continue
         blank_run = 0
         stripped = line.strip()
-        if stripped in ("<!-- pagebreak -->", "<!-- page break -->", "\\newpage", "\\pagebreak"):
+        if MD_BREAK.fullmatch(stripped) or stripped in ("\\newpage", "\\pagebreak"):
             blocks.append({"page_break": True})
             continue
         pic = re.fullmatch(r'!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)', stripped)
@@ -1433,6 +1556,10 @@ def main():
         removed = clean_pasted(raw)[1]
         if removed:
             print(f"붙여 넣은 흔적·내부 식별자 {removed}곳을 지웠습니다(--print-spec 으로 결과 확인).", file=sys.stderr)
+        links = md_prepare(clean_pasted(raw)[0].replace("\r\n", "\n").split("\n"))[1]
+        if links:
+            print(f"링크 {len(links)}곳은 글만 넣고 웹 주소를 뺐습니다: "
+                  + ", ".join(f"{t} <{u}>" for t, u in links[:10]) + (" …" if len(links) > 10 else ""), file=sys.stderr)
     if summary is not None:
         spec["summary"] = summary
     if keywords is not None:

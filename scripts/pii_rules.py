@@ -145,7 +145,78 @@ def _phone(m, header=None, mobile=True):
 
 
 def _landline(m, header=None):
-    return _phone(m, header, mobile=False)
+    return _phone(m, header, mobile=False) and _tail_ok(m, header)
+
+
+_BANK_BEFORE = re.compile(r"(?:계\s*좌(?:\s*번\s*호)?|입\s*금|은\s*행|뱅\s*크|신한|국민|우리|하나|기업|농협|수협|신협|새마을(?:\s*금고)?|"
+                          r"우체국|SC\s*제일|씨티|산업|부산|대구|경남|광주|전북|제주|카카오|케이|토스)(?:\s*은\s*행)?\s*[:：]?\s*$")
+
+
+def _tail_ok(m, header=None):
+    """끝 번호 범위("02-2345-7521-3"은 7521~7523번)를 받을지. 꼬리는 끝자리보다 커야 하고, 은행 이름·계좌·다른 번호
+    이름표 뒤거나 붙여 쓴 번호면 아니다. 이름표가 없으면 열 번호를 넘는 꼬리는 계좌 모양이라 받지 않는다."""
+    t = re.match(r"-(\d{1,2})", m.string[m.end():m.end() + 3])
+    if not t:
+        return True
+    phone = _labelled(m, _PHONE_WORD, header)
+    if (not m.group("s2") or _BANK_BEFORE.search(_before(m, 24)) or _labelled(m, _ACCOUNT_WORD, header)
+            or (_OTHER_NO.search(_before(m, 20)) and not phone)):
+        return False
+    run = int(t.group(1)) - int(m.group("last")[-len(t.group(1)):])
+    return run > 0 and (run <= 10 or phone)
+
+
+# 다른 번호가 오는 자리: "제82-2-949-2318", "품번 O2-7863-1310"
+_PART_NO = re.compile(r"(?:(?<![가-힣])제|품\s?번|규\s?격|도\s?면|문\s?서|형\s?식)[\s:：(]{0,3}$")
+
+
+def _odd_phone(m, header=None):
+    """+ 없이 적은 국제 번호(82-2-…)와 0 을 영문 O 로 친 번호(O2-…). 다른 번호의 이름표가 있으면 아니다."""
+    if re.fullmatch(r"0+", m.group("m") + m.group("last")):
+        return False
+    return _labelled(m, _PHONE_WORD, header) or not (
+        _PART_NO.search(_before(m, 8)) or _OTHER_NO.search(_before(m, 20)) or (header and _OTHER_NO.search(header)))
+
+
+_LOCAL_LABEL = re.compile(r"(?:전\s*화(?:\s*번\s*호)?|전\s*송|팩\s*스|연\s*락\s*처|내\s*선|☎|☏|"
+                          r"(?<![A-Za-z])(?:tel|fax|phone))[^0-9A-Za-z가-힣]{0,6}$", re.I)
+_LOCAL_TITLE = re.compile(r"(?:과장|팀장|계장|국장|실장|부장|차장|소장|센터장|주무관|사무관|서기관|담당자?|주임|대리|직원|교사|[가-힣]과|[가-힣]팀)"
+                          r"\s?[(（]\s?(?:☎|☏)?\s?$")
+
+
+def _local_phone(m, header=None):
+    """지역번호 없는 전화("☎2345-6789", "총무과장(2345-1450)"). 이름표나 직위·부서 괄호 바로 뒤, 전화 열의 칸 첫머리,
+    그런 번호에 쉼표·빗금으로 이어 적은 자리일 때만."""
+    before = _before(m, 40)
+    if _LOCAL_LABEL.search(before):
+        return True
+    if re.fullmatch(r"(?:19|20)\d\d", m.group("m")) and re.fullmatch(r"(?:19|20)\d\d", m.group("last")):
+        return False                                    # "담당(2024-2026)" 은 기간
+    if _LOCAL_TITLE.search(before):
+        return True
+    listed = re.search(r"\d{3,4}-(\d{4})\s?[,/·]\s?$", before)
+    if header and _PHONE_WORD.search(header):
+        return bool(re.search(r"(?:^|\|)\s*$", before) or listed)
+    return bool(listed and _LOCAL_LABEL.search(re.sub(r"(?:\d{3,4}-\d{4}\s?[,/·]\s?)+$", "", before)))
+
+
+_LONG_ID = re.compile(r"(?:번\s?호|코\s?드|주\s?문|송\s?장|거\s?래|승\s?인|접\s?수|납\s?부|등\s?기|증|값|키|해\s?시|"
+                      r"(?<![A-Za-z])(?:ID|No|S/N|key|hash|value))[^0-9A-Za-z가-힣\n]{0,6}$", re.I)
+_IN_URL = re.compile(r"(?:(?://|www\.)[^\s|<>\"']*|[?&]\w+=)$", re.I)
+
+
+def _card_bare(m, header=None):
+    """붙여 쓴 15~16자리. 카드 이름표가 있거나, 16자리이고 카드 발급 머리(3·4·5·6·9)로 시작하며 앞에 다른 번호
+    이름표가 없고 누리집 주소나 표 칸 하나를 다 차지한 값(번호 열)이 아닐 때만."""
+    if not _luhn(m):
+        return False
+    if _labelled(m, _CARD_WORD, header):
+        return True
+    near = _before(m, 40)
+    return (len(m.group(0)) == 16 and m.group(0)[0] in "34569" and not (header or "").strip()
+            and not _LONG_ID.search(near) and not _OTHER_NO.search(near) and not re.search(r"\|\s*$", near)
+            and not _IN_URL.search(_before(m, 200))
+            and not re.match(r"\s?(?:건|원|개|번|[A-Za-z])", m.string[m.end():m.end() + 2]))
 
 
 def _bare_mobile(m, header=None):
@@ -202,10 +273,14 @@ _HY = r" {0,2}- {0,2}"                       # 손으로 친 하이픈 (앞뒤 �
 _PSEP = r"(?: {0,2}- {0,2}| {1,3}|[.·])"     # 전화 구분자
 _AREA = r"0(?:2|3[1-3]|4[1-4]|5[1-5]|6[1-4]|70|80|50[2-8])"
 _PEND = r"(?![0-9A-Za-z@-])"
+_PEND_TAIL = rf"(?:{_PEND}|(?=-\d{{1,2}}(?![0-9A-Za-z@-])))"     # 끝 번호 범위("…-7521-3")까지. 꼬리는 가리지 않는다
 # 영문 전화 이름표에 바로 붙은 번호의 앞 경계 ("TEL02-450-1234", "H.P010-…")
 _PHONE_LABEL_BEFORE = "|".join(rf"(?<=(?<![A-Za-z]){w})" for w in
                                ("Tel", "tel", "TEL", "Fax", "fax", "FAX", "HP", "hp", "Hp", "H.P", "h.p", "Mobile",
                                 "mobile", "Phone", "phone", "Tel.", "TEL.", "tel.", "Fax.", "FAX."))
+
+# 전자우편 도메인 한 마디: 영문이거나 한글("hong@가온시.kr"). 섞어 받으면 "…kr입니다.pdf" 의 "kr입니다" 가 한 마디가 된다
+_MAIL_LABEL = r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?|[가-힣0-9](?:[가-힣0-9-]*[가-힣0-9])?)"
 
 # 경계는 영숫자만 본다(파이썬 \w 는 한글·밑줄도 담아 "연락처010-…"·"동의서_010-….pdf" 를 놓쳤다).
 # (규칙 id, 이름, 정규식, 검증 함수 또는 None). 검증 함수는 (매치, 열 머리 글)을 받는다.
@@ -225,12 +300,13 @@ RULES = [
      re.compile(r"(?<![0-9A-Za-z@.-])(?P<front>\d{3,5})(?P<back>(?P<m>[3478]\d{6}))(?![0-9A-Za-z@-])"), _bare_rrn_dropped),
     ("email", "전자우편",
      re.compile(r"(?=[A-Za-z0-9])(?<![0-9A-Za-z%+])(?<![0-9A-Za-z][._\-])[A-Za-z0-9](?P<m>[A-Za-z0-9._%+-]{1,100}) ?@ ?"
-                r"(?P<domain>[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*"
-                r"\.(?P<tld>[A-Za-z]{2,24}))(?![0-9A-Za-z-])"), _email),
+                rf"(?P<domain>{_MAIL_LABEL}(?:\.{_MAIL_LABEL})*\.(?P<tld>[A-Za-z]{{2,24}}|한국))(?![0-9A-Za-z-])"), _email),
     ("card", "카드번호",
      re.compile(r"(?<![0-9A-Za-z-])\d{4}(?P<sep>[- ])(?P<m>\d{4}(?P=sep)\d{4})(?P=sep)\d{4}(?![0-9A-Za-z-])(?![- ]\d)"), _luhn),
     ("card", "카드번호(AMEX)",
      re.compile(r"(?<![0-9A-Za-z-])3[47]\d{2}(?P<sep>[- ])(?P<m>\d{6}(?P=sep)\d)\d{4}(?![0-9A-Za-z-])(?![- ]\d)"), _luhn),
+    ("card", "카드번호(붙여 씀)",
+     re.compile(r"(?<![0-9A-Za-z@.-])(?<!\d,)\d{4}(?P<m>\d{7,8})\d{4}(?![0-9A-Za-z@-])(?![.,]\d)"), _card_bare),
     # 하이픈 앞뒤를 띄운 번호("5312 - 9275 - …")는 범위·빼기 표기와 모양이 같아 그 번호의 이름표가 있을 때만
     ("card", "카드번호(띄운 하이픈)",
      re.compile(rf"(?<![0-9A-Za-z-])\d{{4}}{_HY}(?P<m>\d{{4}}{_HY}\d{{4}}|\d{{6}}{_HY}\d){_HY}\d{{4}}(?![0-9A-Za-z-])"
@@ -244,12 +320,18 @@ RULES = [
                 rf"(?P<s2>{_PSEP}?)(?P<last>\d{{4}}){_PEND}"), _phone),
     ("phone", "전화번호",
      re.compile(rf"(?:(?<![0-9A-Za-z@+(-])|{_PHONE_LABEL_BEFORE}){_AREA}(?P<s1>{_PSEP}?)(?P<m>\d{{3,4}})"
-                rf"(?P<s2>{_PSEP}?)(?P<last>\d{{4}}){_PEND}"), _landline),
+                rf"(?P<s2>{_PSEP}?)(?P<last>\d{{4}}){_PEND_TAIL}"), _landline),
     ("phone", "전화번호(괄호 지역번호)",
-     re.compile(rf"(?<![0-9A-Za-z@])\(?{_AREA}\)(?P<s1> ?)(?P<m>\d{{3,4}})(?P<s2>{_PSEP}?)(?P<last>\d{{4}}){_PEND}"),
-     lambda m, header=None: not re.fullmatch(r"0+", m.group("m") + m.group("last"))),
+     re.compile(rf"(?<![0-9A-Za-z@])\(?{_AREA}\)(?P<s1> ?)(?P<m>\d{{3,4}})(?P<s2>{_PSEP}?)(?P<last>\d{{4}}){_PEND_TAIL}"),
+     lambda m, header=None: not re.fullmatch(r"0+", m.group("m") + m.group("last")) and _tail_ok(m, header)),
+    ("phone", "국제 표기 전화번호(+ 없음)",
+     re.compile(rf"(?<![0-9A-Za-z@+.-])82-(?:2|3[1-3]|4[1-4]|5[1-5]|6[1-4]|70|80)-(?P<m>\d{{3,4}})-(?P<last>\d{{4}}){_PEND}"),
+     _odd_phone),
+    ("phone", "전화번호(0 을 O 로 씀)",
+     re.compile(rf"(?<![0-9A-Za-z@+.-])(?:[Oo](?:1[Oo016789]|2|3[1-3]|4[1-4]|5[1-5]|6[1-4]|70|80)|01[Oo])"
+                rf"-(?P<m>\d{{3,4}})-(?P<last>\d{{4}}){_PEND}"), _odd_phone),
     ("phone", "국제 표기 전화번호",
-     re.compile(rf"(?<![0-9A-Za-z@+])(?:\+82|\(\+82\))[-. ]?(?:\(0\) ?)?(?P<pre>1[016789]|2|3[1-3]|4[1-4]|5[1-5]|6[1-4]|70|80)"
+     re.compile(rf"(?<![0-9A-Za-z@+])(?:\+82|\(\+82\))[-. ]?(?:\(0\) ?)?\(?(?P<pre>1[016789]|2|3[1-3]|4[1-4]|5[1-5]|6[1-4]|70|80)\)?"
                 rf"(?P<s1>{_PSEP}?)(?P<m>\d{{3,4}})(?P<s2>{_PSEP}?)(?P<last>\d{{4}}){_PEND}"),
      lambda m, header=None: _phone(m, header, mobile=True)),
     ("phone", "휴대전화(앞 0 빠짐)",
@@ -286,6 +368,10 @@ RULES = [
     ("account", "계좌번호(열 머리, 붙여 씀)",
      re.compile(r"(?<![0-9A-Za-z@.-])(?<!\d,)(?P<v>(?P<m>\d{6,12})\d{4})(?![0-9A-Za-z@-])(?!,\d)"), _account_head),
 ]
+# 지역번호 없는 전화. 주소의 동-호("연락처 … 자양로 117, 302-1502")와 모양이 같아 주소 규칙 뒤에 본다
+LOCAL_PHONE = ("phone", "전화번호(지역번호 없음)",
+               re.compile(rf"(?:(?<![0-9A-Za-z@+-])(?<!\d\.)(?<!\d,)|{_PHONE_LABEL_BEFORE})(?P<m>[2-9]\d{{2,3}})-(?P<last>\d{{4}})"
+                          rf"{_PEND_TAIL}"), _local_phone)
 OPT_IN_IDS = ["crn"]                 # rules에 직접 넣었을 때만 찾는 번호 규칙
 NUMBER_IDS = sorted({r[0] for r in RULES} - set(OPT_IN_IDS))
 NAME_IDS = ["address", "name"]
@@ -297,9 +383,10 @@ def find(text, rules=None, header=None):
     rules가 None이면 기본 번호 규칙만(crn 같은 opt-in 규칙은 빼고). header는 표 칸 글일 때 그 열의 머리칸 글이다
     (이름 규칙과 열 머리로만 걸리는 번호가 쓴다). 칸을 이어 붙인 글이면 글 자리 → 머리 글 함수도 된다(번호 규칙만)."""
     taken, out = [], []
-    for rid, label, rx, check in RULES:
+
+    def scan(rid, label, rx, check):
         if (rid not in rules) if rules is not None else rid in OPT_IN_IDS:
-            continue
+            return
         for m in rx.finditer(text):
             if check is not None and not check(m, header(m.start("m")) if callable(header) else header):
                 continue
@@ -308,9 +395,13 @@ def find(text, rules=None, header=None):
                 continue
             taken.append(span)
             out.append((m.start(), m.end(), rid, label, [span]))
+
+    for rule in RULES:
+        scan(*rule)
     if rules is not None and set(rules) & set(NAME_IDS):
         import pii_names
         out += pii_names.find(text, rules, taken, None if callable(header) else header)
+    scan(*LOCAL_PHONE)
     return sorted(out)
 
 

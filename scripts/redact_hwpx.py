@@ -31,14 +31,14 @@ crn 법인등록번호("법인(등록)번호" 이름표 옆, 검증 숫자)는 �
   그림은 다시 압축하지 않고(화질 그대로) 정보 덩이만 떼며, JPEG 방향 값은 남겨 보이는 모양이 같다.
   저장한 뒤 다시 읽어 사진 정보가 남았으면 결과 파일을 지우고 exit 2. --exif-only 는 번호는 두고 이것만 한다.
 - 규칙은 kordoc(MIT) src/redact-rules.ts·src/redact-name-address.ts, 표 문맥은 src/redact-table.ts·
-  src/redact-cells.ts, 동작은 src/redact-hwpx.ts를 간추려 옮겼다(v4.25.88 기준).
+  src/redact-cells.ts, 동작은 src/redact-hwpx.ts를 간추려 옮겼다(v4.26.30 기준).
 """
 import json
 import os
 import sys
 import xml.etree.ElementTree as ET
 
-from hwpx_common import PREVIEW_CONTROL_TEXT, blank_preview_image, utf8_stdio
+from hwpx_common import PREVIEW_CONTROL_TEXT, blank_preview_image, deleted_parts, utf8_stdio
 from hwpx_edit import Package, Q, local, own_ts, text_map
 import photo_meta
 import pii_rules
@@ -146,6 +146,19 @@ def _record(found, entry, text, pos, rid, label, mask, where=None):
 
 def redact_paragraph(p, rules, mask, found, entry, ctx=None):
     text, locs = text_map(p, display=False)
+    changed = _redact_text(text, locs, rules, mask, found, entry, ctx)
+    # 변경 추적으로 지운 글도 파일에 남아 있어 위에서 함께 가린다. 번호 가운데를 고쳐 지운 글이 끼어 있으면
+    # ("010-23[99]45-6789") 이어 보아서는 번호로 읽히지 않으므로, 지운 글을 뺀 글로 한 번 더 본다.
+    dead = deleted_parts(own_ts(p))
+    if dead:
+        text, locs = text_map(p, display=False)
+        live = [i for i, at in enumerate(locs)
+                if at is None or (at[0] if at[1] == "text" else at[1][1]) not in dead]
+        changed |= _redact_text("".join(text[i] for i in live), [locs[i] for i in live], rules, mask, found, entry, ctx)
+    return changed
+
+
+def _redact_text(text, locs, rules, mask, found, entry, ctx):
     if ctx:
         left, right, header = ctx
         pre, post = (left + " | ") if left else "", (" | " + right) if right else ""
