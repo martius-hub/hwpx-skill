@@ -332,7 +332,7 @@ def main():
                 q = {}
             item["qa_ok"] = qcode == 0
             item["qa_errors"] = q.get("errors", []) if q else [qout[:OUTPUT_LIMIT]]
-            item["placeholders"] = len(q.get("placeholders", []))
+            item["placeholders"] = q.get("holes_total", 0)
             if o["mask_values"]:
                 item["qa_errors"] = [f"[가림 {len(e)}자]" for e in item["qa_errors"]]
         return item

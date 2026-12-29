@@ -4,7 +4,7 @@
 사용:
   python3 qa_hwpx.py FILE.hwpx [--origin 원본.hwpx] [--official] [--letter] [--review]
                      [--writing] [--render 출력폴더] [--expected-pages N] [--highlight 글 ...]
-                     [--forbid 글 ...] [--forbid-file 목록.json] [--ai-friendly] [--no-png]
+                     [--forbid 글 ...] [--forbid-file 목록.json] [--ai-friendly] [--no-png] [--all-holes]
 
 필수 검증(실패하면 ok=false, exit 1):
   verify   verify_hwpx.py   zip·mimetype(맨 앞, 무압축)·필수 파트·XML 파싱
@@ -33,11 +33,12 @@
               쪽 배치·빈 공간·표 넘침을 훑고, 이상한 쪽만 쪽별 그림으로 자세히 본다.
   --no-png    --render 와 함께: 쪽 PNG·쪽 모음 그림 없이 SVG·pages.html·page_review(쪽 채움·아래 빈 곳·꼬리 줄)만
               만든다(빠른 중간 확인). 마지막 확인은 이것 없이 한다.
+  --all-holes 빈자리가 40개를 넘어도 holes 에 모두 싣는다(기본은 앞의 40개와 전체 수 holes_total)
   --highlight T  --render 와 함께: 쪽 그림에서 글 T 를 형광펜으로 칠한다(여러 번 줄 수 있다).
               채운 값·고친 문구를 찾아 보기 쉽게 한다. 결과의 render 항목 highlights 에 찾은 수·쪽.
 
 표준 라이브러리만 쓴다(선택 점검이 부르는 도구는 각자의 의존성이 필요하다).
-출력: {"file", "ok", "todo": [고칠 것], "errors": [check 오류], "placeholders": [채울 ○○ 문단],
+출력: {"file", "ok", "todo": [고칠 것], "errors": [check 오류], "holes_total": 빈자리 수,
        "holes": [{"address", "block", "text"}], "alt_text": [설명을 확인할 그림·도형],
        "forbidden": [남은 금지어], "residue": [남은 예시 값], "required": [...], "advisory": [...]}
 각 항목: {"name", "ok", "exit", "output"}; 도구가 없거나 실행하지 못하면 "error".
@@ -47,11 +48,12 @@ todo: 선택 점검(advisory) 안에서 전달 전에 고치거나 사용자에�
   모으는 것: severity 가 error 인 지적(표기·예산 합계·윤문·구성 등), 렌더의 table_overflow(잘린 표 행),
   양식의 남은 필수 칸(form_required)·본인이 쓸 칸에 들어간 글(personal_filled), 쪽이 늘어남(page_spill),
   돌리지 못한 점검(tool_error: 패키지 없음, 도구가 멈춤, 렌더 실패·쪽 그림을 못 만듦),
-  --expected-pages 와 다른 쪽 수(page_count). 사용자가 준 문장에서 나온 지적이면 고치지 말고 알리기만 한다.
+  --expected-pages 와 다른 쪽 수(page_count), 변경 추적 기록이 남음(track_changes). 사용자가 준 문장에서 나온 지적이면 고치지 말고 알리기만 한다.
   --render 폴더는 새 폴더나 빈 폴더여야 한다. 비어 있지 않으면 그리지 않고(있던 파일은 그대로 둔다)
   tool_error 로 알린다. 그때 폴더에 있는 쪽 그림은 이번 결과가 아니다.
-holes: placeholders 와 같은 빈자리(○○, 그리고 "2027. ○. ○."·"(○)"·"○박 ○일"·"○시"·"○명"처럼 날짜·요일·
+holes: 채울 빈자리(○○, 그리고 "2027. ○. ○."·"(○)"·"○박 ○일"·"○시"·"○명"처럼 날짜·요일·
   기간·시각·단위 자리의 한 글자 ○. 글머리표 ○와 표 칸의 ○ 표시는 뺀다)를 블록 주소(S0.P3 문단, S0.T1.R2.C1 표 칸)와 함께 낸다(.hwpx 만).
+  머리말·꼬리말·각주의 빈자리는 주소 없이 "block": "other". 40개까지만 싣고(--all-holes 면 모두) 전체 수는 holes_total.
   "채울 곳 목록"을 만들거나 fill_cells_hwpx.py fill 의 "cells" 에 그대로 넣을 때 쓴다.
 """
 import json
@@ -60,7 +62,9 @@ import re
 import subprocess
 import sys
 
-from hwpx_common import has_placeholder, utf8_stdio
+import zip_gate
+from hwpx_common import has_placeholder, track_changes, utf8_stdio
+from pua import map_pua
 
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_LIMIT = 4000
@@ -109,6 +113,7 @@ def run_tool(name, script, *args):
     return entry
 
 
+HOLES_LIMIT = 40
 TODO_RENDER_CODES = {"table_overflow"}
 
 
@@ -192,31 +197,66 @@ def collect_todo(advisory):
     return todo
 
 
-def placeholder_holes(path):
-    """빈자리(hwpx_common.has_placeholder)를 블록 주소와 함께. 표 행 줄이면 빈자리가 든 칸마다 하나씩."""
+def placeholder_holes(path, found):
+    """빈자리(hwpx_common.has_placeholder)를 블록 주소와 함께. 표 행 줄이면 빈자리가 든 칸마다 하나씩.
+    found(check_hwpx 가 찾은 빈자리 문단) 가운데 본문·표에 없는 것(머리말·꼬리말·각주)은 주소 없이 덧붙인다."""
     try:
         import doc_lines
         lines, addrs = doc_lines.lines_with_addresses(path)
     except Exception:                                  # 읽지 못하면 주소 없이(check 가 오류를 따로 낸다)
-        return []
-    holes = []
+        lines, addrs = [], []
+    holes, seen = [], []
     for line, info in zip(lines, addrs):
         if not info:
             continue
         if "address" in info:
             if has_placeholder(line):
                 holes.append({"address": info["address"], "block": info["block"], "text": line.strip()[:60]})
+                seen.append(line)
             continue
         for a, t in zip(info.get("cells", []), info.get("texts", [])):
             if a and has_placeholder(t):
                 holes.append({"address": a, "block": "cell", "text": t.strip()[:60]})
+                seen.append(t)
+    known = re.sub(r"[\s\\]+", "", "\n".join(seen))       # 칸 글은 문단을 잇고 | 를 이스케이프한 글이다
+    holes += [{"block": "other", "text": t.strip()[:60]} for t in dict.fromkeys(map(map_pua, found))
+              if re.sub(r"[\s\\]+", "", t) not in known]
     return holes
+
+
+def track_todo(path):
+    """변경 추적 기록이 남은 문서면 todo 항목. 지운 글은 화면에 안 보여도 파일 안에 있어 받는 사람이 되살릴 수 있다."""
+    try:
+        with zip_gate.open_zip(path) as z:
+            n = track_changes(z)
+    except Exception:                                  # 읽지 못하는 파일은 verify 가 알린다
+        return []
+    if not any(n.values()):
+        return []
+    return [{"source": "track", "rule": "track_changes",
+             "message": f"변경 추적 기록이 남아 있음: 넣은 곳 {n['insert']}, 지운 곳 {n['delete']}."
+                        " 지운 글도 파일 안에 남아 받는 사람이 볼 수 있음",
+             "suggest": "한글에서 변경 내용을 모두 적용하고 저장한 파일을 보낸다"}]
+
+
+def compact_json(node, pad=""):
+    """짧은 항목은 한 줄에 하나씩 적는 JSON. 들여쓰기로 늘어나는 글자를 줄인다."""
+    flat = json.dumps(node, ensure_ascii=False)
+    if not node or not isinstance(node, (dict, list)) or (pad and len(flat) <= 240):
+        return flat
+    inner = pad + " "
+    if isinstance(node, dict):
+        items = [f"{json.dumps(str(k), ensure_ascii=False)}: {compact_json(v, inner)}" for k, v in node.items()]
+    else:
+        items = [compact_json(v, inner) for v in node]
+    a, b = "{}" if isinstance(node, dict) else "[]"
+    return a + "\n" + ",\n".join(inner + x for x in items) + "\n" + pad + b
 
 
 def parse_args(argv):
     opts = {"origin": None, "official": False, "letter": False, "review": False,
             "writing": False, "render": None, "expected_pages": None, "highlight": [], "forbid": [],
-            "forbid_file": None, "ai_friendly": False, "no_png": False}
+            "forbid_file": None, "ai_friendly": False, "no_png": False, "all_holes": False}
     files = []
     it = iter(argv)
     for a in it:
@@ -228,7 +268,7 @@ def parse_args(argv):
                 opts[a[2:]].append(value)
             else:
                 opts[a[2:].replace("-", "_")] = value
-        elif a in ("--official", "--letter", "--review", "--writing", "--ai-friendly", "--no-png"):
+        elif a in ("--official", "--letter", "--review", "--writing", "--ai-friendly", "--no-png", "--all-holes"):
             opts[a[2:].replace("-", "_")] = True
         elif a.startswith("--"):
             sys.exit(f"알 수 없는 옵션: {a}\n\n" + __doc__)
@@ -289,7 +329,7 @@ def main():
         advisory.append(run_tool("render", "render_hwpx.py", path, "--output-dir", o["render"], *extra))
 
     checked = required[1].get("report", {})
-    placeholders = checked.get("placeholders", [])
+    holes = placeholder_holes(path, checked["placeholders"]) if checked.get("placeholders") else []
     alt_text = [f"{a['kind']}: {a['why']}" + (f" ('{a['text']}')" if a.get("text") else "")
                 for a in checked.get("alt_text", [])]
     errors = list(checked.get("errors", []))
@@ -297,11 +337,15 @@ def main():
         errors.append(required[1].get("error") or required[1].get("output", "check_hwpx 실행 실패"))
     ok = all(e["ok"] for e in required)
     found = residue.get("report", {})
-    report = {"file": path, "ok": ok, "todo": collect_todo(advisory), "errors": errors,
-              "placeholders": placeholders, "holes": placeholder_holes(path) if placeholders else [],
-              "alt_text": alt_text, "forbidden": found.get("forbidden", []), "residue": found.get("residue", []),
+    forbidden, residue_items = found.get("forbidden", []), found.get("residue", [])
+    for rep in (checked, found):                    # 위로 올린 목록은 점검 보고서 안에 되풀이하지 않는다
+        for key in ("placeholders", "alt_text", "forbidden", "residue"):
+            rep.pop(key, None)
+    report = {"file": path, "ok": ok, "todo": collect_todo(advisory) + track_todo(path), "errors": errors,
+              "holes_total": len(holes), "holes": holes if o["all_holes"] else holes[:HOLES_LIMIT],
+              "alt_text": alt_text, "forbidden": forbidden, "residue": residue_items,
               "required": required, "advisory": advisory}
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    print(compact_json(report))
     return 0 if ok else 1
 
 

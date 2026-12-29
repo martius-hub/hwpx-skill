@@ -860,7 +860,7 @@ class Regression(unittest.TestCase):
         self.assertTrue(report['ok'])
         self.assertEqual([e['name'] for e in report['required']], ['verify', 'check'])
         self.assertEqual([e['name'] for e in report['advisory']], ['residue', 'official', 'budget'])
-        self.assertEqual(report['placeholders'], ['담당: ○○○'])
+        self.assertEqual([h['text'] for h in report['holes']], ['담당: ○○○'])
         result = run('qa_hwpx.py', doc, '--origin', other)   # 표가 없는 문서와 비교하면 구조가 다르다
         self.assertEqual(result.returncode, 1, result.stderr)
         report = json.loads(result.stdout)
@@ -948,7 +948,7 @@ class Regression(unittest.TestCase):
             self.run_ok('make_hwpx_blocks.py', forms / f'{name}.json', doc)
             report = json.loads(self.run_ok('qa_hwpx.py', doc))
             self.assertTrue(report['ok'], (name, report['errors']))
-            self.assertTrue(report['placeholders'], name)       # 모르는 값은 ○○ 자리로 남는다
+            self.assertTrue(report['holes_total'], name)       # 모르는 값은 ○○ 자리로 남는다
             lint = json.loads(self.run_ok('gonmun_lint.py', '--hwpx', doc, '--format', 'json'))
             doc_level = [f['rule'] for f in lint['findings'] if f.get('scope') == 'document']
             self.assertEqual(doc_level, [], name)               # 요지·키워드, 동의서 고지 4항목

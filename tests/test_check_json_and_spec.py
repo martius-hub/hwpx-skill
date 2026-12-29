@@ -69,7 +69,7 @@ class CheckJson(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         report = json.loads(r.stdout)
         self.assertFalse(report['ok'])
-        self.assertEqual(report['placeholders'], ['담당 ○○'])
+        self.assertEqual([h['text'] for h in report['holes']], ['담당 ○○'])
         self.assertTrue(any('{{제목}}' in e for e in report['errors']))
         check = next(e for e in report['required'] if e['name'] == 'check')
         self.assertIn('report', check)

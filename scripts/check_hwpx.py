@@ -19,7 +19,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zip_gate
 
-from hwpx_common import MIMETYPE, alt_text_issues, has_placeholder, section_names, t_preview_text, utf8_stdio
+from hwpx_common import MIMETYPE, alt_text_issues, has_placeholder, kept_texts, section_names, utf8_stdio
 
 HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
 HH = "{http://www.hancom.co.kr/hwpml/2011/head}"
@@ -55,7 +55,7 @@ def finish(path):
 def text_of(root):
     lines = []
     for p in root.iter(HP + "p"):
-        s = "".join(t_preview_text(t) for t in p.findall(f"{HP}run/{HP}t"))  # 묶음 빈칸 뒤 글까지
+        s = "".join(kept_texts(p.findall(f"{HP}run/{HP}t")))  # 묶음 빈칸 뒤 글까지, 변경 추적으로 지운 글은 빼고
         lines.append(s)
     return lines
 

@@ -73,13 +73,29 @@ SIGUNGU = [
 REGION = (rf"(?:(?:{_alt(SIDO)})(?:\s{{0,2}}(?:{_alt(SIGUNGU)})){{0,2}}"
           rf"|(?:{_alt(SIGUNGU)})(?:\s{{0,2}}(?:{_alt(SIGUNGU)}))?)")
 EUPMYEON = r"[가-힣]{1,4}(?:읍|면)"
-DONGRI = r"[가-힣]{1,6}(?:\d{0,2}(?:동|리)|\d{1,2}가)"
+DONGRI = r"[가-힣]{1,6}(?:\d{0,2}(?:동|리)|\d{1,2}가|(?:동|로)\s[1-9]가)"
 ROAD = (r"(?:\d{1,2}[·.]\d{1,2}[가-힣]{0,6}|[가-힣]{1,10}\s\d{1,3}|[가-힣0-9]{1,15})(?<!으)(?:로|길)"
         r"(?:\s\d{1,4}(?:번[가-힣]?|[가-힣])?길)?")
-ADDR_END = (r"(?![0-9])(?!-\d)(?![.,]\d)(?![%％㎡㎞㎝㎜㏊℃°])(?=$|[^가-힣A-Za-z]|(?:에서|에게|에|의|은|는|이|가|을|를|"
+# 쉼표 뒤 "동-호" 줄임: "자양로 117, 101-1004". 둘째 수가 서너 자리이고 줄·칸 끝이나 문장부호 앞일 때만
+SHORT_NO = r"(?!(?:19|20)\d\d-)\d{1,4}-\d{3,4}(?!\d)(?!-\d)(?![.,]\d)"
+UNIT_SHORT = rf"\s?,\s?{SHORT_NO}(?=\s*(?:$|[\n|<.,;)\]☎☏]|\([가-힣]))"
+# "동성로2가 12-3" 의 가는 조사가 아니라 법정동 이름, "2가지" 는 세는 말
+ADDR_END = (rf"(?![0-9])(?!-\d)(?:(?![.,]\d)|(?<=\d\d)(?!,\d+-\d*00(?!\d))(?={UNIT_SHORT}))(?!가(?:지|구|량|닥|\s\d))"
+            r"(?![%％㎡㎞㎝㎜㏊℃°])(?=$|[^가-힣A-Za-z]|(?:에서|에게|에|의|은|는|이|가|을|를|"
             r"와|과|로|으로|까지|부터|번지|입니다|이다|이며|이고|외|일대|일원|부근|인근|소재|주변|내|앞|옆|쪽))")
+# 홀로 적힌 호·층 뒤에 오면 주소가 아닌 말: "2호 서식", "300호 규모"
+NOT_UNIT = (r"(?!\s{0,2}(?:안건|서식|의안|법안|별지|별표|양식|공고|사건|처분|문서|증거|규모|건물|높이|이상|이하|미만|초과|내외|정도|가량)"
+            r"(?:의|을|를|은|는|이|가|에|와|과|로|으로)?(?![가-힣]))")
+UNIT_HO = r"(?:제\s?)?\d{1,5}(?:-\d{1,4})?호"
+UNIT_FLOOR = r"(?:지하\s?|B)?\d{1,3}층"
+UNIT_DONG = r"(?:제\s?)?(?:\d{1,4}|[가나다라마바사아자차카타파하A-Z])동"
+TAIL_END = r"(?![.,]\d)(?=\s*(?:$|[\n|<.,;)\]☎☏]))"
+# 참고항목 괄호 뒤 상세주소: "(자양동, 광진아파트) 101동 1004호", "(자양동) 5층", "(자양동) 101-1004"
+REF_DETAIL = (rf"(?:\s{{0,2}}(?:,\s?)?(?:(?:{UNIT_DONG}\s?(?:{UNIT_FLOOR}\s?)?|{UNIT_FLOOR}\s?){UNIT_HO}{ADDR_END}"
+              rf"|(?:{UNIT_DONG}\s?{UNIT_FLOOR}|{UNIT_FLOOR}|{UNIT_HO}){ADDR_END}{NOT_UNIT}|\d{{1,4}}동{TAIL_END})"
+              rf"|{UNIT_SHORT}|\s{{1,2}}{SHORT_NO}{TAIL_END})?")
 DETAIL = (r"(?:(?:\s?,\s?|\s)(?:[가-힣A-Za-z0-9]{1,20}\s){0,2}(?:제|지하|B)?\s?\d{1,5}(?:-\d{1,4})?(?:호|층)"
-          + ADDR_END + ")?")
+          + ADDR_END + "|" + UNIT_SHORT + ")?")
 BLDG = r"(?:지하\s?)?\d{1,5}(?:-\d{1,5})?"
 LOT = r"(?:산\s?)?\d{1,5}(?:-\d{1,5})?(?:\s?번지)?"
 ADDR_LABEL = _spaced(["주소", "주소지", "현주소", "거주지", "소재지", "본점", "사업장", "영업소", "위치"])
@@ -87,6 +103,7 @@ REF_NOUN = _alt(["이동", "활동", "운동", "행동", "변동", "협동", "�
                  "노동", "감동", "소동", "파동", "진동", "기동", "유동", "부동", "합동", "관리", "처리", "정리", "수리", "원리",
                  "논리", "거리", "무리", "요리", "자리", "경리", "심리", "윤리", "진리", "권리", "편리", "합리", "대리", "총리"])
 REF = rf"\s?\((?!(?:{REF_NOUN})[),])[가-힣]{{1,6}}(?:\d{{0,2}}(?:동|리)|\d{{1,2}}가)(?:,\s?[^)]{{1,30}})?\)"
+REF_OPT = rf"(?:{REF}{REF_DETAIL})?"
 CELL = r"\s*\|\s*"       # 왼쪽 칸 | 이 칸 (redact_hwpx.py가 이어 붙인다)
 
 # 열 머리글이 이것이면 칸이 주소인 자리 ("주소", "주 소", "사업장 소재지", "주소(도로명)")
@@ -95,20 +112,42 @@ ADDR_HEADER_RE = re.compile(rf"^\s*(?:(?:자택|사업장|본점|시설|도로�
 PLACEHOLDER_NO = re.compile(r"(?<![\d-])0+(?![\d])")
 
 
+# 「로」 로 끝나지만 도로명이 아닌 낱말과, 수 뒤에 띄어 쓴 세는 말: "광진구 새로 3 개 사업을", "광진구 능동로 4 곳 정비"
+NOT_ROAD = set("새로 별도로 따로 바로 주로 도로 대로 통로 경로 선로 항로 진로 가로 세로 위로 아래로 실제로 대체로 절대로 스스로 "
+               "등산로 산책로 진입로 보행로 골목길 그대로 계획대로 예정대로 순서대로 차례대로 원안대로 규정대로 절차대로 종전대로 "
+               "원래대로 기존대로 월별로 연도별로 분기별로 부서별로 기관별로 동별로 구별로 지역별로 구간별로 개별로".split())
+COUNTED_AFTER = re.compile(
+    r"[ \t]{1,2}(?:(?:개소|개월|개년|개|명|건|회|곳|차|가지|종|권|편)(?:씩|을|를|은|는|에|으로|이상|이하|이내|정도|가량|내외|미만|초과|"
+    r"까지|부터)?(?![가-힣])(?![ \t]{1,4}[가-힣](?![가-힣]))|(?:km|cm|mm|m|ha|㎞|㎝|㎜|㎡|㏊|%)(?![A-Za-z]))")
+ROAD_NO = re.compile(r"(?:^|\s)([가-힣]+(?:로|길))\s{0,2}(\d{1,5}(?:-\d{1,5})?)$")
+FULL_REGION = re.compile(rf"(?:{_alt(SIDO)})\s{{0,2}}(?:{_alt(SIGUNGU)})")
+
+
+def _counted(m):
+    """행정구역 뒤 "낱말 + 수" 가 도로명 주소가 아니라 세는 글인가. 시·도와 시·군·구를 다 적었고 번호에서 줄이 끝나면 주소로 둔다."""
+    road = ROAD_NO.search(m.group("rest"))
+    if not road:
+        return False
+    full, after = FULL_REGION.match(m.group("region")), m.string[m.end():m.end() + 24]
+    if road.group(1) in NOT_ROAD:
+        return not full or not re.match(r"\s*(?:$|[\n|<,(])", after)
+    return not full and len(road.group(2)) <= 2 and bool(COUNTED_AFTER.match(after))
+
+
 def _real_number(m, _ctx):
-    return not PLACEHOLDER_NO.search(m.group("rest") or "")
+    return not PLACEHOLDER_NO.search(m.group("rest") or "") and not ("region" in m.re.groupindex and _counted(m))
 
 
 # (정규식, 스팬 그룹, 가릴 그룹들, 검사)
 ADDRESS_VARIANTS = [
     # 도로명 주소 — 읍·면, 동·리 뒤도, 참고항목까지
     (rf"(?<![가-힣])(?<region>{REGION})\s{{1,2}}(?<rest>(?:{EUPMYEON}\s{{1,2}})?(?:{DONGRI}\s{{1,2}})?{ROAD}\s{{0,2}}"
-     rf"{BLDG}{ADDR_END}{DETAIL}(?:{REF})?)", None, ["rest"], _real_number),
+     rf"{BLDG}{ADDR_END}{DETAIL}{REF_OPT})", None, ["rest"], _real_number),
     # 읍 뒤 도로명 (시·군 없이) — "청양읍 칠갑산로 1200"
-    (rf"(?<![가-힣])(?<rest>[가-힣]{{1,4}}읍\s{{1,2}}{ROAD}\s{{0,2}}{BLDG}{ADDR_END}{DETAIL}(?:{REF})?)",
+    (rf"(?<![가-힣])(?<rest>[가-힣]{{1,4}}읍\s{{1,2}}{ROAD}\s{{0,2}}{BLDG}{ADDR_END}{DETAIL}{REF_OPT})",
      "rest", ["rest"], _real_number),
     # 도로명 + 건물번호 + 참고항목 — "도봉로 1234(쌍문동)"
-    (rf"(?<![가-힣0-9·.])(?<rest>{ROAD}\s{{0,2}}{BLDG}{ADDR_END}{DETAIL}{REF})", "rest", ["rest"], _real_number),
+    (rf"(?<![가-힣0-9·.])(?<rest>{ROAD}\s{{0,2}}{BLDG}{ADDR_END}{DETAIL}{REF}{REF_DETAIL})", "rest", ["rest"], _real_number),
     # 지번 주소 (동·리 + 번지)
     (rf"(?<![가-힣])(?<region>{REGION})\s{{1,2}}(?<rest>(?:{EUPMYEON}\s{{1,2}})?{DONGRI}\s{{1,2}}{LOT}{ADDR_END}{DETAIL})",
      None, ["rest"], _real_number),
@@ -117,11 +156,11 @@ ADDRESS_VARIANTS = [
      rf"(?:[가-힣A-Za-z0-9]{{2,20}}\s)?\d{{1,4}}동\s?\d{{1,5}}호{ADDR_END})", None, ["rest"], _real_number),
     # 주소 열의 칸 — 명단은 관할이 뻔해 시·군·구 없이 "아차산로 400, 101동 202호"·"구월동 1138" 로 적는다
     (rf"(?:^|\|)\s*(?:[(（\[]?\d{{5}}[)）\]]?\s{{1,2}})?(?<rest>(?:{EUPMYEON}\s{{1,2}})?(?:{ROAD}\s{{0,2}}{BLDG}|"
-     rf"{DONGRI}\s{{1,2}}{LOT}){ADDR_END}{DETAIL}(?:{REF})?)", "rest", ["rest"],
+     rf"{DONGRI}\s{{1,2}}{LOT}){ADDR_END}{DETAIL}{REF_OPT})", "rest", ["rest"],
      lambda m, c: bool(ADDR_HEADER_RE.match(c.get("header") or "")) and _real_number(m, c)),
     # 이름표 뒤 — "주소: 자양로 117", "소재지 구월동 1138", 표 칸 "위 치 | 해변길 77(서정동)"
     (rf"(?:{ADDR_LABEL})(?:\s{{0,2}}[:：]?\s{{0,2}}|{CELL})(?<rest>(?:{EUPMYEON}\s{{1,2}})?(?:{ROAD}\s{{0,2}}{BLDG}|"
-     rf"{DONGRI}\s{{1,2}}{LOT}){ADDR_END}{DETAIL}(?:{REF})?)", "rest", ["rest"], _real_number),
+     rf"{DONGRI}\s{{1,2}}{LOT}){ADDR_END}{DETAIL}{REF_OPT})", "rest", ["rest"], _real_number),
 ]
 
 # ─── 이름: 성씨·조사·역할어·직함 사전 ─────────────────────────

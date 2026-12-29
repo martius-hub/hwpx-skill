@@ -114,12 +114,12 @@ class SingleCircleHoles(Base):
 
     def test_check_and_qa_agree(self):
         rep = self.qa(self.make('- 다음 점검: 2027. ○. ○.\n'))
-        self.assertEqual(rep['placeholders'], ['- 다음 점검: 2027. ○. ○.'])
+        self.assertEqual(rep['holes_total'], 1)
         self.assertEqual([(h['block'], h['text']) for h in rep['holes']], [('para', '- 다음 점검: 2027. ○. ○.')])
 
     def test_table_marks_and_bullets_are_not_holes(self):
         rep = self.qa(self.make('○ 추진 배경\n\n| 항목 | 해당 | 인원 |\n|---|---|---|\n| 가 | ○ | ○명 |\n| 나 | ○ | 3명 |\n'))
-        self.assertEqual(rep['placeholders'], ['○명'])
+        self.assertEqual(rep['holes_total'], 1)
         self.assertEqual([(h['address'], h['text']) for h in rep['holes']], [('S0.T0.R1.C2', '○명')])
 
 

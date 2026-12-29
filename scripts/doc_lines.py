@@ -5,7 +5,7 @@
 칸 합치기는 칸 주소(cellAddr)대로 자리를 잡고, 합쳐져 가려진 자리는 빈 칸으로 둔다.
 본문 문단의 단계(문단 모양의 왼쪽 여백)는 줄 앞 빈칸 두 칸씩으로 되살린다(Markdown 목록 들여쓰기처럼).
 .md/.txt 는 그대로 읽는다. 머리말·꼬리말은 싣지 않는다.
-한컴 PUA 기호(글머리표, 네모 안 인 등)는 표시값으로 편다(pua.py).
+한컴 PUA 기호(글머리표, 네모 안 인 등)는 표시값으로 편다(pua.py). 변경 추적으로 지운 글은 뺀다.
 
 lines(path)  -> 줄 목록(str)
 blocks(lines) -> [{"type": "text", "text", "line"} | {"type": "table", "rows", "line"}]
@@ -21,6 +21,7 @@ from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 import zip_gate
+from hwpx_common import kept_texts
 from pua import map_pua
 
 HP = "{http://www.hancom.co.kr/hwpml/2011/paragraph}"
@@ -32,16 +33,8 @@ MAX_GRID = 64 * 500
 
 
 def _para_text(p, keep_spaces=False):
-    out = []
-    for run in p.findall(HP + "run"):
-        for el in run:
-            if el.tag != HP + "t":
-                continue
-            out.append(el.text or "")
-            for ch in el:
-                if ch.tag in SPACE_CONTROLS:
-                    out.append("\t" if keep_spaces and ch.tag == HP + "tab" else " ")
-                out.append(ch.tail or "")
+    out = kept_texts(p.findall(f"{HP}run/{HP}t"), lambda name: "" if HP + name not in SPACE_CONTROLS
+                     else "\t" if keep_spaces and name == "tab" else " ")
     text = map_pua("".join(out))     # 한컴 PUA 기호(글머리표·"(인)" 등)를 표시값으로
     if keep_spaces:
         return text.rstrip() if text.strip() else ""

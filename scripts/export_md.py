@@ -29,7 +29,7 @@ import zip_gate
 from collections import Counter
 
 import doc_lines
-from hwpx_common import ALT_DEFAULT, ALT_INFO_LINE, read_doc_info, section_names, utf8_stdio
+from hwpx_common import ALT_DEFAULT, ALT_INFO_LINE, kept_texts, read_doc_info, section_names, utf8_stdio
 from pua import map_pua
 
 HP, HH, HC = doc_lines.HP, doc_lines.HH, doc_lines.HC
@@ -83,19 +83,13 @@ class Exporter:
     # 글자 크기 --------------------------------------------------------------
     def _runs(self, p):
         """[(text, charPr id)] — 문단의 글자만(표·그림 안 글자 제외)."""
-        out = []
-        for run in p.findall(HP + "run"):
-            cid = run.get("charPrIDRef")
-            for el in run:
-                if el.tag != HP + "t":
-                    continue
-                parts = [el.text or ""]
-                for ch in el:
-                    if ch.tag in doc_lines.SPACE_CONTROLS:
-                        parts.append(" ")
-                    parts.append(ch.tail or "")
-                out.append((map_pua("".join(parts)), cid))
-        return out
+        found = [(t, run.get("charPrIDRef")) for run in p.findall(HP + "run") for t in run.findall(HP + "t")]
+        return [(map_pua(text), cid) for text, (_t, cid) in zip(self._kept([t for t, _ in found]), found)]
+
+    @staticmethod
+    def _kept(ts):
+        """hp:t 마다 지금 읽히는 글(변경 추적으로 지운 글은 뺀다)."""
+        return kept_texts(ts, lambda name: " " if HP + name in doc_lines.SPACE_CONTROLS else "")
 
     def _heading_sizes(self):
         sizes = Counter()
@@ -239,7 +233,7 @@ class Exporter:
     def memos(self):
         """[(쓴 사람, 메모를 단 문구, 메모 글)] — 문서 차례. 메모는 fieldBegin type="MEMO" 의 subList 에
         글이 있고, 그 fieldBegin 과 fieldEnd(beginIDRef) 사이의 본문 글이 메모를 단 문구다."""
-        found, opened = [], {}
+        found, opened, kept = [], {}, {}
 
         def body(field):
             lines = []
@@ -249,6 +243,9 @@ class Exporter:
             return "\n".join(x for x in lines if x)
 
         def walk(el):
+            if el.tag == HP + "p":
+                ts = el.findall(f"{HP}run/{HP}t")
+                kept.update(zip(ts, self._kept(ts)))
             for ch in el:
                 if ch.tag == HP + "fieldBegin":
                     if ch.get("type") == "MEMO":
@@ -262,13 +259,8 @@ class Exporter:
                     opened.pop(ch.get("beginIDRef"), None)
                     continue
                 if ch.tag == HP + "t" and opened:
-                    parts = [ch.text or ""]
-                    for c in ch:
-                        if c.tag in doc_lines.SPACE_CONTROLS:
-                            parts.append(" ")
-                        parts.append(c.tail or "")
                     for entry in opened.values():
-                        entry[1].append(map_pua("".join(parts)))
+                        entry[1].append(map_pua(kept[ch] if ch in kept else self._kept([ch])[0]))
                     continue
                 walk(ch)
                 if ch.tag == HP + "p":

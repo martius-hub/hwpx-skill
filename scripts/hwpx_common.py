@@ -297,6 +297,52 @@ def t_preview_text(t):
     return "".join(out)
 
 
+def deleted_parts(ts):
+    """한 문단의 hp:t 목록(문서 차례)에서 변경 추적으로 지운 글의 자리. 지운 글은 파일에 그대로 남아 있고
+    <hp:deleteBegin Id>∼<hp:deleteEnd Id> 표시만 붙는다. 앞 글이 지워진 hp:t 와, 바로 뒤(tail) 글이 지워진 안쪽
+    요소를 모은 집합. 지운 자리는 여러 run 에 걸칠 수 있고 문단마다 닫힌다. 같은 문단에 짝이 없는 표시는 한글처럼 무시한다."""
+    ts, opened, paired = list(ts), [], set()
+    for t in ts:
+        for child in t:
+            name = _local(child.tag)
+            if name == "deleteBegin":
+                opened.append((child.get("Id"), child))
+            elif name == "deleteEnd":
+                hit = next((o for o in opened if o[0] == child.get("Id")), None)
+                if hit:
+                    opened.remove(hit)
+                    paired.update((hit[1], child))
+    dead, depth = set(), 0
+    for t in ts if paired else ():
+        if depth:
+            dead.add(t)
+        for child in t:
+            if child in paired:
+                depth += 1 if _local(child.tag) == "deleteBegin" else -1
+            if depth:
+                dead.add(child)
+    return dead
+
+
+def kept_texts(ts, char=None):
+    """한 문단의 hp:t 마다 지금 읽히는 글(변경 추적으로 지운 글은 뺀다). char(요소 이름)는 인라인 컨트롤 자리에 넣을 글자."""
+    char = char or (lambda name: PREVIEW_CONTROL_TEXT.get(name, ""))
+    ts = list(ts)
+    dead = deleted_parts(ts)
+    return ["".join([t.text or "" if t not in dead else ""]
+                    + [char(_local(c.tag)) + (c.tail or "") for c in t if c not in dead]) for t in ts]
+
+
+def track_changes(z):
+    """변경 추적 기록 {"insert": 넣은 곳, "delete": 지운 곳}. z 는 연 zip. 기록이 없으면 둘 다 0."""
+    count = {"insert": 0, "delete": 0}
+    for name in section_names(z.namelist()):
+        data = z.read(name)
+        for kind in count:
+            count[kind] += len(re.findall(rb"<(?:\w+:)?" + kind.encode() + rb"Begin\b", data))
+    return count
+
+
 def _nearest(el, name, parents):
     """el 의 조상 가운데 이름이 name 인 가장 가까운 요소(없으면 None)."""
     node = parents.get(el)
@@ -308,7 +354,7 @@ def _nearest(el, name, parents):
 def _cell_text(tc, parents):
     """표 칸 글: 칸 안 문단을 빈칸 하나로 잇는다. 칸 안의 표 글도 함께 들어간다."""
     paras = [q for q in tc.iter(_HP + "p") if _nearest(q, "tc", parents) is tc]
-    return " ".join("".join(t_preview_text(t) for t in q.iter(_HP + "t")) for q in paras)
+    return " ".join("".join(kept_texts(q.iter(_HP + "t"))) for q in paras)
 
 
 def _preview_paragraph(p, parents, lines):
@@ -319,7 +365,7 @@ def _preview_paragraph(p, parents, lines):
         name = _local(el.tag)
         if name in ("t", "tbl") and _nearest(el, "p", parents) is p:
             (own if name == "t" else tables).append(el)
-    text = "".join(t_preview_text(t) for t in own)
+    text = "".join(kept_texts(own))
     if text or not tables:
         lines.append(text)
     for tbl in tables:
