@@ -106,6 +106,7 @@ python3 scripts/source_to_hwpx.py 스캔.png --offline               # 외부 �
   - 기본은 원고를 고치지 않고 알리기만 한다. `--drop-covered`를 주면 원고의 한 줄이 가려진 줄과 통째로 같고 같은 문구가 보이는 글에 없을 때만 빼고, 나머지는 `covered_text_kept`에 `reason`과 함께 적는다. 보이는 글과 한 줄로 이어진 것, 표 안의 것은 남으니 직접 지운다.
   - `"whole_page": true`는 그 쪽 글이 모두 가려졌다는 뜻이다. 스캔 그림 뒤에 깔린 글자층일 수 있어 빼지 않는다.
   - 판정만 따로: `python3 scripts/pdf_covered.py 원본.pdf`
+- 원본이 PDF면 `qa_hwpx.py 결과.hwpx --source-pdf 원본.pdf`로 빠진 글자를 확인한다([PDF 원본 대조](tools-check.md#pdf-원본-대조-scriptspdf_comparepy)).
 - PNG·JPG·GIF·BMP가 아닌 그림(EMF 등)은 `[그림: 설명]` 자리로 남기고 `dropped_images`에 적는다.
 - `.hwp`·`.hwpx` 원본은 받지 않는다(서식을 살리려면 `convert_hwp.py`, 이미 `.hwpx`면 그대로 고친다).
 - 결과·원고·그림 폴더가 이미 있으면 멈춘다(`--force`).
