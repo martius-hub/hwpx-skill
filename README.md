@@ -104,7 +104,7 @@ python3 scripts/qa_hwpx.py 견적서.hwpx
 |---|---|
 | .hwp → .hwpx | `convert_hwp.py 양식.hwp` (쓸 수 있는 엔진을 골라 바꿈, 같은 이름 `.hwpx`가 있으면 멈춤, 덮어쓰기는 `--force`) |
 | .hwpx → Markdown | `export_md.py 문서.hwpx -o 문서.md [--assets 그림폴더] [--meta] [--memos]` |
-| PDF·DOCX·XLSX·스캔 그림 → .hwpx | `source_to_hwpx.py 원본.pdf -o 결과.hwpx [--md-only] [--ocr on] [--offline]` (설치된 kordoc으로 `결과.md`를 뽑아 `make_hwpx_blocks.py`로 만듦, 합친 칸 유지, OCR을 쓰면 결과에 표시) |
+| PDF·DOCX·XLSX·스캔 그림 → .hwpx | `source_to_hwpx.py 원본.pdf -o 결과.hwpx [--md-only] [--ocr on] [--offline] [--drop-covered]` (**내용만** 옮김, 색·글꼴·쪽 배치는 옮기지 않음. 설치된 kordoc으로 `결과.md`를 뽑아 `make_hwpx_blocks.py`로 만듦, 합친 칸 유지, OCR을 쓰면 결과에 표시) |
 | 페이지 렌더 | `render_hwpx.py 결과.hwpx --output-dir out/` (쪽별 PNG와 `out/render.json`의 `page_review`) |
 | 쪽 점검만(그림 없이) | `render_hwpx.py 결과.hwpx --output-dir out/ --no-png` (`qa_hwpx.py --render out/ --no-png`) |
 | 넣은 값 형광펜 확인 | `render_hwpx.py 결과.hwpx --output-dir out/ --highlight 홍길동` (`render.json`의 `highlights`) |
@@ -340,7 +340,8 @@ licenses/  THIRD_PARTY_NOTICES.md   가져온 코드의 라이선스·출처
 | `hwp2hwpx.py` | .hwp → .hwpx(python-hwpx 엔진) |
 | `convert_hwp_hancom.ps1` | Windows 한컴 COM 변환(`convert_hwp.py`가 부름, 폴더 일괄 변환은 직접 실행) |
 | `export_md.py` | .hwpx → Markdown(제목·항목 깊이·합친 칸 표·그림 대체텍스트, `--memos`, 다시 `make_hwpx_blocks.py`로 되돌릴 수 있음) |
-| `source_to_hwpx.py` | PDF·DOCX·XLSX·스캔 그림 → Markdown 원고 → .hwpx(kordoc CLI가 있을 때만, OCR 사용 표시) |
+| `source_to_hwpx.py` | PDF·DOCX·XLSX·스캔 그림 → Markdown 원고 → .hwpx(내용만. kordoc CLI가 있을 때만, OCR 사용·가려진 글 표시) |
+| `pdf_covered.py` | PDF에서 불투명한 그림·채움에 가려 보이지 않는 글 찾기(PyMuPDF가 있을 때만, `source_to_hwpx.py`가 부름) |
 | `kordoc_bridge.py` | 설치된 kordoc CLI 찾기(`KORDOC_BIN` → PATH → `npx --no`, 내려받지 않음) |
 | `render_hwpx.py` | 페이지 렌더(한컴 → PDF/PNG, 없으면 rhwp SVG/PNG/PDF, `--no-png`면 쪽 점검만) |
 | `image_form.py` | 양식 그림에서 선·칸 크기 재기, 대상 그림과 렌더를 겹쳐 어긋남 재기 |

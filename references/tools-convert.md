@@ -97,10 +97,15 @@ python3 scripts/source_to_hwpx.py 원본.docx --md 원고.md --md-only # 원고�
 python3 scripts/source_to_hwpx.py 스캔.png --offline               # 외부 통신 없이(OCR 모델이 캐시에 있어야 함)
 ```
 
+- **내용만** 옮긴다: 글, 항목 깊이, 굵게·밑줄, 표의 칸과 합친 칸, 그림. 색·글꼴·글자 크기·칸 너비·쪽 배치·머리글은 옮기지 않아 쪽 수도 달라진다. "PDF와 완전히 똑같은 양식으로"라는 요청을 처리할 도구는 아직 없다. 만들기 전에 그렇다고 알리고, 내용만 옮길지, 원래 `.hwpx`·`.hwp` 파일을 구할 수 있는지 묻는다. 한 쪽짜리 빈 양식이면 쪽 그림으로 [그림 양식](image-form.md) 절차를 쓸 수 있다.
 - kordoc(chrisryugj/kordoc, MIT)을 **설치돼 있을 때만** 부른다(`scripts/kordoc_bridge.py`: `KORDOC_BIN` → PATH의 `kordoc` → `npx --no -- kordoc`, 내려받지 않음). 없으면 이유를 알리고 exit 3: 그때는 원고를 직접 쓴다.
 - 원고는 결과와 같은 이름 `.md`(그림은 옆 `images/<원고 이름>/`)로 남는다. 고친 뒤 `make_hwpx_blocks.py 원고.md 결과.hwpx`로 다시 만든다.
 - 합친 칸이 있는 표는 kordoc이 HTML `<table>`(colspan·rowspan)로 내고 `make_hwpx_blocks.py`가 합친 칸으로 만든다. 결과의 `merged_cells`가 합친 칸 수다.
 - OCR(`--ocr auto|on|off|force`, 기본 auto: 그림은 늘, PDF는 모델이 있을 때 글자층 없는 쪽만)을 쓰면 결과에 `"ocr": {"used": true, "pages": [...], "low_confidence_pages": [...]}`, 사람용 출력에 "OCR 사용"을 적는다. OCR 글은 원본과 글자·숫자를 대조한 뒤 쓴다. 글자층이 없는데 OCR을 안 했으면 `needs_ocr_pages`로 알린다.
+- **가려진 글**: 불투명한 그림이나 채움 뒤에 옛 글이 남은 PDF는 kordoc이 그 글도 원고에 넣는다. 원본이 PDF면 PyMuPDF(선택 의존성)로 따로 확인해 `"covered_text": [{"page": 1, "lines": ["…"]}]`로 알린다. 가려진 글이 없으면 키도 없다. PyMuPDF가 없으면 변환은 그대로 하고 `covered_text_unchecked`에 이유를 적는다(가려진 글이 없다는 뜻이 아니다).
+  - 기본은 원고를 고치지 않고 알리기만 한다. `--drop-covered`를 주면 원고의 한 줄이 가려진 줄과 통째로 같고 같은 문구가 보이는 글에 없을 때만 빼고, 나머지는 `covered_text_kept`에 `reason`과 함께 적는다. 보이는 글과 한 줄로 이어진 것, 표 안의 것은 남으니 직접 지운다.
+  - `"whole_page": true`는 그 쪽 글이 모두 가려졌다는 뜻이다. 스캔 그림 뒤에 깔린 글자층일 수 있어 빼지 않는다.
+  - 판정만 따로: `python3 scripts/pdf_covered.py 원본.pdf`
 - PNG·JPG·GIF·BMP가 아닌 그림(EMF 등)은 `[그림: 설명]` 자리로 남기고 `dropped_images`에 적는다.
 - `.hwp`·`.hwpx` 원본은 받지 않는다(서식을 살리려면 `convert_hwp.py`, 이미 `.hwpx`면 그대로 고친다).
 - 결과·원고·그림 폴더가 이미 있으면 멈춘다(`--force`).

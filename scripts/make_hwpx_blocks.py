@@ -10,6 +10,7 @@ Markdown 입력(.md/.markdown)은 아래 명세로 바꿔서 만든다. --print-
   1. 가. 1) 가) (1) (가) ①   공문 항목 기호. 기호 종류로 깊이(0~6)를 정하고, 기호 뒤 줄바꿈은 내어쓰기
   - 항목 / * 항목   글머리 '-' 항목. 앞 공백 2칸마다 한 단계 깊게
   **굵게**          굵은 글자(문단 안 일부만)
+  <u>밑줄</u>       밑줄(문단 안 일부만, 굵게와 겹쳐도 됨). 표 칸은 칸 전체일 때만. 짝 없는 태그와 \<u> 는 글자 그대로
   AI 채팅에서 붙여 넣은 흔적(폭 없는 공백, 【4:0†source】 인용 표시, \*\*이스케이프된 굵게\*\*)은 먼저 지운다
   도구 조회 잔재(법령명 뒤 (282791)·(법령ID: …), DT_… 통계표 ID, 법정동코드 …, "○○ MCP 조회"의 MCP)도 지운다
   | 표 | 머리 |      파이프 표. 둘째 줄이 |---| 이면 첫 줄은 머리 행, :---: 은 가운데, ---: 은 오른쪽
@@ -156,13 +157,39 @@ def _is_mask(text, i, j):
     return n > 4 or bool(re.match(r"[\d@-]", a) or re.match(r"[\s\d@-]", b))
 
 
-def _bold_spans(text):
+U_TAG = re.compile(r"\\.|<(/?)u\s*>", re.I | re.S)     # 이스케이프(\\<u>)는 통째로 건너뛴다
+
+
+def _take_underline(text):
+    """짝이 맞는 <u>…</u> 태그를 뺀 글과, 그 글에서 밑줄 칠 (시작, 끝) 목록. 짝 없는 태그·\\<u> 는 글자로 남는다."""
+    opened, pairs = [], []
+    for m in U_TAG.finditer(text):
+        if m.group(1) == "":
+            opened.append(m)
+        elif m.group(1) and opened:
+            pairs.append((opened.pop(), m))
+    tags = sorted(m.span() for pair in pairs for m in pair)
+
+    def moved(at):
+        return at - sum(b - a for a, b in tags if a < at)
+    out, at = [], 0
+    for a, b in tags:
+        out.append(text[at:a])
+        at = b
+    return "".join(out) + text[at:], sorted((moved(a.start()), moved(b.start())) for a, b in pairs)
+
+
+def _bold_spans(text, cuts=()):
     """굵게 짝의 (여는 표지 시작, 끝, 닫는 표지 시작, 끝) 목록. 가린 번호·이름의 별과 짝 없는 별은 넣지 않는다.
+    cuts 는 뺀 태그가 있던 자리다. 별 묶음이 거기서 갈리면(**가**<u>**나**</u>) 두 표지로 본다.
     규칙은 kordoc(MIT) src/hwpx/md-emphasis.ts의 isMaskStars·opensEmphasis를 간추렸다(기울임은 다루지 않음)."""
     marks = []
     for m in re.finditer(r"(?<!\\)\*{2,}", text):
         i, j = m.span()
-        if not _is_mask(text, i, j):
+        cut = next((c for c in cuts if i + 2 <= c <= j - 2), None)
+        if cut is not None:
+            marks += [(i, cut), (cut, j)]
+        elif not _is_mask(text, i, j):
             marks += [(i, i + 2), (i + 2, j)] if j - i == 4 else [(i, j)]
     spans, opened = [], None
     for i, j in marks:
@@ -182,16 +209,29 @@ def _bold_spans(text):
 
 
 def md_inline(text):
-    r"""**굵게** 를 run 목록으로. 굵은 곳이 없으면 문자열 그대로. \* \| \\ \. 같은 이스케이프는 글자로.
-    가린 번호·이름(010-****-1234, 홍**, 김**)의 별과 짝이 안 맞는 ** 는 글자 그대로 둔다.
+    r"""**굵게** 와 <u>밑줄</u> 을 run 목록으로. 둘 다 없으면 문자열 그대로. \* \| \\ \. 같은 이스케이프는 글자로.
+    가린 번호·이름(010-****-1234, 홍**, 김**)의 별과 짝이 안 맞는 **·<u> 는 글자 그대로 둔다.
     날짜·시각 사이 ' ~ ' 는 붙여 쓴 '∼' 로 바꾼다."""
-    text = DATE_TILDE.sub(lambda m: m.group(1) + "∼", text)
+    text, lines = _take_underline(DATE_TILDE.sub(lambda m: m.group(1) + "∼", text))
+    edges = {x for span in lines for x in span}
     parts, at = [], 0
-    for a, b, c, d in _bold_spans(text):
-        parts += [{"text": MD_ESC.sub(r"\1", text[at:a])}, {"text": MD_ESC.sub(r"\1", text[b:c]), "bold": True}]
+
+    def add(start, end, bold):
+        stops = [start, *sorted(x for x in edges if start < x < end), end]
+        for a, b in zip(stops, stops[1:]):
+            run = {"text": MD_ESC.sub(r"\1", text[a:b])}
+            if bold:
+                run["bold"] = True
+            if any(x <= a and b <= y for x, y in lines):
+                run["underline"] = True
+            if run["text"]:
+                parts.append(run)
+    for a, b, c, d in _bold_spans(text, sorted(edges)):
+        add(at, a, False)
+        add(b, c, True)
         at = d
-    parts = [p for p in parts + [{"text": MD_ESC.sub(r"\1", text[at:])}] if p["text"]]
-    if not any(p.get("bold") for p in parts):
+    add(at, len(text), False)
+    if not any(len(p) > 1 for p in parts):
         return "".join(p["text"] for p in parts)
     return parts
 
@@ -210,12 +250,17 @@ def md_cells(line):
 
 
 def md_cell(c):
-    """표 칸: 글자만(표 칸은 run 목록을 받지 않는다). 칸 전체가 **…** 면 굵게, <br> 은 칸 안 줄바꿈."""
+    """표 칸: 글자만(표 칸은 run 목록을 받지 않는다). 칸 전체가 **…** 면 굵게, <u>…</u> 면 밑줄, <br> 은 칸 안 줄바꿈."""
     c = re.sub(r"<br\s*/?>", "\n", c, flags=re.I)
     inline = md_inline(c)
-    whole = not isinstance(inline, str) and all(r.get("bold") for r in inline if r["text"].strip())
     text = md_plain(inline)
-    return {"text": text, "bold": True} if whole else text
+    if isinstance(inline, str):
+        return text
+    shown = [r for r in inline if r["text"].strip()]
+    whole = {"bold": True} if all(r.get("bold") for r in shown) else {}
+    if shown and all(r.get("underline") for r in shown):
+        whole["underline"] = True
+    return {"text": text, **whole} if whole else text
 
 
 # 생성형 AI 채팅창에서 붙여 넣은 원고의 흔적. kordoc(MIT) src/hwpx/paste-clean.ts를 옮겼다:
@@ -278,10 +323,20 @@ class _HtmlTable(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.rows, self.depth, self.cell = [], 0, None
+        self.underlines = 0                    # 지금 칸에서 열려 있는 <u>
+
+    def _end_cell(self):
+        if self.cell is not None:              # 닫지 않은 <u> 는 칸 끝에서 닫는다
+            self.cell["text"] += "</u>" * self.underlines
+        self.cell, self.underlines = None, 0
 
     def handle_starttag(self, tag, attrs):
         tag, a = tag.lower(), dict(attrs)
-        if tag == "table":
+        if tag == "u":                         # md_cell 이 밑줄로 바꾼다
+            if self.cell is not None:
+                self.cell["text"] += "<u>"
+                self.underlines += 1
+        elif tag == "table":
             self.depth += 1
             if self.depth > 1 and self.cell is not None and self.cell["text"].strip():
                 self.cell["text"] += "\n"
@@ -296,6 +351,7 @@ class _HtmlTable(HTMLParser):
         elif tag == "tr":
             self.rows.append([])
         elif tag in ("td", "th"):
+            self._end_cell()
             if not self.rows:
                 self.rows.append([])
 
@@ -313,13 +369,20 @@ class _HtmlTable(HTMLParser):
 
     def handle_endtag(self, tag):
         tag = tag.lower()
-        if tag == "table":
+        if tag == "u":
+            if self.underlines:
+                self.cell["text"] += "</u>"
+                self.underlines -= 1
+        elif tag == "table":
             self.depth -= 1
+            if self.depth == 0:
+                self._end_cell()
         elif self.depth == 1 and tag in ("td", "th"):
-            self.cell = None
+            self._end_cell()
 
     def handle_data(self, data):
         if self.cell is not None:
+            data = re.sub(r"(?<!\\)<(?=/?u\s*>)", r"\\<", data, flags=re.I)      # &lt;u&gt; 로 적은 글자
             self.cell["text"] += re.sub(r"[ \t\r\n]+", " ", data)
 
 
@@ -413,7 +476,7 @@ MD_TARGET = re.compile(r"[a-z][a-z0-9+.-]*://|(?:mailto|tel):|www\.|\.{0,2}/|#|[
 
 def _join_bold(lines):
     """여러 줄에 걸친 **굵게**를 줄마다 감싼다(한 줄이 한 문단이라 짝이 갈린다). 짝 없는 별은 그대로 둔다."""
-    stop = re.compile(r"^\s*(?:$|#{1,6}\s|\||[-*+]\s|```|~~~|<|-{3,}\s*$)")
+    stop = re.compile(r"^\s*(?:$|#{1,6}\s|\||[-*+]\s|```|~~~|<(?!/?u\s*>)|-{3,}\s*$)")
     for k, line in enumerate(lines):
         if "**" not in line or stop.match(line) and not re.match(r"^\s*[-*+]\s", line):
             continue
@@ -625,7 +688,7 @@ def markdown_to_spec(md, title=None):
                 if depth == 2 and blocks and blocks[-1] != {"blank": 1}:
                     blocks.append({"blank": 1})
                 blocks.append({"text": md_inline(text), "bold": True})
-            parent = next((lv for rx, lv in LEVEL_OF if rx.match(re.sub(r"\*\*", "", text))), -1)
+            parent = next((lv for rx, lv in LEVEL_OF if rx.match(re.sub(r"\*\*|</?u\s*>", "", text, flags=re.I))), -1)
             continue
         indent = len(line.expandtabs(2)) - len(line.expandtabs(2).lstrip(" "))
         bullet = re.match(r"^[-*+]\s+(.*)$", stripped)
